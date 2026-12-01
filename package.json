@@ -63,7 +63,7 @@
   "devDependencies": {
     "@typescript/typescript6": "^6.0.2",
     "@vitest/coverage-v8": "^4.1.2",
-    "jsdom": "^29.0.2",
+    "jsdom": "^31.0.1",
     "oxfmt": "^0.36.0",
     "oxlint": "^1.51.0",
     "typescript": "^7.0.2",

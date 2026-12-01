@@ -9,13 +9,14 @@
  */
 
 import { defineGwenModule } from "@gwenjs/kit/module";
-import type { InputPluginConfig } from "./plugin/config.js";
-import { inputProvides } from "./plugin/provides.js";
+import type { InputModuleConfig } from "./plugin/config.js";
+import { inputProvides, validateInputOptions } from "./plugin/provides.js";
 
-export default defineGwenModule<InputPluginConfig>({
-  meta: { name: "@gwenjs/input" },
+export default defineGwenModule<InputModuleConfig>({
+  meta: { name: "@gwenjs/input", configKey: "input" },
   defaults: { players: 1, devOverlay: false },
-  async setup(options: InputPluginConfig, kit: any) {
+  validate: validateInputOptions,
+  async setup(options: InputModuleConfig, kit: any) {
     kit.addPlugin({
       src: "@gwenjs/input",
       export: "InputPlugin",

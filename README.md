@@ -32,7 +32,8 @@ npm install @gwenjs/input
 import { defineConfig } from '@gwenjs/app'
 
 export default defineConfig({
-  modules: [['@gwenjs/input', { players: 1 }]],
+  modules: ['@gwenjs/input'],
+  input: { players: 1 },
 })
 ```
 

@@ -168,7 +168,7 @@ Applied to button bindings to control when `isJustTriggered` fires:
 | `AllOf(...keys)` | All specified keys held simultaneously |
 | `ChordedWith(actionRef, condition)` | Only fires if action is in given state |
 | `Toggle()` | Press once = on, press again = off |
-| `Repeat({ initialDelay?, rate })` | Auto-repeat while held |
+| `Repeat({ interval, delay? })` | Auto-repeat while held |
 
 ---
 

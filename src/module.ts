@@ -9,17 +9,20 @@
  */
 
 import { defineGwenModule } from "@gwenjs/kit/module";
-import { definePluginTypes } from "@gwenjs/kit/plugin";
 import type { InputPluginConfig } from "./plugin/config.js";
+import { inputProvides } from "./plugin/provides.js";
 
 export default defineGwenModule<InputPluginConfig>({
   meta: { name: "@gwenjs/input" },
   defaults: { players: 1, devOverlay: false },
   async setup(options: InputPluginConfig, kit: any) {
-    // Direct import from plugin.ts — never from index.ts
-    const { InputPlugin } = await import("./plugin/index.js");
-
-    kit.addPlugin(InputPlugin(options));
+    kit.addPlugin({
+      src: "@gwenjs/input",
+      export: "InputPlugin",
+      name: "@gwenjs/input",
+      provides: inputProvides(options),
+      options,
+    });
 
     kit.addAutoImports([
       { name: "defineAction", from: "@gwenjs/input" },
@@ -39,28 +42,5 @@ export default defineGwenModule<InputPluginConfig>({
       { name: "useInputPlayback", from: "@gwenjs/input" },
       { name: "forPlayers", from: "@gwenjs/input" },
     ]);
-
-    kit.addTypeTemplate({
-      filename: "input.d.ts",
-      getContents: () =>
-        definePluginTypes({
-          imports: ["import type { InputService, PlayerInput } from '@gwenjs/input'"],
-          provides: {
-            input: "InputService",
-            "player:0": "PlayerInput",
-            "player:1": "PlayerInput",
-            "player:2": "PlayerInput",
-            "player:3": "PlayerInput",
-          },
-          hooks: {
-            "input:contextActivated": "(name: string, priority: number) => void",
-            "input:contextDeactivated": "(name: string) => void",
-            "input:deviceChanged":
-              "(type: 'gamepad' | 'touch' | 'gyro', event: 'connected' | 'disconnected', index: number) => void",
-            "input:bindingChanged": "(playerId: number, action: string, index: number) => void",
-            "input:recordingState": "(state: 'started' | 'stopped' | 'playing' | 'paused') => void",
-          },
-        }),
-    });
   },
 });

@@ -52,7 +52,7 @@ export class KeyboardDevice implements InputDevice {
     }
   }
 
-  /** Advance key states to the next frame. Must be called in `onBeforeUpdate()`. */
+  /** Advance key states to the next frame. Must be called in `engine:tick`. */
   update(): void {
     this.machine.update();
   }

@@ -26,7 +26,6 @@ export function useGyroscope(): GyroDevice {
     throw new GwenPluginNotFoundError({
       pluginName: "@gwenjs/input",
       hint: "Add '@gwenjs/input' to modules in gwen.config.ts",
-      docsUrl: "https://gwenengine.dev/modules/input",
     });
   }
   return input.gyro;

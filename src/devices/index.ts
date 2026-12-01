@@ -8,7 +8,7 @@ export interface InputDevice {
   attach(target: EventTarget): void;
   /** Remove all DOM event listeners. */
   detach(target: EventTarget): void;
-  /** Advance to next frame — must be called in `onBeforeUpdate()`. */
+  /** Advance to next frame — must be called in `engine:tick`. */
   update(): void;
   /** Reset all states to idle/zero — call when window loses focus. */
   reset(): void;

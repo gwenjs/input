@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import packageJson from "../package.json";
+import { InputPlugin } from "../src/index.js";
 
 interface Manifest {
   dependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
+  gwen?: { type?: string; hookNamespace?: string; provides?: string[] };
 }
 
 const manifest: Manifest = packageJson;
@@ -23,5 +25,14 @@ describe("package.json", () => {
       name.startsWith("@gwenjs/"),
     );
     expect(names).toEqual([]);
+  });
+
+  it("declares itself a plugin that owns the input hook namespace", () => {
+    expect(manifest.gwen?.type).toBe("plugin");
+    expect(manifest.gwen?.hookNamespace).toBe("input");
+  });
+
+  it("lists in gwen.provides the keys of the plugin built for 4 players", () => {
+    expect(manifest.gwen?.provides).toEqual([...InputPlugin({ players: 4 }).provides]);
   });
 });

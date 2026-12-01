@@ -2,6 +2,7 @@ import { definePlugin } from "@gwenjs/kit/plugin";
 import type { GwenEngine } from "@gwenjs/core";
 import { normalizeConfig } from "./config.js";
 import type { InputPluginConfig } from "./config.js";
+import { inputProvides } from "./provides.js";
 import { InputService } from "../players/input-service.js";
 import { PlayerInput } from "../players/player-input.js";
 import type { DeviceAssignment, DeviceSet } from "../players/binding-resolver.js";
@@ -74,6 +75,9 @@ export interface InputPluginHooks {
   "input:recordingState": (state: "started" | "stopped" | "playing" | "paused") => void;
 }
 
+/** Options of the plugin when the caller passes none. */
+const DEFAULTS: InputPluginConfig = {};
+
 /**
  * The GWEN input plugin.
  *
@@ -97,7 +101,12 @@ export interface InputPluginHooks {
  * await engine.use(InputPlugin({ players: 1 }))
  * ```
  */
-export const InputPlugin = definePlugin((opts: InputPluginConfig = {}) => {
+export const InputPlugin = definePlugin(
+  { provides: inputProvides, options: { defaults: DEFAULTS } },
+  createInputPlugin,
+);
+
+function createInputPlugin(opts: Readonly<InputPluginConfig>) {
   // cfg is assigned in setup() so normalizeConfig (which resolves eventTarget)
   // runs at runtime in the browser, not at build time during gwen prepare.
   let cfg: ReturnType<typeof normalizeConfig>;
@@ -123,8 +132,6 @@ export const InputPlugin = definePlugin((opts: InputPluginConfig = {}) => {
 
   return {
     name: "@gwenjs/input",
-    provides: { input: {} as InputService },
-    providesHooks: {} as InputPluginHooks,
 
     setup(engine: GwenEngine) {
       cfg = normalizeConfig(opts);
@@ -309,26 +316,28 @@ export const InputPlugin = definePlugin((opts: InputPluginConfig = {}) => {
         }
       }
 
+      // The frame work runs in two engine hooks. They are registered inside setup, so the engine
+      // removes them on unuse and stop.
+      engine.hooks.hook("engine:tick", (dt: number) => {
+        if (typeof window === "undefined") return;
+        // Advance playback before players update so _playbackStates is current.
+        playback?._tick(dt);
+        keyboard?.update();
+        mouse?.update();
+        gamepad?.update();
+        touch?.update();
+        gyro?.update();
+        for (const player of players) player._updateFrame(dt);
+      });
+
+      engine.hooks.hook("engine:afterTick", () => {
+        // Capture recording frame after all players have updated.
+        const frameIdx = recordingFrameIndex++;
+        recorder?._captureFrame(frameIdx);
+        debugAPI?._tick(frameIdx);
+      });
+
       log.info("initialized", { players: cfg.players });
-    },
-
-    onBeforeUpdate(dt: number) {
-      if (typeof window === "undefined") return;
-      // Advance playback before players update so _playbackStates is current.
-      playback?._tick(dt);
-      keyboard?.update();
-      mouse?.update();
-      gamepad?.update();
-      touch?.update();
-      gyro?.update();
-      for (const player of players) player._updateFrame(dt);
-    },
-
-    onAfterUpdate() {
-      // Capture recording frame after all players have updated.
-      const frameIdx = recordingFrameIndex++;
-      recorder?._captureFrame(frameIdx);
-      debugAPI?._tick(frameIdx);
     },
 
     teardown() {
@@ -354,4 +363,4 @@ export const InputPlugin = definePlugin((opts: InputPluginConfig = {}) => {
       context.recover();
     },
   };
-});
+}

@@ -1,4 +1,4 @@
-import { useEngine, GwenPluginNotFoundError } from "@gwenjs/core";
+import { injectInput } from "./inject-input.js";
 import type { TouchDevice } from "../devices/touch.js";
 
 /**
@@ -15,13 +15,6 @@ import type { TouchDevice } from "../devices/touch.js";
  * ```
  */
 export function useTouch(): TouchDevice {
-  const engine = useEngine();
-  const input = engine.tryInject("input");
-  if (!input) {
-    throw new GwenPluginNotFoundError({
-      pluginName: "@gwenjs/input",
-      hint: "Add '@gwenjs/input' to modules in gwen.config.ts",
-    });
-  }
+  const input = injectInput("useTouch");
   return input.touch;
 }

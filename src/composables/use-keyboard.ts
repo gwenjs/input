@@ -1,4 +1,4 @@
-import { useEngine, GwenPluginNotFoundError } from "@gwenjs/core";
+import { injectInput } from "./inject-input.js";
 import type { KeyboardDevice } from "../devices/keyboard.js";
 
 /**
@@ -18,13 +18,6 @@ import type { KeyboardDevice } from "../devices/keyboard.js";
  * ```
  */
 export function useKeyboard(): KeyboardDevice {
-  const engine = useEngine();
-  const input = engine.tryInject("input");
-  if (!input) {
-    throw new GwenPluginNotFoundError({
-      pluginName: "@gwenjs/input",
-      hint: "Add '@gwenjs/input' to modules in gwen.config.ts",
-    });
-  }
+  const input = injectInput("useKeyboard");
   return input.keyboard;
 }

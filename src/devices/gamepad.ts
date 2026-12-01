@@ -66,7 +66,7 @@ export class GamepadDevice implements InputDevice {
   }
 
   /**
-   * Snapshot gamepad state for this frame. Must be called in `onBeforeUpdate()`.
+   * Snapshot gamepad state for this frame. Must be called in `engine:tick`.
    * Calls `navigator.getGamepads()` once and copies button states to primitives.
    */
   update(): void {

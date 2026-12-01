@@ -217,7 +217,7 @@ export class InputPlayback {
    * Advances the playback position by `dt` seconds and applies any crossed
    * frame changes to each player's `_playbackStates`.
    *
-   * Called by the plugin's `onBeforeUpdate` pipeline before player `_updateFrame` calls.
+   * Called by the plugin's `engine:tick` pipeline before player `_updateFrame` calls.
    *
    * @internal
    * @param dt - Frame delta time in seconds.

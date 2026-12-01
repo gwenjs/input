@@ -370,7 +370,7 @@ export class InputDebugAPIImpl implements InputDebugAPI {
   // ── Internal tick ─────────────────────────────────────────────────────────
 
   /**
-   * Called each frame by the plugin's `onAfterUpdate` hook (after
+   * Called each frame by the plugin's `engine:afterTick` hook (after
    * `recorder._captureFrame`). Builds the snapshot, fires per-frame
    * listeners, and detects state changes.
    *

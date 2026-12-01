@@ -238,7 +238,7 @@ export class PlayerInput {
 
   /**
    * Evaluates all action bindings for this frame.
-   * Called by the plugin in `onBeforeUpdate`, after all device `update()` calls.
+   * Called by the plugin in `engine:tick`, after all device `update()` calls.
    *
    * @param dt - Delta time in seconds since the last frame.
    * @internal

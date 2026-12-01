@@ -1,12 +1,6 @@
 import { defineConfig } from 'vitest/config'
 
-const mocks = {
-  '@gwenjs/core': new URL('./tests/mocks/@gwenjs/core.ts', import.meta.url).pathname,
-  '@gwenjs/kit/plugin': new URL('./tests/mocks/@gwenjs/kit/plugin.ts', import.meta.url).pathname,
-  '@gwenjs/kit/module': new URL('./tests/mocks/@gwenjs/kit/module.ts', import.meta.url).pathname,
-}
-
-// The conformance project runs on the real core and kit of the stack: no alias.
+// Every project runs on the real core and kit of the stack.
 const conformance = ['tests/conformance-*.test.ts', 'tests/plugin-shape.test.ts']
 
 export default defineConfig({
@@ -29,7 +23,6 @@ export default defineConfig({
     },
     projects: [
       {
-        resolve: { alias: mocks },
         test: {
           name: 'unit',
           environment: 'jsdom',

@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config'
 
 // Every project runs on the real core and kit of the stack.
-const conformance = ['tests/conformance-*.test.ts', 'tests/plugin-shape.test.ts']
+const conformance = ['tests/conformance-*.test.ts', 'tests/plugin.conformance.test.ts']
 
 export default defineConfig({
   test: {

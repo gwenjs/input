@@ -1,4 +1,4 @@
-import { useEngine, GwenPluginNotFoundError } from "@gwenjs/core";
+import { injectInput } from "./inject-input.js";
 import type { GyroDevice } from "../devices/gyro.js";
 
 /**
@@ -20,13 +20,6 @@ import type { GyroDevice } from "../devices/gyro.js";
  * ```
  */
 export function useGyroscope(): GyroDevice {
-  const engine = useEngine();
-  const input = engine.tryInject("input");
-  if (!input) {
-    throw new GwenPluginNotFoundError({
-      pluginName: "@gwenjs/input",
-      hint: "Add '@gwenjs/input' to modules in gwen.config.ts",
-    });
-  }
+  const input = injectInput("useGyroscope");
   return input.gyro;
 }

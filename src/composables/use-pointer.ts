@@ -1,5 +1,4 @@
-import { useMouse } from "./use-mouse.js";
-import { useTouch } from "./use-touch.js";
+import { injectInput } from "./inject-input.js";
 
 /**
  * Unified pointer state — abstracts mouse and touch into a single interface.
@@ -37,8 +36,9 @@ export interface PointerState {
  * ```
  */
 export function usePointer(): PointerState {
-  const mouse = useMouse();
-  const touch = useTouch();
+  const input = injectInput("usePointer");
+  const mouse = input.mouse;
+  const touch = input.touch;
 
   if (touch.isTouching()) {
     // Use the first active touch point as the pointer

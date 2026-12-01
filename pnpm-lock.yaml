@@ -349,7 +349,7 @@ packages:
     resolution: {integrity: sha512-fk1OjpvGa9qsFCngIcoaMhWRBnMB3QQUIbuxEzaOKWGqrMnY/ipE50tSCRx04isqB+Fp9EvZ+A+vTm1tj0S5OQ==}
 
   '@gwenjs/plugin-conformance@1.0.0-integration.20261201082923.gd69acf0':
-    resolution: {integrity: sha512-XnF9JHDaL2xEmlrLBy/S5/uftAOQwswM3kD3XJ2uBerpc7s4jqY51i8O8mnAD118DKcMAectYGmbZug/1Ml00A==, tarball: http://127.0.0.1:51113/@gwenjs/plugin-conformance/-/plugin-conformance-1.0.0-integration.20261201082923.gd69acf0.tgz}
+    resolution: {integrity: sha512-XnF9JHDaL2xEmlrLBy/S5/uftAOQwswM3kD3XJ2uBerpc7s4jqY51i8O8mnAD118DKcMAectYGmbZug/1Ml00A==}
     hasBin: true
     peerDependencies:
       '@gwenjs/core': ^1.0.0-integration.20261201082923.gd69acf0

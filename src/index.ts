@@ -2,10 +2,9 @@
 import "./augment.js";
 
 // Plugin
-export { InputPlugin } from "./plugin/index.js";
+export { InputHooks, InputPlugin } from "./plugin/index.js";
 export type {
   InputPluginConfig,
-  InputPluginHooks,
   VirtualJoystickConfig,
   VirtualButtonConfig,
   DevOverlayConfig,

@@ -153,7 +153,7 @@ export class InputRecorder {
 
   /**
    * Captures the current frame's action states from all players.
-   * Called by the plugin's `onAfterUpdate` pipeline after all players have updated.
+   * Called by the plugin's `engine:afterTick` pipeline after all players have updated.
    *
    * Only emits a frame entry when at least one action value has changed
    * relative to the previous captured frame (delta encoding).

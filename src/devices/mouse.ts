@@ -100,7 +100,7 @@ export class MouseDevice implements InputDevice {
     }
   }
 
-  /** Advance button states and snapshot delta/wheel for this frame. Must be called in `onBeforeUpdate()`. */
+  /** Advance button states and snapshot delta/wheel for this frame. Must be called in `engine:tick`. */
   update(): void {
     this.buttons.update();
 

@@ -91,7 +91,7 @@ export class GyroDevice implements InputDevice {
     }
   }
 
-  /** Apply low-pass filter smoothing to orientation. Must be called in `onBeforeUpdate()`. */
+  /** Apply low-pass filter smoothing to orientation. Must be called in `engine:tick`. */
   update(): void {
     const s = this.smoothing;
     const inv = 1 - s;

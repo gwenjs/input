@@ -27,7 +27,6 @@ export function useGamepad(_slot = 0): GamepadDevice {
     throw new GwenPluginNotFoundError({
       pluginName: "@gwenjs/input",
       hint: "Add '@gwenjs/input' to modules in gwen.config.ts",
-      docsUrl: "https://gwenengine.dev/modules/input",
     });
   }
   return input.gamepad;

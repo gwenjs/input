@@ -1,5 +1,5 @@
 /**
- * Declaration merging — augments @gwenjs/core with input service and runtime hooks.
+ * Declaration merging — augments @gwenjs/schema with input service and runtime hooks.
  * Activated as a side-effect when importing from '@gwenjs/input'.
  */
 
@@ -7,7 +7,7 @@ import type { InputPluginHooks } from "./plugin/index.js";
 import type { InputService } from "./players/input-service.js";
 import type { PlayerInput } from "./players/player-input.js";
 
-declare module "@gwenjs/core" {
+declare module "@gwenjs/schema" {
   interface GwenRuntimeHooks extends InputPluginHooks {}
 
   interface GwenProvides {

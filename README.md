@@ -284,6 +284,84 @@ playback.onComplete(() => backToMenu())
 
 ---
 
+## Public API Reference
+
+Exports of the package root that the sections above do not cover, grouped by role. `public-api.snap.json` is checked in CI by `gwen-conformance`, which requires every snapshot name to appear in this README.
+
+### Hooks
+
+| Export | Description |
+|---|---|
+| `InputHooks` | `defineHooks` value that declares the five `input:*` runtime hooks: context activated, context deactivated, device changed, binding changed, recording state |
+
+### Service and handles
+
+| Export | Description |
+|---|---|
+| `InputService` | The `input` service: player slots, the device instances, recorder, playback, debug API, accessibility profile names |
+| `PlayerInput` | One player: context stack, device assignment, action evaluation, rebinding, binding snapshots |
+| `InputRecorder`, `InputPlayback` | Capture a delta-encoded recording, and replay it over the live input |
+| `InputPluginConfig` | Options accepted by `InputPlugin()`, all optional |
+| `PointerState` | Value returned by `usePointer()`: mouse or touch, whichever is active |
+
+### Devices
+
+| Export | Description |
+|---|---|
+| `InputDevice` | Interface shared by the device adapters: attach, detach, update, reset |
+| `DeviceType`, `DeviceAssignment`, `DeviceSet` | Device category of a player, its assignment (type and gamepad slot), and the device instances available to one player |
+| `MouseDevice`, `MousePosition`, `MouseButtonState` | Mouse device, its position (canvas and screen space) and button state |
+| `TouchDevice`, `TouchPoint` | Touch device and one touch point (position, delta, phase) |
+| `GamepadDevice`, `GamepadButtonId`, `GamepadStickId` | Gamepad device and the identifiers of its buttons and sticks |
+| `GyroDevice`, `GyroState`, `GyroVelocity`, `GyroAxisId` | Gyroscope device, its orientation and rotation rate, and the identifiers of its axes |
+| `KeyCode`, `KeyState` | Keyboard key code and key state |
+
+### Binding sources
+
+| Export | Description |
+|---|---|
+| `MouseButton`, `MouseDelta`, `MouseWheel` | Mouse button indices, movement delta source (axis2d) and wheel source (axis1d) |
+| `TouchGesture`, `MotionGesture` | Gesture sources for touch and for device motion |
+| `GyroAxis` | Gyroscope axis sources: roll, pitch, yaw (axis1d) and rotation rate (axis2d) |
+| `Composite` | Two keys (negative and positive) as one axis1d source |
+| `GestureSource`, `VirtualSource` | Types of the gesture and on-screen control sources |
+| `VirtualButton`, `VirtualJoystick` | Sources that bind an action to an on-screen button or joystick declared in `InputPluginConfig.touch` |
+| `VirtualButtonConfig`, `VirtualJoystickConfig` | Declarations of on-screen buttons and joysticks |
+| `VirtualControlsOverlay` | DOM overlay that draws the on-screen buttons and joysticks |
+| `resolveSource` | Reads the raw value of a binding source from a `DeviceSet` |
+
+### Actions and bindings
+
+| Export | Description |
+|---|---|
+| `ActionType`, `ActionState`, `Axis1DActionState` | Action kinds and their per-frame state |
+| `ActionSchemaEntry`, `ActionSchemaMap`, `InputSchemaResult`, `RefsFromSchema` | Types of `defineInputSchema` input and result |
+| `BindingSource`, `BindingEntry`, `BindingOptions`, `BindingsSnapshot` | Binding declarations and the serialisable snapshot of overrides |
+| `RemappableAction`, `AccessibilityProfile` | Data for rebinding screens, and a named `BindingsSnapshot` preset |
+
+### Processors and interactions
+
+| Export | Description |
+|---|---|
+| `ProcessorDescriptor`, `ProcessorPipeline` | Processor marker created by the processor factories, and the pipeline that applies them |
+| `InteractionDescriptor`, `InteractionPipeline`, `InteractionResult` | Interaction marker created by the interaction factories, the pipeline that evaluates them, and its per-frame result |
+
+### Recording
+
+| Export | Description |
+|---|---|
+| `InputRecording`, `InputRecordingFrame`, `InputRecordingChange`, `InputRecordingChangeValue`, `InputRecordingState` | Recorded data and recording state |
+
+### Debug API
+
+| Export | Description |
+|---|---|
+| `InputDebugAPI`, `InputDebugSnapshot`, `DevOverlayConfig` | Development-only debug interface (`InputService.debug`), its per-frame snapshot, and the dev overlay options |
+| `ActionEvent`, `ActionTriggeredEvent`, `BindingMapEntry` | Action history entry, action trigger event, and flat description of one binding |
+| `BindingChangedEvent`, `ContextChangedEvent`, `DeviceChangedEvent`, `RecordingStateEvent` | Events delivered to the debug API callbacks |
+
+---
+
 ## Sub-path Exports
 
 | Path | Contents |

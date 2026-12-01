@@ -42,7 +42,8 @@ const DEFAULTS: InputPluginConfig = {};
  * ```typescript
  * // gwen.config.ts
  * export default defineConfig({
- *   modules: [['@gwenjs/input', { players: 2 }]],
+ *   modules: ['@gwenjs/input'],
+ *   input: { players: 2 },
  * })
  * ```
  *

@@ -154,6 +154,16 @@ export interface InputPluginConfig {
 }
 
 /**
+ * The options of the `input` section of `gwen.config.ts`.
+ * Only values `JSON.stringify` keeps: a canvas, an event target, a callback or a context goes
+ * through `InputPlugin(...)` in code.
+ */
+export type InputModuleConfig = Pick<
+  InputPluginConfig,
+  "players" | "devOverlay" | "touch" | "gyro"
+>;
+
+/**
  * Normalized internal configuration — all optional fields resolved to their defaults.
  * Produced by `normalizeConfig()` and consumed by the plugin internals.
  */

@@ -1,4 +1,4 @@
-import { useEngine, GwenPluginNotFoundError } from "@gwenjs/core";
+import { injectInput } from "./inject-input.js";
 import type { ActionRef, ActionType, ActionState } from "../types.js";
 
 /**
@@ -22,13 +22,6 @@ export function useAction<T extends ActionType>(
   ref: ActionRef<T>,
   playerIndex = 0,
 ): ActionState<T> {
-  const engine = useEngine();
-  const input = engine.tryInject("input");
-  if (!input) {
-    throw new GwenPluginNotFoundError({
-      pluginName: "@gwenjs/input",
-      hint: "Add '@gwenjs/input' to modules in gwen.config.ts",
-    });
-  }
+  const input = injectInput("useAction");
   return input.player(playerIndex).action(ref);
 }

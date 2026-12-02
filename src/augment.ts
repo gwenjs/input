@@ -3,12 +3,18 @@
  * Activated as a side-effect when importing from '@gwenjs/input'.
  */
 
-import type { InputPluginHooks } from "./plugin/index.js";
+import type { InferHooks } from "@gwenjs/schema";
+import type { InputHooks } from "./plugin/hooks.js";
+import type { InputModuleConfig } from "./plugin/config.js";
 import type { InputService } from "./players/input-service.js";
 import type { PlayerInput } from "./players/player-input.js";
 
 declare module "@gwenjs/schema" {
-  interface GwenRuntimeHooks extends InputPluginHooks {}
+  interface GwenRuntimeHooks extends InferHooks<typeof InputHooks> {}
+
+  interface GwenModuleOptions {
+    input?: InputModuleConfig;
+  }
 
   interface GwenProvides {
     input: InputService;

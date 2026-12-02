@@ -136,7 +136,7 @@ describe("InputPlugin on the stack core", () => {
     expect(engine.tryInject("player:2"), "player:2").toBeUndefined();
   });
 
-  it("an invalid players count rejects use() with its message and leaves no frame hook", async () => {
+  it("an invalid players count rejects use() with CORE:PLUGIN_OPTIONS_INVALID and leaves no frame hook", async () => {
     const engine = await createEngine({ variant: "light", maxEntities: 64 });
     engines.push(engine);
     const outcome = await engine
@@ -146,8 +146,8 @@ describe("InputPlugin on the stack core", () => {
         (error: unknown) => ({ rejected: true as const, error }),
       );
     expect(outcome.rejected, "use() rejects").toBe(true);
-    expect(String(outcome.rejected ? outcome.error : "")).toContain(
-      "Invalid players count: 5. Must be an integer between 1 and 4.",
+    expect(Reflect.get(Object(outcome.rejected ? outcome.error : undefined), "code")).toBe(
+      "CORE:PLUGIN_OPTIONS_INVALID",
     );
     await engine.startExternal();
     await expect(engine.advance(1 / 60)).resolves.toBeUndefined();

@@ -2,7 +2,7 @@ import { definePlugin } from "@gwenjs/kit/plugin";
 import type { GwenEngine } from "@gwenjs/core";
 import { normalizeConfig } from "./config.js";
 import type { InputPluginConfig } from "./config.js";
-import { inputProvides } from "./provides.js";
+import { inputProvides, validateInputOptions } from "./provides.js";
 import { InputService } from "../players/input-service.js";
 import { PlayerInput } from "../players/player-input.js";
 import type { DeviceAssignment, DeviceSet } from "../players/binding-resolver.js";
@@ -19,6 +19,7 @@ import type { InputRecording } from "../recording/types.js";
 import { InputDebugAPIImpl } from "../debug/debug-api.js";
 import { DevOverlay } from "../debug/dev-overlay.js";
 
+export { InputHooks } from "./hooks.js";
 export type {
   InputPluginConfig,
   VirtualJoystickConfig,
@@ -26,54 +27,6 @@ export type {
   DevOverlayConfig,
   NormalizedDevOverlayConfig,
 } from "./config.js";
-
-/**
- * Runtime hooks added to `GwenRuntimeHooks` by `@gwenjs/input`.
- * Imported by `augment.ts` to extend the engine's hook bus types.
- *
- * @example
- * ```typescript
- * engine.hooks.hook('input:contextActivated', (name, priority) => {
- *   console.log(`Context "${name}" activated at priority ${priority}`)
- * })
- * ```
- */
-export interface InputPluginHooks {
-  /**
-   * Fired when a player activates an input context.
-   * @param name - Context name.
-   * @param priority - Context priority level.
-   */
-  "input:contextActivated": (name: string, priority: number) => void;
-  /**
-   * Fired when a player deactivates an input context.
-   * @param name - Context name.
-   */
-  "input:contextDeactivated": (name: string) => void;
-  /**
-   * Fired when a device connects or disconnects.
-   * @param type - Device type.
-   * @param event - 'connected' or 'disconnected'.
-   * @param index - Gamepad slot index (0 for keyboard/touch/gyro).
-   */
-  "input:deviceChanged": (
-    type: "gamepad" | "touch" | "gyro",
-    event: "connected" | "disconnected",
-    index: number,
-  ) => void;
-  /**
-   * Fired when a player's binding for an action changes (via rebind/reset).
-   * @param playerId - Player slot index.
-   * @param action - Action name (ActionRef.name).
-   * @param index - Binding index that changed.
-   */
-  "input:bindingChanged": (playerId: number, action: string, index: number) => void;
-  /**
-   * Fired when the recording/playback state changes.
-   * @param state - New recording state.
-   */
-  "input:recordingState": (state: "started" | "stopped" | "playing" | "paused") => void;
-}
 
 /** Options of the plugin when the caller passes none. */
 const DEFAULTS: InputPluginConfig = {};
@@ -89,7 +42,8 @@ const DEFAULTS: InputPluginConfig = {};
  * ```typescript
  * // gwen.config.ts
  * export default defineConfig({
- *   modules: [['@gwenjs/input', { players: 2 }]],
+ *   modules: ['@gwenjs/input'],
+ *   input: { players: 2 },
  * })
  * ```
  *
@@ -102,7 +56,7 @@ const DEFAULTS: InputPluginConfig = {};
  * ```
  */
 export const InputPlugin = definePlugin(
-  { provides: inputProvides, options: { defaults: DEFAULTS } },
+  { provides: inputProvides, options: { defaults: DEFAULTS, validate: validateInputOptions } },
   createInputPlugin,
 );
 

@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.2.0](https://github.com/gwenjs/input/compare/input-v0.1.2...input-v0.2.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* engine.use(InputPlugin({ players: 5 })) rejects CORE:PLUGIN_OPTIONS_INVALID.
+* @gwenjs/input now requires the hook-only core line (@gwenjs/core and @gwenjs/kit ^1.0.0-alpha.0, @gwenjs/schema ^0.1.1) as peers; the plugin installs through engine:tick and engine:afterTick; the 0.2.x core is no longer supported
+
+### Features
+
+* declare the input hooks with defineHooks and validate the options ([1f2e7ff](https://github.com/gwenjs/input/commit/1f2e7ffd966ebc74a8cb6b9012c2f2a117e762d7))
+* let gwen.config.ts configure the input module through the input key ([3e72893](https://github.com/gwenjs/input/commit/3e72893436a2547b162975b3465a53c9c00f77bd))
+
+
+### Bug Fixes
+
+* drive the input frame from engine:tick and engine:afterTick ([b9ac86d](https://github.com/gwenjs/input/commit/b9ac86dced3063ddb579cc70314d8a3da1aa564f))
+* drop the local registry url from the lockfile ([5b4b88b](https://github.com/gwenjs/input/commit/5b4b88bb6aa8944430243064c8471d312040a631))
+* name the composable in the context error of every use function ([460e117](https://github.com/gwenjs/input/commit/460e117cd5def6d5086bff7c66fbd8e2d13709b7))
+
 ## [0.1.2](https://github.com/gwenjs/input/compare/input-v0.1.1...input-v0.1.2) (2026-04-11)
 
 

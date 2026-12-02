@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from "vitest";
 import ci from "../.github/workflows/ci.yml?raw";
+import docs from "../.github/workflows/deploy-docs.yml?raw";
 
 const snapshots = import.meta.glob<string>("../public-api.snap.json", {
   query: "?raw",
@@ -28,5 +29,32 @@ describe("the repository runs the gwen conformance workflow", () => {
     );
     expect(snapshot["."]?.values).toEqual(expect.arrayContaining(["InputPlugin", "InputHooks"]));
     expect(Object.keys(snapshot)).toContain("./module");
+  });
+});
+
+// These tests read the workflow text. They do not prove the GitHub run.
+describe("the docs workflow", () => {
+  it("the docs workflow installs without the @gwenjs stack pins", () => {
+    expect(docs).not.toContain("setup-node-pnpm");
+    expect(docs).toContain('startswith("@gwenjs/")');
+    expect(docs).toContain(
+      '("dependencies","devDependencies","peerDependencies","peerDependenciesMeta")',
+    );
+    expect(docs).toContain("pnpm install --no-frozen-lockfile --ignore-scripts");
+    const strip = docs.indexOf('startswith("@gwenjs/")');
+    const install = docs.indexOf("pnpm install --no-frozen-lockfile --ignore-scripts");
+    expect(strip).toBeLessThan(install);
+    expect(install).toBeLessThan(docs.indexOf("pnpm docs:build"));
+  });
+
+  it("the docs workflow builds on pull requests to main and deploys only off them", () => {
+    expect(docs).toMatch(/pull_request:\s*\n\s*branches:\s*\[main\]/);
+    expect(docs).toMatch(/\n {2}deploy:\n {4}if: github\.event_name != 'pull_request'\n/);
+  });
+
+  it("the docs workflow keeps pull request runs out of the pages concurrency group", () => {
+    expect(docs).toContain(
+      "group: ${{ github.event_name == 'pull_request' && format('pages-pr-{0}', github.event.number) || 'pages' }}",
+    );
   });
 });

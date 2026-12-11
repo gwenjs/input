@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
 import { bind, defineAction, defineInputContext, InputPlugin, Keys } from "../src/index.js";
 import type { InputPluginConfig, InputService } from "../src/index.js";

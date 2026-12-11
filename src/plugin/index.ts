@@ -1,5 +1,5 @@
 import { definePlugin } from "@gwenjs/kit/plugin";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import { normalizeConfig } from "./config.js";
 import type { InputPluginConfig } from "./config.js";
 import { inputProvides, validateInputOptions } from "./provides.js";

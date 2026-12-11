@@ -10,8 +10,9 @@ const sources = import.meta.glob<string>("./*.test.ts", {
 const mocks = import.meta.glob("./mocks/**");
 
 describe("the suite runs on the real core", () => {
-  it("vitest.config.ts has no alias and tests/mocks does not exist", () => {
-    expect(config, "vitest.config.ts").not.toMatch(/alias|resolve\s*:/);
+  it("vitest.config.ts aliases only the #gwen engine entries and tests/mocks does not exist", () => {
+    const entries = /resolve:\s*\{\s*alias:\s*engineEntryAliases\(\)\s*\}/g;
+    expect(config.replace(entries, ""), "vitest.config.ts").not.toMatch(/alias|resolve\s*:/);
     expect(Object.keys(mocks), "tests/mocks").toEqual([]);
   });
 

@@ -1,9 +1,12 @@
 import { defineConfig } from 'vitest/config'
+import { engineEntryAliases } from '@gwenjs/vite'
 
 // Every project runs on the real core and kit of the stack.
 const conformance = ['tests/conformance-*.test.ts', 'tests/plugin.conformance.test.ts']
 
 export default defineConfig({
+  // The #gwen/<x> engine entries of src resolve to their @gwenjs/core module.
+  resolve: { alias: engineEntryAliases() },
   test: {
     coverage: {
       provider: 'v8',
@@ -23,6 +26,7 @@ export default defineConfig({
     },
     projects: [
       {
+        extends: true,
         test: {
           name: 'unit',
           environment: 'jsdom',
@@ -32,6 +36,7 @@ export default defineConfig({
         },
       },
       {
+        extends: true,
         define: { __GWEN_DEV__: 'true' },
         test: {
           name: 'conformance',

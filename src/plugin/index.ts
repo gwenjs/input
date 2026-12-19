@@ -276,6 +276,9 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
 
       // The frame work runs in two engine hooks. They are registered inside setup, so the engine
       // removes them on unuse and stop.
+      // Input time is the player's time: the real step of the frame, capped by the engine. The
+      // simulation step is 0 under a modal, a hold or timeScale 0. Playback stays on `dt`.
+      const real = opts.clock !== "simulation";
       engine.hooks.hook("engine:tick", (dt: number) => {
         if (typeof window === "undefined") return;
         // Advance playback before players update so _playbackStates is current.
@@ -285,7 +288,8 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
         gamepad?.update();
         touch?.update();
         gyro?.update();
-        for (const player of players) player._updateFrame(dt);
+        const step = real ? engine.time.realDeltaTime : dt;
+        for (const player of players) player._updateFrame(step);
       });
 
       // The scene stack changed (scene replaced, overlay opened or closed): what is held now is

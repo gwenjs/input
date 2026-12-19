@@ -17,9 +17,13 @@ import {
   type DeviceType,
 } from "./binding-resolver.js";
 import type { BindingsSnapshot } from "./bindings-snapshot.js";
+import { activateOwned, forgetOwners, liveBindings, type ContextOwners } from "./scene-input.js";
 
-// Build flag `scenes`, set by `gwen:features`. No define (tests, a plain bundler) means on.
+// Build flags set by `gwen:features`. No define (tests, a plain bundler) means on.
 const SCENES = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;
+const SCENE_STACK = typeof __GWEN_SCENE_STACK__ !== "undefined" ? __GWEN_SCENE_STACK__ : true;
+const SCENE_KEEPALIVE =
+  typeof __GWEN_SCENE_KEEPALIVE__ !== "undefined" ? __GWEN_SCENE_KEEPALIVE__ : true;
 
 // ─── Logger ───────────────────────────────────────────────────────────────────
 
@@ -169,6 +173,20 @@ export class PlayerInput {
    */
   declare _locked: Set<BindingEntry> | undefined;
 
+  /**
+   * Who keeps each context active (scene scopes, or global). Written by `scene-input.ts`.
+   * Declared only, like `_locked`.
+   * @internal
+   */
+  declare _owners: Map<string, ContextOwners> | undefined;
+
+  /**
+   * Contexts whose every owner is covered or asleep: their bindings are left out of the frame.
+   * `undefined` when there is none. Declared only, like `_locked`.
+   * @internal
+   */
+  declare _suspended: Set<string> | undefined;
+
   constructor(
     index: number,
     context: InputContext,
@@ -188,6 +206,11 @@ export class PlayerInput {
   /**
    * Activates a registered input context by name for this player.
    *
+   * Called inside a scope that belongs to a scene (scene factory, `onEnter`, an actor or a system
+   * of the scene), the scope owns the activation: the context is deactivated when the last scope
+   * that activated it ends, and its actions read idle while every owner is covered by a modal or
+   * asleep. Called outside any scene, it stays active until `deactivateContext`.
+   *
    * @param name - The context name as defined in `defineInputContext({ name })`.
    * @throws {Error} If the context was never registered.
    *
@@ -199,7 +222,8 @@ export class PlayerInput {
    */
   activateContext(name: string): void {
     try {
-      this._context.activate(name);
+      if (SCENES) activateOwned(this, name);
+      else this._context.activate(name);
       this._onHookContextActivated?.(name, this._context.getPriorityOf(name) ?? 0);
     } catch (err) {
       this._log?.warn(`[@gwenjs/input] player ${this.index}: cannot activate context "${name}"`, {
@@ -220,6 +244,7 @@ export class PlayerInput {
    * ```
    */
   deactivateContext(name: string): void {
+    if (SCENES) forgetOwners(this, name);
     this._context.deactivate(name);
     this._onHookContextDeactivated?.(name);
   }
@@ -641,6 +666,9 @@ export class PlayerInput {
 
   /** Returns the active bindings for an action with overrides applied. */
   private _getActiveBindings(ref: ActionRef<ActionType>): BindingEntry[] {
+    if ((SCENE_STACK || SCENE_KEEPALIVE) && this._suspended !== undefined) {
+      return liveBindings(this, ref, this._suspended);
+    }
     const bindings = this._context.getBindingsForAction(ref);
     const overrides = this._bindingOverrides.get(ref.id);
     if (!overrides) return bindings;

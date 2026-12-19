@@ -3,8 +3,8 @@ import { engineEntryAliases } from '@gwenjs/vite'
 
 // Every project runs on the real core and kit of the stack.
 const conformance = ['tests/conformance-*.test.ts', 'tests/plugin.conformance.test.ts']
-// Projects that define the module flags of the input features.
-const flagged = ['tests/*.flag-off.test.ts', 'tests/*.one-off.test.ts']
+// Projects that define the module flags of the input features, and real app builds.
+const flagged = ['tests/*.flag-off.test.ts', 'tests/*.one-off.test.ts', 'tests/*.build.test.ts']
 const flags = ['GAMEPAD', 'TOUCH', 'GYRO', 'VIRTUAL', 'RECORDING']
 const off = (names: string[]) =>
   Object.fromEntries(names.map((name) => [`__GWEN_INPUT_${name}__`, 'false']))
@@ -62,6 +62,10 @@ export default defineConfig({
           env: { INPUT_FLAG_OFF: name },
         },
       })),
+      {
+        extends: true,
+        test: { name: 'build', environment: 'node', globals: false, include: ['tests/*.build.test.ts'] },
+      },
       {
         extends: true,
         define: { __GWEN_DEV__: 'true' },

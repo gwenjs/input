@@ -307,11 +307,12 @@ export class PlayerInput {
         return;
       }
 
-      // Scan gamepad buttons on the assigned slot
+      // Scan gamepad buttons on the assigned slot. A cut gamepad has none.
       const slot = this._deviceAssignment.slot;
-      const btnCount = this._devices.gamepad.getButtonCount(slot);
+      const gamepad = this._devices.gamepad;
+      const btnCount = gamepad?.getButtonCount(slot) ?? 0;
       for (let b = 0; b < btnCount; b++) {
-        if (this._devices.gamepad.isButtonJustPressed(slot, b)) {
+        if (gamepad?.isButtonJustPressed(slot, b)) {
           const resolve = this._captureResolve;
           this._captureResolve = null;
           this._captureTimeoutMs = null;
@@ -729,7 +730,7 @@ export class PlayerInput {
           const keys = interaction.keys as Array<string | number>;
           const allPressed = keys.every((k) =>
             typeof k === "number"
-              ? this._devices.gamepad.isButtonPressed(slot, k)
+              ? (this._devices.gamepad?.isButtonPressed(slot, k) ?? false)
               : this._devices.keyboard.isPressed(k),
           );
           if (!allPressed) {

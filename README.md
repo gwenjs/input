@@ -352,6 +352,12 @@ Exports of the package root that the sections above do not cover, grouped by rol
 |---|---|
 | `InputRecording`, `InputRecordingFrame`, `InputRecordingChange`, `InputRecordingChangeValue`, `InputRecordingState` | Recorded data and recording state |
 
+### Errors
+
+| Export | Description |
+|---|---|
+| `InputDeviceDisabledError`, `InputErrorCodes`, `InputCutFeature` | `INPUT:DEVICE_DISABLED`: the code read a device or a feature the build cut (`feature` names it) |
+
 ### Debug API
 
 | Export | Description |

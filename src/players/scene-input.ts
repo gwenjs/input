@@ -43,7 +43,7 @@ function rawPressed(player: PlayerInput, entry: BindingEntry, slot: number): boo
     const chord: readonly unknown[] = keys;
     const all = chord.every((k) =>
       typeof k === "number"
-        ? devices.gamepad.isButtonPressed(slot, k)
+        ? (devices.gamepad?.isButtonPressed(slot, k) ?? false)
         : typeof k === "string" && devices.keyboard.isPressed(k),
     );
     if (!all) return false;

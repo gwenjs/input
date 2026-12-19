@@ -10,6 +10,10 @@ export type {
   DevOverlayConfig,
 } from "./plugin/index.js";
 
+// Errors
+export { InputDeviceDisabledError, InputErrorCodes } from "./errors.js";
+export type { InputCutFeature } from "./errors.js";
+
 // DX APIs
 export * from "./actions/index.js";
 export * from "./contexts/index.js";

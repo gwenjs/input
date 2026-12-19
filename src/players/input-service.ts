@@ -11,6 +11,7 @@ import type { InputRecorder } from "../recording/recorder.js";
 import type { InputPlayback } from "../recording/playback.js";
 import type { InputDebugAPI } from "../debug/debug-api.js";
 import type { BindingsSnapshot } from "./bindings-snapshot.js";
+import { InputDeviceDisabledError } from "../errors.js";
 
 /** iOS 13+ DeviceOrientationEvent.requestPermission — absent from standard DOM types. */
 interface IOSDeviceOrientationEventConstructor {
@@ -21,11 +22,14 @@ interface IOSDeviceOrientationEventConstructor {
 export interface InputServiceDevices {
   keyboard: KeyboardDevice;
   mouse: MouseDevice;
-  gamepad: GamepadDevice;
-  touch: TouchDevice;
-  gyro: GyroDevice;
+  /** Absent when the build cut the device (`__GWEN_INPUT_GAMEPAD__` false). */
+  gamepad?: GamepadDevice | undefined;
+  /** Absent when `__GWEN_INPUT_TOUCH__` is false. */
+  touch?: TouchDevice | undefined;
+  /** Absent when `__GWEN_INPUT_GYRO__` is false. */
+  gyro?: GyroDevice | undefined;
   /** Optional virtual on-screen controls overlay. Present only if configured. */
-  virtualControls?: VirtualControlsOverlay;
+  virtualControls?: VirtualControlsOverlay | undefined;
 }
 
 /**
@@ -43,8 +47,9 @@ export interface InputServiceDevices {
 export class InputService {
   private readonly _players: PlayerInput[];
   private readonly _devices: InputServiceDevices;
-  private readonly _recorder: InputRecorder;
-  private readonly _playback: InputPlayback;
+  /** `undefined` when the build cut recording (`__GWEN_INPUT_RECORDING__` false). */
+  private readonly _recorder: InputRecorder | undefined;
+  private readonly _playback: InputPlayback | undefined;
   /** Named accessibility profiles available to all players. Set by the plugin. */
   _accessibilityProfiles: Record<string, BindingsSnapshot> = {};
   /** Set by the plugin in development mode; null in production. */
@@ -58,8 +63,8 @@ export class InputService {
   constructor(
     players: PlayerInput[],
     devices: InputServiceDevices,
-    recorder: InputRecorder,
-    playback: InputPlayback,
+    recorder: InputRecorder | undefined,
+    playback: InputPlayback | undefined,
   ) {
     this._players = players;
     this._devices = devices;
@@ -109,17 +114,23 @@ export class InputService {
 
   /** The gamepad device instance. */
   get gamepad(): GamepadDevice {
-    return this._devices.gamepad;
+    const device = this._devices.gamepad;
+    if (device === undefined) throw new InputDeviceDisabledError("gamepad", "input.gamepad");
+    return device;
   }
 
   /** The touch device instance. */
   get touch(): TouchDevice {
-    return this._devices.touch;
+    const device = this._devices.touch;
+    if (device === undefined) throw new InputDeviceDisabledError("touch", "input.touch");
+    return device;
   }
 
   /** The gyro device instance. */
   get gyro(): GyroDevice {
-    return this._devices.gyro;
+    const device = this._devices.gyro;
+    if (device === undefined) throw new InputDeviceDisabledError("gyro", "input.gyro");
+    return device;
   }
 
   /** The virtual controls overlay instance, if configured. */
@@ -132,6 +143,8 @@ export class InputService {
    * Use to start/stop recording and export recordings.
    */
   get recorder(): InputRecorder {
+    if (this._recorder === undefined)
+      throw new InputDeviceDisabledError("recording", "input.recorder");
     return this._recorder;
   }
 
@@ -140,6 +153,8 @@ export class InputService {
    * Use to load, play, seek, and stop recorded sessions.
    */
   get playback(): InputPlayback {
+    if (this._playback === undefined)
+      throw new InputDeviceDisabledError("recording", "input.playback");
     return this._playback;
   }
 
@@ -194,6 +209,9 @@ export class InputService {
    * ```
    */
   async requestMotionPermission(): Promise<"granted" | "denied" | "unavailable"> {
+    // The build cut the gyroscope: nothing to grant.
+    const gyro = this._devices.gyro;
+    if (gyro === undefined) return "unavailable";
     // DeviceOrientationEvent.requestPermission is iOS 13+ only and absent from DOM types.
     const doe =
       typeof window !== "undefined"
@@ -205,7 +223,7 @@ export class InputService {
       try {
         const result = await doe.requestPermission();
         if (result === "granted") {
-          this._devices.gyro.attach(window);
+          gyro.attach(window);
           this._log?.info("[@gwenjs/input] motion permission granted (iOS)");
           return "granted";
         }

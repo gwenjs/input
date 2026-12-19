@@ -29,12 +29,18 @@ export interface DeviceAssignment {
 export interface DeviceSet {
   keyboard: KeyboardDevice;
   mouse: MouseDevice;
-  gamepad: GamepadDevice;
-  touch: TouchDevice;
-  gyro: GyroDevice;
+  /** Absent when the build cut the device (`__GWEN_INPUT_GAMEPAD__` false). Its bindings read idle. */
+  gamepad?: GamepadDevice | undefined;
+  /** Absent when `__GWEN_INPUT_TOUCH__` is false. Its bindings read idle. */
+  touch?: TouchDevice | undefined;
+  /** Absent when `__GWEN_INPUT_GYRO__` is false. Its bindings read idle. */
+  gyro?: GyroDevice | undefined;
   /** Optional virtual on-screen controls overlay. Present only if configured in `InputPluginConfig.touch`. */
-  virtualControls?: VirtualControlsOverlay;
+  virtualControls?: VirtualControlsOverlay | undefined;
 }
+
+/** What a 2D source of a cut device reads. Never written. */
+const ZERO_2D: Readonly<{ x: number; y: number }> = Object.freeze({ x: 0, y: 0 });
 
 /**
  * Resolves a `BindingSource` to a raw value from the given device set.
@@ -52,37 +58,39 @@ export function resolveSource(
   source: BindingSource,
   devices: DeviceSet,
   gamepadSlot: number,
-): boolean | number | { x: number; y: number } {
+): boolean | number | Readonly<{ x: number; y: number }> {
   // ── String sources ─────────────────────────────────────────────────────────
   if (typeof source === "string") {
     switch (source) {
       // Gamepad sticks (2D)
       case "gamepad:stick:left":
-        return devices.gamepad.getLeftStick(gamepadSlot);
+        return devices.gamepad?.getLeftStick(gamepadSlot) ?? ZERO_2D;
       case "gamepad:stick:right":
-        return devices.gamepad.getRightStick(gamepadSlot);
+        return devices.gamepad?.getRightStick(gamepadSlot) ?? ZERO_2D;
 
       // Gamepad single axes (1D)
       case "gamepad:stick:left:x":
-        return devices.gamepad.getAxis(gamepadSlot, 0);
+        return devices.gamepad?.getAxis(gamepadSlot, 0) ?? 0;
       case "gamepad:stick:left:y":
-        return devices.gamepad.getAxis(gamepadSlot, 1);
+        return devices.gamepad?.getAxis(gamepadSlot, 1) ?? 0;
       case "gamepad:stick:right:x":
-        return devices.gamepad.getAxis(gamepadSlot, 2);
+        return devices.gamepad?.getAxis(gamepadSlot, 2) ?? 0;
       case "gamepad:stick:right:y":
-        return devices.gamepad.getAxis(gamepadSlot, 3);
+        return devices.gamepad?.getAxis(gamepadSlot, 3) ?? 0;
 
       // Gyro orientation (1D)
       case "gyro:roll":
-        return devices.gyro.orientation.roll;
+        return devices.gyro?.orientation.roll ?? 0;
       case "gyro:pitch":
-        return devices.gyro.orientation.pitch;
+        return devices.gyro?.orientation.pitch ?? 0;
       case "gyro:yaw":
-        return devices.gyro.orientation.yaw;
+        return devices.gyro?.orientation.yaw ?? 0;
 
       // Gyro rotation rate (2D — beta = forward/back tilt rate, gamma = left/right)
       case "gyro:rotation-rate":
-        return { x: devices.gyro.rotationRate.beta, y: devices.gyro.rotationRate.gamma };
+        return devices.gyro
+          ? { x: devices.gyro.rotationRate.beta, y: devices.gyro.rotationRate.gamma }
+          : ZERO_2D;
 
       // Everything else: treat as a keyboard key code
       default:
@@ -92,7 +100,7 @@ export function resolveSource(
 
   // ── Number source — gamepad button index ───────────────────────────────────
   if (typeof source === "number") {
-    return devices.gamepad.isButtonPressed(gamepadSlot, source);
+    return devices.gamepad?.isButtonPressed(gamepadSlot, source) ?? false;
   }
 
   // ── Object sources ─────────────────────────────────────────────────────────
@@ -126,13 +134,15 @@ export function resolveSource(
 
       // Gyro sources expressed as objects (GyroSource)
       case "gyro:roll":
-        return devices.gyro.orientation.roll;
+        return devices.gyro?.orientation.roll ?? 0;
       case "gyro:pitch":
-        return devices.gyro.orientation.pitch;
+        return devices.gyro?.orientation.pitch ?? 0;
       case "gyro:yaw":
-        return devices.gyro.orientation.yaw;
+        return devices.gyro?.orientation.yaw ?? 0;
       case "gyro:rotation-rate":
-        return { x: devices.gyro.rotationRate.beta, y: devices.gyro.rotationRate.gamma };
+        return devices.gyro
+          ? { x: devices.gyro.rotationRate.beta, y: devices.gyro.rotationRate.gamma }
+          : ZERO_2D;
 
       // Touch gesture sources
       case "gesture:tap":
@@ -140,7 +150,7 @@ export function resolveSource(
       case "gesture:pinch":
       case "gesture:rotate": {
         const gs = source as GestureSource;
-        return devices.touch.isGestureActive(gs) ? devices.touch.getGestureValue(gs) : false;
+        return devices.touch?.isGestureActive(gs) ? devices.touch.getGestureValue(gs) : false;
       }
 
       // Virtual control sources

@@ -19,9 +19,22 @@ import type { InputRecording } from "../recording/types.js";
 import { InputDebugAPIImpl } from "../debug/debug-api.js";
 import { DevOverlay } from "../debug/dev-overlay.js";
 import { lockHeldActions, lockHeldRaw } from "../players/scene-input.js";
+import { InputDeviceDisabledError } from "../errors.js";
 
 // Build flag `scenes`, set by `gwen:features`. No define (tests, a plain bundler) means on.
 const SCENES = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;
+
+// Module flags of the input features, declared in `module.ts`. No define means on.
+declare const __GWEN_INPUT_GAMEPAD__: boolean | undefined;
+declare const __GWEN_INPUT_TOUCH__: boolean | undefined;
+declare const __GWEN_INPUT_GYRO__: boolean | undefined;
+declare const __GWEN_INPUT_VIRTUAL__: boolean | undefined;
+declare const __GWEN_INPUT_RECORDING__: boolean | undefined;
+const GAMEPAD = typeof __GWEN_INPUT_GAMEPAD__ !== "undefined" ? __GWEN_INPUT_GAMEPAD__ : true;
+const TOUCH = typeof __GWEN_INPUT_TOUCH__ !== "undefined" ? __GWEN_INPUT_TOUCH__ : true;
+const GYRO = typeof __GWEN_INPUT_GYRO__ !== "undefined" ? __GWEN_INPUT_GYRO__ : true;
+const VIRTUAL = typeof __GWEN_INPUT_VIRTUAL__ !== "undefined" ? __GWEN_INPUT_VIRTUAL__ : true;
+const RECORDING = typeof __GWEN_INPUT_RECORDING__ !== "undefined" ? __GWEN_INPUT_RECORDING__ : true;
 
 export { InputHooks } from "./hooks.js";
 export type {
@@ -95,29 +108,38 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
       cfg = normalizeConfig(opts);
       log = engine.logger.child("@gwenjs/input");
 
+      // A recording to play in a build without recording is a mistake, not a no-op.
+      if (!RECORDING && cfg.recording) {
+        throw new InputDeviceDisabledError("recording", "InputPlugin({ recording })");
+      }
+
       keyboard = new KeyboardDevice();
       mouse = new MouseDevice();
-      gamepad = new GamepadDevice();
-      touch = new TouchDevice();
-      gyro = new GyroDevice(cfg.gyro.smoothing, cfg.gyro.deadZone);
+      gamepad = GAMEPAD ? new GamepadDevice() : undefined;
+      touch = TOUCH ? new TouchDevice() : undefined;
+      gyro = GYRO ? new GyroDevice(cfg.gyro.smoothing, cfg.gyro.deadZone) : undefined;
 
       try {
         if (typeof window !== "undefined") {
           keyboard.attach(cfg.eventTarget);
           mouse.attach(cfg.eventTarget, cfg.canvas ?? undefined);
-          gamepad.attach(window);
-          touch.attach(cfg.eventTarget, cfg.canvas ?? undefined);
-          gyro.attach(window);
+          touch?.attach(cfg.eventTarget, cfg.canvas ?? undefined);
+          gyro?.attach(window);
 
-          gamepad.onConnect = (padIndex) => {
-            engine.hooks.callHook("input:deviceChanged", "gamepad", "connected", padIndex);
-          };
-          gamepad.onDisconnect = (padIndex) => {
-            engine.hooks.callHook("input:deviceChanged", "gamepad", "disconnected", padIndex);
-          };
+          if (gamepad) {
+            gamepad.attach(window);
+            gamepad.onConnect = (padIndex) => {
+              engine.hooks.callHook("input:deviceChanged", "gamepad", "connected", padIndex);
+            };
+            gamepad.onDisconnect = (padIndex) => {
+              engine.hooks.callHook("input:deviceChanged", "gamepad", "disconnected", padIndex);
+            };
+          }
 
           // ── Virtual controls overlay ─────────────────────────────────────
+          // Cut by its flag: the configured controls are not built, their bindings read idle.
           if (
+            VIRTUAL &&
             cfg.touch.enabled &&
             (cfg.touch.virtualJoysticks.length > 0 || cfg.touch.virtualButtons.length > 0)
           ) {
@@ -168,14 +190,7 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
         const assignment: DeviceAssignment =
           i === 0 ? { type: "keyboard+mouse", slot: 0 } : { type: "gamepad", slot: i - 1 };
 
-        const deviceSet: DeviceSet = {
-          keyboard: keyboard!,
-          mouse: mouse!,
-          gamepad: gamepad!,
-          touch: touch!,
-          gyro: gyro!,
-          virtualControls,
-        };
+        const deviceSet: DeviceSet = { keyboard, mouse, gamepad, touch, gyro, virtualControls };
 
         const bindingsChangedCb = cfg.onBindingsChanged
           ? (snapshot: import("../players/bindings-snapshot.js").BindingsSnapshot) =>
@@ -211,30 +226,25 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
         engine.provide(`player:${i}` as "player:0" | "player:1" | "player:2" | "player:3", player);
       }
 
-      const recorder_ = new InputRecorder(players);
-      const playback_ = new InputPlayback(players);
+      const recorder_ = RECORDING ? new InputRecorder(players) : undefined;
+      const playback_ = RECORDING ? new InputPlayback(players) : undefined;
       recorder = recorder_;
       playback = playback_;
       recordingFrameIndex = 0;
 
       // Wire recording state hooks.
-      recorder_._onStateChanged = (state) => {
-        engine.hooks.callHook("input:recordingState", state);
-      };
-      playback_._onStateChanged = (state) => {
-        engine.hooks.callHook("input:recordingState", state);
-      };
+      if (recorder_ && playback_) {
+        recorder_._onStateChanged = (state) => {
+          engine.hooks.callHook("input:recordingState", state);
+        };
+        playback_._onStateChanged = (state) => {
+          engine.hooks.callHook("input:recordingState", state);
+        };
+      }
 
       const inputService = new InputService(
         players,
-        {
-          keyboard: keyboard!,
-          mouse: mouse!,
-          gamepad: gamepad!,
-          touch: touch!,
-          gyro: gyro!,
-          virtualControls,
-        },
+        { keyboard, mouse, gamepad, touch, gyro, virtualControls },
         recorder_,
         playback_,
       );
@@ -247,7 +257,7 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
       inputService._accessibilityProfiles = cfg.accessibilityProfiles;
 
       // Auto-play a recording supplied in config.
-      if (cfg.recording) {
+      if (cfg.recording && playback_) {
         playback_.load(cfg.recording as InputRecording);
         playback_.play();
       }
@@ -256,14 +266,7 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
       if (!import.meta.env.PROD) {
         debugAPI = new InputDebugAPIImpl(
           players,
-          {
-            keyboard: keyboard!,
-            mouse: mouse!,
-            gamepad: gamepad!,
-            touch: touch!,
-            gyro: gyro!,
-            virtualControls,
-          },
+          { keyboard, mouse, gamepad, touch, gyro, virtualControls },
           inputService,
         );
         inputService._debug = debugAPI;

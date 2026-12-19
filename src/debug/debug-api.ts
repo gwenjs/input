@@ -16,6 +16,10 @@ import type { InputService, InputServiceDevices } from "../players/input-service
 import type { DeviceAssignment } from "../players/binding-resolver.js";
 import type { InputRecordingState } from "../recording/types.js";
 
+/** Module flag of `inputRecording`, declared in `module.ts`: no define means on. */
+declare const __GWEN_INPUT_RECORDING__: boolean | undefined;
+const RECORDING = typeof __GWEN_INPUT_RECORDING__ !== "undefined" ? __GWEN_INPUT_RECORDING__ : true;
+
 // ─── Supporting event types ───────────────────────────────────────────────────
 
 /**
@@ -472,10 +476,7 @@ export class InputDebugAPIImpl implements InputDebugAPI {
     const recState = this._combinedRecState();
     if (recState !== this._prevRecordingState) {
       this._prevRecordingState = recState;
-      const totalFrames =
-        recState === "recording"
-          ? this._service.recorder.frameCount
-          : this._service.playback.frameCount;
+      const totalFrames = this._recFrames(recState).total;
       for (const cb of this._recordingStateListeners) {
         cb({ frame: frameIndex, state: recState, totalFrames });
       }
@@ -490,14 +491,7 @@ export class InputDebugAPIImpl implements InputDebugAPI {
     const frame = this._frame;
 
     const recState = this._combinedRecState();
-    const recFrame =
-      recState === "recording"
-        ? this._service.recorder.frameCount
-        : this._service.playback.currentFrame;
-    const recTotalFrames =
-      recState === "recording"
-        ? this._service.recorder.frameCount
-        : this._service.playback.frameCount;
+    const { frame: recFrame, total: recTotalFrames } = this._recFrames(recState);
 
     const players = this._players.map((player) => {
       const actionRefs = player._getRegisteredActionRefs();
@@ -547,7 +541,7 @@ export class InputDebugAPIImpl implements InputDebugAPI {
       };
     });
 
-    const gamepads = [0, 1, 2, 3].map((i) => this._devices.gamepad.isConnected(i));
+    const gamepads = [0, 1, 2, 3].map((i) => this._devices.gamepad?.isConnected(i) ?? false);
     const touchAvailable = typeof navigator !== "undefined" ? navigator.maxTouchPoints > 0 : false;
 
     return {
@@ -559,7 +553,7 @@ export class InputDebugAPIImpl implements InputDebugAPI {
         mouse: typeof window !== "undefined",
         gamepads,
         touch: touchAvailable,
-        gyro: this._devices.gyro.isAvailable,
+        gyro: this._devices.gyro?.isAvailable ?? false,
       },
     };
   }
@@ -638,7 +632,19 @@ export class InputDebugAPIImpl implements InputDebugAPI {
     if (ring.length > MAX_HISTORY) ring.shift();
   }
 
+  /** The frame and the frame count of `state`. 0 when the build cut recording. */
+  private _recFrames(state: InputRecordingState): { frame: number; total: number } {
+    if (!RECORDING) return { frame: 0, total: 0 };
+    if (state === "recording") {
+      const count = this._service.recorder.frameCount;
+      return { frame: count, total: count };
+    }
+    const playback = this._service.playback;
+    return { frame: playback.currentFrame, total: playback.frameCount };
+  }
+
   private _combinedRecState(): InputRecordingState {
+    if (!RECORDING) return "idle";
     const rs = this._service.recorder.state;
     if (rs === "recording") return "recording";
     const ps = this._service.playback.state;

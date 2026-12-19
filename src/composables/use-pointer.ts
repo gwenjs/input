@@ -1,5 +1,9 @@
 import { injectInput } from "./inject-input.js";
 
+/** Module flag of `inputTouch`, declared in `module.ts`: no define means on. */
+declare const __GWEN_INPUT_TOUCH__: boolean | undefined;
+const TOUCH = typeof __GWEN_INPUT_TOUCH__ !== "undefined" ? __GWEN_INPUT_TOUCH__ : true;
+
 /**
  * Unified pointer state — abstracts mouse and touch into a single interface.
  * On desktop: `position` = mouse position, `isPressed` = left mouse button.
@@ -38,9 +42,10 @@ export interface PointerState {
 export function usePointer(): PointerState {
   const input = injectInput("usePointer");
   const mouse = input.mouse;
-  const touch = input.touch;
+  // A build without touch reads the mouse only.
+  const touch = TOUCH ? input.touch : undefined;
 
-  if (touch.isTouching()) {
+  if (touch?.isTouching()) {
     // Use the first active touch point as the pointer
     const firstPoint = touch.points.values().next().value;
     const position = firstPoint ? firstPoint.position : { x: 0, y: 0 };

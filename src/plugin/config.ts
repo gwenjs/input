@@ -121,8 +121,12 @@ export interface InputPluginConfig {
    * a press in what comes next. Read by the plugin only in a game with scenes.
    * - `true` or `"actions"` (default): every button ACTION that is down reads "not pressed" until
    *   its source is released and pressed again. Axis actions and raw device reads keep their value.
-   * - `"all"`: accepted; for now the same as `"actions"`. The raw lock of keys and mouse buttons
-   *   comes with #29.
+   * - `"all"`: the same, and every keyboard key and mouse button that is down reads idle
+   *   (`useKeyboard().isPressed`, `useMouse().isButtonPressed`, and so every action bound to them,
+   *   axes included) until released and pressed again. OS auto-repeat does not unlock; a window
+   *   blur clears the lock. Gamepad, touch and virtual controls are not locked. Side effects: a
+   *   movement axis held through a door reads 0 until its key is pressed again; Ctrl held across
+   *   the change disables Ctrl+S until Ctrl is pressed again.
    * - `false`: nothing is locked.
    */
   lockHeldOnSceneChange?: boolean | "actions" | "all";

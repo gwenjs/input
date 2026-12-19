@@ -20,7 +20,8 @@ import { ButtonStateMachine } from "./button-state-machine.js";
 export type KeyState = "idle" | "justPressed" | "held" | "justReleased";
 
 export class KeyboardDevice implements InputDevice {
-  private machine = new ButtonStateMachine<string>();
+  /** @internal */
+  readonly machine = new ButtonStateMachine<string>();
 
   private onKeyDown = (e: KeyboardEvent): void => {
     this.machine.press(e.code);

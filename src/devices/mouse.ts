@@ -28,7 +28,8 @@ export interface MousePosition {
 }
 
 export class MouseDevice implements InputDevice {
-  private buttons = new ButtonStateMachine<number>();
+  /** @internal */
+  readonly buttons = new ButtonStateMachine<number>();
 
   private _position: MousePosition = { x: 0, y: 0, screenX: 0, screenY: 0 };
   private _deltaX = 0;

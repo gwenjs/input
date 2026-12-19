@@ -1,16 +1,11 @@
 /**
  * Held-button lock on a scene change (`lockHeldOnSceneChange`), ticket #26. Real engine (real
- * WASM), the real input plugin, real DOM key events on its event target.
- *
- * The scene changes are the scene hooks the plugin reads, fired in the order the scene runtime of
- * `@gwenjs/core` fires them: `scene:enter`, then the enter transition, then `scene:stack` for an
- * entry; `scene:stack` alone for an overlay opened or closed and for `back()` to a kept scene.
- * The navigator of `useScenes()` gets its scenes only from `startScenes` of
- * `@gwenjs/core/bootstrap`, an entry a test of this repo may not import (leaving-core rule).
+ * WASM), the real scene runtime (`startScenes`, `defineScene`, `useScenes`), the real input plugin
+ * and real DOM key events on its event target.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
-import type { SceneStackEntry } from "@gwenjs/schema";
+import { createRealEngine, startScenes, type RealEngineHandle } from "@gwenjs/core/testing";
+import { defineScene, onTransitionEnter, useScenes, type SceneFactory } from "#gwen/scene";
 import {
   bind,
   Composite2D,
@@ -53,9 +48,26 @@ interface World {
   readonly engine: Engine;
   readonly target: EventTarget;
   readonly input: InputService;
+  readonly scenes: ReturnType<typeof useScenes>;
 }
 
-async function world(options: Partial<InputPluginConfig> = {}): Promise<World> {
+let seq = 0;
+/** A scene with a fresh name and no content. */
+const scene = (): SceneFactory => defineScene(`S${(seq += 1)}`, () => {});
+/**
+ * A modal overlay whose enter transition lasts until `gate` resolves. `push` of an overlay fires
+ * `scene:enter` then `scene:stack` (the one change that fires both), then the transition runs.
+ */
+const gated = (gate: Promise<void>): SceneFactory =>
+  defineScene(`T${(seq += 1)}`, () => onTransitionEnter(() => gate), { overlay: "modal" });
+const overlay = (): SceneFactory => defineScene(`O${(seq += 1)}`, () => {}, { overlay: "modal" });
+const kept = (): SceneFactory => defineScene(`K${(seq += 1)}`, () => {}, { keepAlive: true });
+
+/** One engine with the input plugin, `scenes` registered, the first one entered. */
+async function world(
+  scenes: readonly SceneFactory[],
+  options: Partial<InputPluginConfig> = {},
+): Promise<World> {
   const handle = await createRealEngine({ variant: "light", maxEntities: 64, scenes: true });
   opened.push(handle);
   const { engine } = handle;
@@ -69,7 +81,9 @@ async function world(options: Partial<InputPluginConfig> = {}): Promise<World> {
     }),
   );
   await engine.startExternal();
-  return { engine, target, input: engine.inject("input") };
+  const first = scenes[0]?.sceneName;
+  await startScenes(engine, (registry) => scenes.forEach((s) => registry.register(s)), first);
+  return { engine, target, input: engine.inject("input"), scenes: engine.run(() => useScenes()) };
 }
 
 function key(w: World, type: "keydown" | "keyup", code: string): void {
@@ -90,52 +104,31 @@ async function frames(w: World, n: number): Promise<string[]> {
   return seen;
 }
 
-const entry = (name: string, kind: SceneStackEntry["kind"]): SceneStackEntry => ({
-  name,
-  kind,
-  state: "active",
-  options: {},
-});
-
-/** `scene:stack` with a base scene, then the overlays. */
-async function stack(w: World, base: string, overlays: readonly string[] = []): Promise<void> {
-  const entries = [entry(base, "scene"), ...overlays.map((name) => entry(name, "modal"))];
-  await w.engine.hooks.callHook(
-    "scene:stack",
-    entries.map((e) => e.name),
-    entries,
-  );
-}
-
-/** `scenes.replace(name)`: `scene:enter`, `between` (the enter transition), `scene:stack`. */
-async function replace(w: World, name: string, between?: () => Promise<unknown>): Promise<void> {
-  await w.engine.hooks.callHook("scene:enter", name, undefined);
-  await between?.();
-  await stack(w, name);
-}
-
 describe("lockHeldOnSceneChange", () => {
   it("V1 an action held across scenes.replace reads ---- in the next scene until release", async () => {
-    const w = await world();
+    const B = scene();
+    const w = await world([scene(), B]);
     key(w, "keydown", "Space");
     expect(await frames(w, 3)).toEqual(["PJ-", "P--", "P--"]);
-    await replace(w, "B");
+    await w.scenes.replace(B.sceneName);
     expect(await frames(w, 3)).toEqual(["---", "---", "---"]);
   });
 
   it("V1 held 0 frames before the change: a press no frame saw is a fresh press in the next scene", async () => {
-    const w = await world();
+    const B = scene();
+    const w = await world([scene(), B]);
     await frames(w, 1);
     key(w, "keydown", "Space");
-    await replace(w, "B");
+    await w.scenes.replace(B.sceneName);
     expect(await frames(w, 2)).toEqual(["PJ-", "P--"]);
   });
 
   it("V2 release then press again: the action reads pressed with its just-pressed edge, no phantom release", async () => {
-    const w = await world();
+    const B = scene();
+    const w = await world([scene(), B]);
     key(w, "keydown", "Space");
     await frames(w, 2);
-    await replace(w, "B");
+    await w.scenes.replace(B.sceneName);
     const held = await frames(w, 2);
     key(w, "keyup", "Space");
     const released = await frames(w, 2);
@@ -145,12 +138,14 @@ describe("lockHeldOnSceneChange", () => {
   });
 
   it("V2 a second scene change while still locked keeps the lock", async () => {
-    const w = await world();
+    const B = scene();
+    const C = scene();
+    const w = await world([scene(), B, C]);
     key(w, "keydown", "Space");
     await frames(w, 2);
-    await replace(w, "B");
+    await w.scenes.replace(B.sceneName);
     const inB = await frames(w, 1);
-    await replace(w, "C");
+    await w.scenes.replace(C.sceneName);
     const inC = await frames(w, 2);
     key(w, "keyup", "Space");
     await frames(w, 1);
@@ -160,10 +155,11 @@ describe("lockHeldOnSceneChange", () => {
   });
 
   it("V3 default option: the raw keyboard read is unchanged across the change (5 of 5 frames)", async () => {
-    const w = await world();
+    const B = scene();
+    const w = await world([scene(), B]);
     key(w, "keydown", "Space");
     await frames(w, 2);
-    await replace(w, "B");
+    await w.scenes.replace(B.sceneName);
     const raw: boolean[] = [];
     const jump: boolean[] = [];
     for (let i = 0; i < 5; i += 1) {
@@ -178,11 +174,12 @@ describe("lockHeldOnSceneChange", () => {
   });
 
   it("V4 an axis action held across the change keeps its value", async () => {
-    const w = await world();
+    const B = scene();
+    const w = await world([scene(), B]);
     key(w, "keydown", "KeyD");
     key(w, "keydown", "Space");
     await frames(w, 2);
-    await replace(w, "B");
+    await w.scenes.replace(B.sceneName);
     const jump = await frames(w, 1);
     expect({ move: w.input.player(0).action(Move).value, jump }).toEqual({
       move: { x: 1, y: 0 },
@@ -190,85 +187,133 @@ describe("lockHeldOnSceneChange", () => {
     });
   });
 
-  it("V5 a key pressed during the enter transition, after scene:enter, is not swallowed", async () => {
-    const w = await world();
+  it("V5 a key pressed during the enter transition of an overlay, after scene:enter, is not swallowed", async () => {
+    let open = (): void => {};
+    const B = gated(new Promise<void>((resolve) => (open = resolve)));
+    const w = await world([scene(), B]);
+    let entered = false;
+    w.engine.hooks.hook("scene:enter", () => void (entered = true));
     await frames(w, 1);
-    const during: string[] = [];
-    await replace(w, "B", async () => {
-      during.push(...(await frames(w, 1)));
-      key(w, "keydown", "Space");
-      during.push(...(await frames(w, 2)));
-    });
+    const going = w.scenes.push(B.sceneName);
+    for (let i = 0; i < 50 && !entered; i += 1) await Promise.resolve();
+    const during = await frames(w, 1);
+    key(w, "keydown", "Space");
+    during.push(...(await frames(w, 2)));
+    open();
+    await going;
     const after = await frames(w, 2);
-    expect([...during, ...after]).toEqual(["---", "PJ-", "P--", "P--", "P--"]);
-  });
-
-  it("V5 a key held into the enter transition is locked from scene:enter, before scene:stack", async () => {
-    const w = await world();
-    key(w, "keydown", "Space");
-    await frames(w, 2);
-    const during: string[] = [];
-    await replace(w, "B", async () => {
-      during.push(...(await frames(w, 2)));
+    expect({ entered, frames: [...during, ...after] }).toEqual({
+      entered: true,
+      frames: ["---", "PJ-", "P--", "P--", "P--"],
     });
-    const after = await frames(w, 1);
-    expect([...during, ...after]).toEqual(["---", "---", "---"]);
   });
 
-  it("V5 an overlay opened while the key is held (scene:stack only) locks it", async () => {
-    const w = await world();
+  it("V5 a key held into the enter transition of an overlay is locked through it", async () => {
+    let open = (): void => {};
+    const B = gated(new Promise<void>((resolve) => (open = resolve)));
+    const w = await world([scene(), B]);
+    const order: string[] = [];
+    w.engine.hooks.hook("scene:enter", () => void order.push("enter"));
+    w.engine.hooks.hook("scene:stack", () => void order.push("stack"));
     key(w, "keydown", "Space");
     await frames(w, 2);
-    await stack(w, "A", ["Pause"]);
+    const going = w.scenes.push(B.sceneName);
+    for (let i = 0; i < 50 && !order.includes("enter"); i += 1) await Promise.resolve();
+    const during = await frames(w, 2);
+    order.push("frames");
+    open();
+    await going;
+    const after = await frames(w, 1);
+    expect({ order, frames: [...during, ...after] }).toEqual({
+      order: ["enter", "stack", "frames"],
+      frames: ["---", "---", "---"],
+    });
+  });
+
+  it("V5 an overlay opened while the key is held locks it", async () => {
+    const P = overlay();
+    const w = await world([scene(), P]);
+    key(w, "keydown", "Space");
+    await frames(w, 2);
+    await w.scenes.push(P.sceneName);
     expect(await frames(w, 2)).toEqual(["---", "---"]);
   });
 
-  it("V5 back() to a kept scene (scene:stack only) locks a key held in the scene left", async () => {
-    const w = await world();
-    await replace(w, "B");
+  it("V5 back() closing an overlay (scene:stack only) locks a key pressed in the overlay", async () => {
+    const P = overlay();
+    const w = await world([scene(), P]);
+    await w.scenes.push(P.sceneName);
     await frames(w, 1);
     key(w, "keydown", "Space");
     await frames(w, 2);
-    await stack(w, "A");
-    expect(await frames(w, 2)).toEqual(["---", "---"]);
+    const hooks: string[] = [];
+    w.engine.hooks.hook("scene:enter", () => void hooks.push("enter"));
+    w.engine.hooks.hook("scene:stack", () => void hooks.push("stack"));
+    await w.scenes.back();
+    expect({ hooks, frames: await frames(w, 2) }).toEqual({
+      hooks: ["stack"],
+      frames: ["---", "---"],
+    });
+  });
+
+  it("V5 back() to a kept scene (scene:enter after the wake, no scene:stack) locks a key held in the scene left", async () => {
+    const A = kept();
+    const B = scene();
+    const w = await world([A, B]);
+    await w.scenes.push(B.sceneName);
+    await frames(w, 1);
+    key(w, "keydown", "Space");
+    await frames(w, 2);
+    const hooks: string[] = [];
+    w.engine.hooks.hook("scene:enter", () => void hooks.push("enter"));
+    w.engine.hooks.hook("scene:stack", () => void hooks.push("stack"));
+    await w.scenes.back();
+    expect({ hooks, frames: await frames(w, 2) }).toEqual({
+      hooks: ["enter"],
+      frames: ["---", "---"],
+    });
   });
 
   it("Unhappy: pause key held, push then back one frame later: neither the menu nor the level sees a new press", async () => {
-    const w = await world();
+    const P = overlay();
+    const w = await world([scene(), P]);
     key(w, "keydown", "Space");
     await frames(w, 2);
-    await stack(w, "A", ["Pause"]);
+    await w.scenes.push(P.sceneName);
     const inMenu = await frames(w, 1);
-    await stack(w, "A");
+    await w.scenes.back(); // closes the overlay: scene:stack only
     const inLevel = await frames(w, 2);
     expect({ inMenu, inLevel }).toEqual({ inMenu: ["---"], inLevel: ["---", "---"] });
   });
 
   it("Scope: the lock covers a registered context that is not active at the change", async () => {
-    const w = await world();
+    const B = scene();
+    const w = await world([scene(), B]);
     key(w, "keydown", "Enter");
     await frames(w, 2);
-    await replace(w, "B");
+    await w.scenes.replace(B.sceneName);
     w.input.player(0).activateContext("menu");
     expect(await frames(w, 2)).toEqual(["---", "---"]);
   });
 
   it("V6 lockHeldOnSceneChange: false gives 5 of 5 frames pressed in the next scene", async () => {
-    const w = await world({ lockHeldOnSceneChange: false });
+    const B = scene();
+    const w = await world([scene(), B], { lockHeldOnSceneChange: false });
     key(w, "keydown", "Space");
     await frames(w, 2);
-    await replace(w, "B");
+    await w.scenes.replace(B.sceneName);
     expect(await frames(w, 5)).toEqual(["P--", "P--", "P--", "P--", "P--"]);
   });
 
   it("V7 two engines: a change in engine A does not lock engine B", async () => {
-    const a = await world();
-    const b = await world();
+    const B = scene();
+    const a = await world([scene(), B]);
+    const b = await world([scene(), scene()]);
     key(a, "keydown", "Space");
     key(b, "keydown", "Space");
     await frames(a, 1);
     await frames(b, 1);
-    await replace(a, "B");
+    await a.scenes.replace(B.sceneName);
     expect({ a: await frames(a, 2), b: await frames(b, 2) }).toEqual({
       a: ["---", "---"],
       b: ["P--", "P--"],

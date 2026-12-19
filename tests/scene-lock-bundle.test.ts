@@ -34,7 +34,12 @@ describe("lockHeldOnSceneChange in a build", () => {
   it("V7 an app with no scene holds no lockHeld, _locked or scene:enter string", async () => {
     const code = await bundle(false);
     expect(code).toContain("InputPlugin");
-    expect(code.match(/lockHeld|_locked|scene:enter|scene:stack/g)).toBeNull();
+    expect(code.match(/lockHeld|_locked|_rawLocked|scene:enter|scene:stack/g)).toBeNull();
+  }, 60_000);
+
+  it("#29 A7 an app with scenes holds the raw key lock; one with no scene does not", async () => {
+    expect(await bundle(true)).toContain("_rawLocked");
+    expect(await bundle(false)).not.toContain("_rawLocked");
   }, 60_000);
 
   it("V7 an app with scenes holds the lock", async () => {

@@ -117,6 +117,16 @@ export interface InputPluginConfig {
   /** Input recording/playback. Pass a recording to auto-play on engine boot. */
   recording?: InputRecording;
   /**
+   * When the scene stack changes (scene replaced, overlay opened or closed), what is held is not
+   * a press in what comes next. Read by the plugin only in a game with scenes.
+   * - `true` or `"actions"` (default): every button ACTION that is down reads "not pressed" until
+   *   its source is released and pressed again. Axis actions and raw device reads keep their value.
+   * - `"all"`: accepted; for now the same as `"actions"`. The raw lock of keys and mouse buttons
+   *   comes with #29.
+   * - `false`: nothing is locked.
+   */
+  lockHeldOnSceneChange?: boolean | "actions" | "all";
+  /**
    * Named accessibility profiles (BindingsSnapshot presets).
    * Activate via `input.player(0).activateAccessibilityProfile('one-handed-left')`.
    */

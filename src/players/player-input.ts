@@ -18,6 +18,9 @@ import {
 } from "./binding-resolver.js";
 import type { BindingsSnapshot } from "./bindings-snapshot.js";
 
+// Build flag `scenes`, set by `gwen:features`. No define (tests, a plain bundler) means on.
+const SCENES = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;
+
 // ─── Logger ───────────────────────────────────────────────────────────────────
 
 /**
@@ -86,17 +89,22 @@ export class PlayerInput {
   /** Zero-based player slot index. */
   readonly index: number;
 
-  private readonly _context: InputContext;
-  private _deviceAssignment: DeviceAssignment;
-  private readonly _devices: DeviceSet;
+  /** @internal */
+  readonly _context: InputContext;
+  /** @internal */
+  _deviceAssignment: DeviceAssignment;
+  /** @internal */
+  readonly _devices: DeviceSet;
 
   /** Per-BindingEntry processor pipelines (GC-friendly: entries removed on rebind). */
   private readonly _processorPipelines = new WeakMap<BindingEntry, ProcessorPipeline>();
   /** Per-BindingEntry interaction pipelines. */
-  private readonly _interactionPipelines = new WeakMap<BindingEntry, InteractionPipeline>();
+  /** @internal */
+  readonly _interactionPipelines = new WeakMap<BindingEntry, InteractionPipeline>();
 
   /** Binding overrides: action.id → (bindingIndex → replacement BindingEntry). */
-  private readonly _bindingOverrides = new Map<symbol, Map<number, BindingEntry>>();
+  /** @internal */
+  readonly _bindingOverrides = new Map<symbol, Map<number, BindingEntry>>();
 
   /** Latest button action results keyed by ActionRef.id. */
   private readonly _currentStates = new Map<symbol, InteractionResult>();
@@ -152,6 +160,14 @@ export class PlayerInput {
    * @internal
    */
   _log: InputLogger | null = null;
+
+  /**
+   * Button bindings that read "not pressed" until their source is released once. Written by
+   * `scene-input.ts` on a scene change. Declared only: no field is emitted, so a game with no
+   * scene carries nothing.
+   * @internal
+   */
+  declare _locked: Set<BindingEntry> | undefined;
 
   constructor(
     index: number,
@@ -640,7 +656,8 @@ export class PlayerInput {
     map.set(bindingIndex, entry);
   }
 
-  private _getOrCreatePP(entry: BindingEntry): ProcessorPipeline {
+  /** @internal */
+  _getOrCreatePP(entry: BindingEntry): ProcessorPipeline {
     let pp = this._processorPipelines.get(entry);
     if (!pp) {
       pp = new ProcessorPipeline();
@@ -691,6 +708,15 @@ export class PlayerInput {
             rawPressed = false;
             break;
           }
+        }
+      }
+
+      // Locked at a scene change: reads "not pressed" until the source is released once.
+      if (SCENES) {
+        const locked = this._locked;
+        if (locked !== undefined && locked.size > 0 && locked.has(entry)) {
+          if (rawPressed) rawPressed = false;
+          else locked.delete(entry);
         }
       }
 

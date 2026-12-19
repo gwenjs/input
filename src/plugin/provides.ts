@@ -25,14 +25,24 @@ export function inputProvides(options: Readonly<InputPluginConfig>): readonly In
 export function validateInputOptions(
   options: Readonly<InputPluginConfig>,
 ): readonly GwenConfigIssue[] {
+  const issues: GwenConfigIssue[] = [];
   const players = options.players ?? 1;
-  if (isPlayerCount(players)) return [];
-  return [
-    {
+  if (!isPlayerCount(players)) {
+    issues.push({
       path: "players",
       expected: "an integer from 1 to 4",
       received: String(players),
       owner: "@gwenjs/input",
-    },
-  ];
+    });
+  }
+  const clock: unknown = options.clock;
+  if (clock !== undefined && clock !== "real" && clock !== "simulation") {
+    issues.push({
+      path: "clock",
+      expected: '"real" or "simulation"',
+      received: String(clock),
+      owner: "@gwenjs/input",
+    });
+  }
+  return issues;
 }

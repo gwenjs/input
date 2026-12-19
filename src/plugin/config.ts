@@ -127,6 +127,14 @@ export interface InputPluginConfig {
    */
   lockHeldOnSceneChange?: boolean | "actions" | "all";
   /**
+   * The clock of the time-based interactions (Hold, Repeat, Tap, DoubleTap) and of
+   * `captureNextInput`. `"real"` (default): `engine.time.realDeltaTime`, the real step of the frame
+   * capped by the engine, so a menu works while the simulation is held or `timeScale` is 0, and a
+   * Hold lasts the same in slow motion. `"simulation"`: the scaled step of `engine:tick`, frozen
+   * with the simulation.
+   */
+  clock?: "real" | "simulation";
+  /**
    * Named accessibility profiles (BindingsSnapshot presets).
    * Activate via `input.player(0).activateAccessibilityProfile('one-handed-left')`.
    */
@@ -170,7 +178,7 @@ export interface InputPluginConfig {
  */
 export type InputModuleConfig = Pick<
   InputPluginConfig,
-  "players" | "devOverlay" | "touch" | "gyro"
+  "players" | "devOverlay" | "touch" | "gyro" | "clock"
 >;
 
 /**

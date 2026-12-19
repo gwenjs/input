@@ -16,6 +16,15 @@ declare module "@gwenjs/schema" {
     input?: InputModuleConfig;
   }
 
+  /** The input features a build can cut: the module flags declared in `module.ts`. */
+  interface GwenFeatureRegistry {
+    inputGamepad: boolean;
+    inputTouch: boolean;
+    inputGyro: boolean;
+    inputVirtual: boolean;
+    inputRecording: boolean;
+  }
+
   interface GwenProvides {
     input: InputService;
     "player:0": PlayerInput;

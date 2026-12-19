@@ -3,6 +3,11 @@ import { engineEntryAliases } from '@gwenjs/vite'
 
 // Every project runs on the real core and kit of the stack.
 const conformance = ['tests/conformance-*.test.ts', 'tests/plugin.conformance.test.ts']
+// Projects that define the module flags of the input features.
+const flagged = ['tests/*.flag-off.test.ts', 'tests/*.one-off.test.ts']
+const flags = ['GAMEPAD', 'TOUCH', 'GYRO', 'VIRTUAL', 'RECORDING']
+const off = (names: string[]) =>
+  Object.fromEntries(names.map((name) => [`__GWEN_INPUT_${name}__`, 'false']))
 
 export default defineConfig({
   // The #gwen/<x> engine entries of src resolve to their @gwenjs/core module.
@@ -32,9 +37,31 @@ export default defineConfig({
           environment: 'jsdom',
           globals: false,
           include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
-          exclude: conformance,
+          exclude: [...conformance, ...flagged],
         },
       },
+      {
+        extends: true,
+        define: off(flags),
+        test: {
+          name: 'flags-off',
+          environment: 'jsdom',
+          globals: false,
+          include: ['tests/*.flag-off.test.ts'],
+        },
+      },
+      // One project per flag: that flag alone is false.
+      ...flags.map((name) => ({
+        extends: true,
+        define: off([name]),
+        test: {
+          name: `flag-off-${name.toLowerCase()}`,
+          environment: 'jsdom' as const,
+          globals: false,
+          include: ['tests/*.one-off.test.ts'],
+          env: { INPUT_FLAG_OFF: name },
+        },
+      })),
       {
         extends: true,
         define: { __GWEN_DEV__: 'true' },

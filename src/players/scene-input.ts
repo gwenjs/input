@@ -2,7 +2,7 @@
  * What `@gwenjs/input` does with scenes. Reached only when the build has scenes
  * (`__GWEN_SCENES__`): a game with no scene carries none of this module.
  *
- * - held-input lock on a scene change;
+ * - held-input lock on a scene change (actions, and with `"all"` raw keys and mouse buttons);
  * - a context activated from a scene belongs to that scene: released when the last scope that
  *   activated it ends, suspended while every owner is covered by a modal (`__GWEN_SCENE_STACK__`)
  *   or asleep (`__GWEN_SCENE_KEEPALIVE__`).
@@ -10,6 +10,7 @@
 import { getCurrentScope } from "@gwenjs/kit";
 import type { GwenScopeState, IGwenScope } from "@gwenjs/schema";
 import type { BindingEntry } from "../contexts/binding.js";
+import type { ButtonStateMachine } from "../devices/button-state-machine.js";
 import type { ActionRef, ActionType } from "../types.js";
 import { resolveSource } from "./binding-resolver.js";
 import type { PlayerInput } from "./player-input.js";
@@ -70,6 +71,23 @@ export function lockHeldActions(players: readonly PlayerInput[]): void {
     for (const ctx of player._context.getAllRegistered()) ctx.bindings.forEach(lock);
     for (const overrides of player._bindingOverrides.values()) overrides.forEach(lock);
   }
+}
+
+/**
+ * The raw side of the lock (`lockHeldOnSceneChange: "all"`): every key or button that is down, or
+ * pressed since the last frame, reads idle (no release edge) until it is released once.
+ */
+export function lockHeldRaw<TKey extends string | number>(machine: ButtonStateMachine<TKey>): void {
+  const locked = (machine._rawLocked ??= new Set());
+  for (const [key, state] of machine.states) {
+    if (state !== "justPressed" && state !== "held") continue;
+    machine.states.set(key, "idle");
+    locked.add(key);
+  }
+  for (const key of machine.pendingDown) locked.add(key);
+  machine.pendingDown.clear();
+  // A key released since the last frame is up: nothing to wait for.
+  for (const key of machine.pendingUp) locked.delete(key);
 }
 
 /** Who keeps one context active. */

@@ -18,7 +18,7 @@ import { InputPlayback } from "../recording/playback.js";
 import type { InputRecording } from "../recording/types.js";
 import { InputDebugAPIImpl } from "../debug/debug-api.js";
 import { DevOverlay } from "../debug/dev-overlay.js";
-import { lockHeldActions } from "../players/scene-input.js";
+import { lockHeldActions, lockHeldRaw } from "../players/scene-input.js";
 
 // Build flag `scenes`, set by `gwen:features`. No define (tests, a plain bundler) means on.
 const SCENES = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;
@@ -295,16 +295,24 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
       // The scene stack changed (scene replaced, overlay opened or closed): what is held now is
       // not a press in what comes next.
       if (SCENES && opts.lockHeldOnSceneChange !== false) {
+        const raw = opts.lockHeldOnSceneChange === "all";
+        const lockHeld = (): void => {
+          lockHeldActions(players);
+          if (raw && keyboard && mouse) {
+            lockHeldRaw(keyboard.machine);
+            lockHeldRaw(mouse.buttons);
+          }
+        };
         // One lock per scene change. An entry locks at `scene:enter`: the scene runs from there,
         // and its enter transition can last frames before `scene:stack`. A change with no entry
         // (an overlay closed, `back()` to a kept scene) locks at `scene:stack`.
         let entered = false;
         engine.hooks.hook("scene:enter", () => {
           entered = true;
-          lockHeldActions(players);
+          lockHeld();
         });
         engine.hooks.hook("scene:stack", () => {
-          if (!entered) lockHeldActions(players);
+          if (!entered) lockHeld();
           entered = false;
         });
       }

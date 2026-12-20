@@ -30,10 +30,10 @@ npm install @gwenjs/input
 ```typescript
 // gwen.config.ts
 import { defineConfig } from '@gwenjs/app'
+import input from '@gwenjs/input/module'
 
 export default defineConfig({
-  modules: ['@gwenjs/input'],
-  input: { players: 1 },
+  modules: [input({ players: 1 })],
 })
 ```
 

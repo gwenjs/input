@@ -5,16 +5,11 @@
 
 import type { InferHooks } from "@gwenjs/schema";
 import type { InputHooks } from "./plugin/hooks.js";
-import type { InputModuleConfig } from "./plugin/config.js";
 import type { InputService } from "./players/input-service.js";
 import type { PlayerInput } from "./players/player-input.js";
 
 declare module "@gwenjs/schema" {
   interface GwenRuntimeHooks extends InferHooks<typeof InputHooks> {}
-
-  interface GwenModuleOptions {
-    input?: InputModuleConfig;
-  }
 
   /** The input features a build can cut: the module flags declared in `module.ts`. */
   interface GwenFeatureRegistry {

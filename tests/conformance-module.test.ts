@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { GwenKit } from "@gwenjs/kit/module";
-import type { GwenModuleOptions } from "@gwenjs/schema";
 import { InputPlugin } from "../src/index.js";
 import inputModule from "../src/module.js";
 
@@ -51,10 +50,10 @@ describe("the input module", () => {
     }
   });
 
-  it("owns the top-level key input and types its options through GwenModuleOptions", () => {
-    const options: GwenModuleOptions = { input: { players: 2, devOverlay: true } };
+  it("owns the key input and takes its options as the argument of the module value", () => {
+    const call = inputModule({ players: 2, devOverlay: true });
     expect(inputModule.meta.configKey).toBe("input");
-    expect(options.input?.players).toBe(2);
+    expect(call.options).toEqual({ players: 2, devOverlay: true });
   });
 
   it("validates the options of the module section with the issues of the plugin", () => {

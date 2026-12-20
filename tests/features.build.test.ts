@@ -34,12 +34,13 @@ function writeGame(
   body: string,
   config = "",
   files: Record<string, string> = {},
+  options = "",
 ): string {
   const dir = path.join(games, name);
   const all: Record<string, string> = {
     "package.json": `{ "name": "fixture-${name}", "private": true, "type": "module" }\n`,
     "index.html": `<!doctype html>\n<html><body><script type="module" src="/@gwenjs/gwen-entry"></script></body></html>\n`,
-    "gwen.config.ts": `export default {\n  modules: ["@gwenjs/input"],\n  engine: { variant: "light", maxEntities: 64 },\n${config}};\n`,
+    "gwen.config.ts": `import input from "@gwenjs/input/module";\n\nexport default {\n  modules: [input(${options})],\n  engine: { variant: "light", maxEntities: 64 },\n${config}};\n`,
     "src/plugins/game.ts": `import { definePlugin } from "@gwenjs/kit/plugin";\nimport { Game } from "../systems/Game";\nexport default definePlugin(() => ({ name: "fixture:game", setup: (engine) => engine.use(Game()) }));\n`,
     // The body is on line 6.
     "src/systems/Game.ts": `import { defineSystem } from "@gwenjs/core/system";\nimport { ${imports} } from "@gwenjs/input";\n\nexport const Game = defineSystem("Game", () => {\n  const Jump = defineAction("Jump", { type: "button" });\n  ${body}\n});\n`,
@@ -164,10 +165,10 @@ describe("input module features in a real gwen() build", { timeout: TIMEOUT }, (
     }).toEqual({ call: [true, true], bound: [true, true], dep: [true, true] });
   });
 
-  it("virtual controls under input.touch in gwen.config.ts, no use and no features key: virtual on", async () => {
+  it("virtual controls in input({ touch }) of gwen.config.ts, no use and no features key: virtual on", async () => {
     const touch = `{ virtualButtons: [{ id: "a", label: "A", position: { x: 10, y: 10 } }] }`;
     const game = await buildGame(
-      writeGame("config-virtual", KBM, KBM_BODY, `  input: { touch: ${touch} },\n`),
+      writeGame("config-virtual", KBM, KBM_BODY, "", {}, `{ touch: ${touch} }`),
     );
     expect([game.error, game.flags.inputVirtual]).toEqual([undefined, true]);
   });

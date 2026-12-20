@@ -81,7 +81,7 @@ const input = defineGwenModule<InputModuleConfig>({
 });
 
 /** The module value: `input({ ... })` checks `defaultActiveContexts` against the names of `contexts`. */
-export type InputModule = GwenModule<InputModuleConfig> &
+type InputModule = GwenModule<InputModuleConfig> &
   (<Name extends string = string>(
     options?: InputModuleConfig<Name>,
   ) => GwenModuleCall<InputModuleConfig>);

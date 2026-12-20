@@ -94,18 +94,13 @@ playback.play()
 
 ## Auto-play on boot
 
-Pass a recording to the plugin config to start playback immediately when the engine boots:
+`recording` is not an option of `input({ ... })`. Without the module, pass the recording to `InputPlugin` to start playback immediately when the engine boots:
 
 ```ts
+import { InputPlugin } from '@gwenjs/input'
 import myRecording from './recordings/tutorial.json'
 
-export default defineConfig({
-  modules: [
-    ['@gwenjs/input', {
-      recording: myRecording,
-    }],
-  ],
-})
+await engine.use(InputPlugin({ recording: myRecording }))
 ```
 
 ## Notes

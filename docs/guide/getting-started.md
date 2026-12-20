@@ -63,15 +63,11 @@ Register the context with the plugin:
 
 ```ts
 // gwen.config.ts
+import input from '@gwenjs/input/module'
 import { GameplayContext } from './actions'
 
 export default defineConfig({
-  modules: [
-    ['@gwenjs/input', {
-      contexts: [GameplayContext],
-      defaultActiveContexts: ['gameplay'],
-    }],
-  ],
+  modules: [input({ contexts: [GameplayContext], defaultActiveContexts: ['gameplay'] })],
 })
 ```
 

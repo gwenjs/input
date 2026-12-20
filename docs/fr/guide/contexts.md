@@ -71,31 +71,27 @@ Cela signifie qu'un contexte menu peut surpasser les entrées du gameplay sans a
 
 ## Enregistrement des contextes
 
-Les contextes sont enregistrés globalement via la config du plugin, ou par joueur à l'exécution.
+Les contextes sont déclarés une fois, dans `input({ contexts })` de `gwen.config.ts`. Un contexte est une donnée JSON : ses actions sont reconnues par leur nom.
 
-### Via la config du plugin (recommandé)
+### Dans gwen.config.ts
 
 ```ts
 // gwen.config.ts
+import input from '@gwenjs/input/module'
+
 export default defineConfig({
   modules: [
-    ['@gwenjs/input', {
+    input({
       contexts: [GameplayContext, MenuContext, CutsceneContext],
       defaultActiveContexts: ['gameplay'],
-    }],
+    }),
   ],
 })
 ```
 
-`defaultActiveContexts` liste les contextes actifs dès la première frame. Si omis, tous les contextes enregistrés sont actifs par défaut.
+`defaultActiveContexts` liste les contextes actifs dès la première frame. Si omis, tous les contextes déclarés sont actifs. Un nom absent de `contexts` est une erreur TypeScript, et le chargement de la config échoue sur `defaultActiveContexts.<i>`.
 
-### À l'exécution par joueur
-
-```ts
-// Enregistrer un contexte absent de la config du plugin
-player.registerContext(VehicleContext)
-player.activateContext('vehicle')
-```
+Aucun contexte n'est ajouté à l'exécution : déclarez-les tous, puis activez-les par joueur avec `player.activateContext(name)`.
 
 ## defineInputSchema pour les schémas multi-contextes
 

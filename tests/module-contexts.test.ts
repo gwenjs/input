@@ -198,3 +198,23 @@ describe("activating a context that was never declared", () => {
     expect(message).not.toContain("registerContext");
   });
 });
+
+describe("the input docs", () => {
+  it("show the module only as input({ ... }) imported from @gwenjs/input/module, en and fr", () => {
+    const docs = path.join(root, "docs");
+    const pages = fs
+      .readdirSync(docs, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".md") && !file.startsWith("node_modules"))
+      .map((file) => ({ file, text: fs.readFileSync(path.join(docs, file), "utf8") }));
+    const configs = pages.filter(({ text }) => text.includes("modules: ["));
+    expect({
+      tuple: pages.filter(({ text }) => /\[\s*['"]@gwenjs\/input['"]\s*,/.test(text)).map((p) => p.file),
+      registerContext: pages.filter(({ text }) => text.includes("registerContext")).map((p) => p.file),
+      noImport: configs
+        .filter(({ text }) => !text.includes("import input from '@gwenjs/input/module'"))
+        .map((p) => p.file),
+      en: configs.some(({ file }) => !file.startsWith("fr")),
+      fr: configs.some(({ file }) => file.startsWith("fr")),
+    }).toEqual({ tuple: [], registerContext: [], noImport: [], en: true, fr: true });
+  });
+});

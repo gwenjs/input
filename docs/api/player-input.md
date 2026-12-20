@@ -43,18 +43,6 @@ Deactivates an input context by name. No-op if not currently active.
 |-----------|------|-------------|
 | `name` | `string` | Context name to deactivate. |
 
-### registerContext
-
-```ts
-registerContext(def: InputContextDef): void
-```
-
-Registers a context definition at runtime (i.e. after plugin setup).
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `def` | `InputContextDef` | Created by `defineInputContext()` or `defineInputSchema()`. |
-
 ### getActiveContexts
 
 ```ts

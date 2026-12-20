@@ -11,14 +11,14 @@ function defineAction<T extends ActionType>(
 ): ActionRef<T>
 ```
 
-Crée une référence d'action typée avec une identité symbole unique stable.
+Crée une référence d'action typée. Son identité est son nom : deux évaluations de `defineAction('Jump', ...)` sont la même action, et JSON la conserve.
 
 | Paramètre | Type | Description |
 |-----------|------|-------------|
 | `name` | `string` | Nom lisible. Utilisé dans la sérialisation et la sortie de debug. Doit être unique dans le jeu. |
 | `config.type` | `ActionType` | Type de valeur de l'action : `'button'`, `'axis1d'` ou `'axis2d'`. |
 
-**Retourne** `ActionRef<T>` — un objet avec un symbole `id` unique, une chaîne `name` et le `type` littéral.
+**Retourne** `ActionRef<T>` — un objet avec un `id` (le nom), une chaîne `name` et le `type` littéral.
 
 ```ts
 import { defineAction } from '@gwenjs/input'

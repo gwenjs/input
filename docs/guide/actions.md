@@ -146,3 +146,25 @@ onUpdate(() => {
   console.log(move.magnitude)             // Euclidean length
 })
 ```
+
+## Buttons held across a scene change
+
+When the scene stack changes (a scene replaced, an overlay opened or closed, `back()`), a button held at that moment is not a press in what comes next. The plugin option `lockHeldOnSceneChange` sets this. The plugin reads it only in a game with scenes.
+
+```ts
+// gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
+import input from '@gwenjs/input/module'
+
+export default defineConfig({
+  modules: [input({ lockHeldOnSceneChange: 'actions' })],
+})
+```
+
+| Value | Effect |
+|-------|--------|
+| `true` or `'actions'` (default) | Every button action that is down at the change reads not pressed (`isPressed`, `isJustTriggered` and `isJustReleased` all `false`) until its source is released and pressed again. This holds whatever the binding: a key, a mouse button or a gamepad button. Every registered context is covered, active or not. Axis actions keep their value. Raw device reads (`useKeyboard`, `useMouse`, `useGamepad`) are unchanged. |
+| `'all'` | The same, and every keyboard key and mouse button that is down reads idle (`useKeyboard().isPressed`, `useMouse().isButtonPressed`, and every action bound to them, axes included) until released and pressed again. OS key auto-repeat does not unlock; a window blur clears the lock. Only keyboard keys and mouse buttons: gamepad raw reads, touch and virtual controls are not locked. Side effect: a movement axis held through a door reads 0 until its key is pressed again. |
+| `false` | Nothing is locked: a button held across the change reads pressed in the next scene. |
+
+Example: on the title scene the player presses gamepad button A (`GamepadButtons.South`) to start. With the default, a `Fire` action bound to `GamepadButtons.South` reads not pressed in the level while A stays down; it fires again, with its `isJustTriggered` frame, once A is released and pressed again. The same goes for a pause overlay opened then closed with the button held. Set `lockHeldOnSceneChange: false` to keep the held button firing through the change.

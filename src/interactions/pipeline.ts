@@ -148,7 +148,7 @@ export class InteractionPipeline {
   evaluate(
     rawPressed: boolean,
     dt: number,
-    getActionState?: (actionId: symbol) => InteractionResult | null,
+    getActionState?: (actionId: string) => InteractionResult | null,
   ): InteractionResult {
     let isPressed = false;
     let isJustTriggered = false;
@@ -167,7 +167,8 @@ export class InteractionPipeline {
     // Pre-pass: resolve all ChordedWith conditions before any descriptor runs
     for (const p of this.descriptors) {
       if (p._type === "chordedwith") {
-        const depState = getActionState?.(p.actionId as symbol) ?? null;
+        const depState =
+          typeof p.actionId === "string" ? (getActionState?.(p.actionId) ?? null) : null;
         const conditionMet =
           p.condition === "isPressed"
             ? (depState?.isPressed ?? false)

@@ -179,13 +179,8 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
 
         // Activate default contexts (all registered if no explicit list provided)
         const toActivate = cfg.defaultActiveContexts ?? cfg.contexts.map((c) => c.name);
-        for (const name of toActivate) {
-          try {
-            ctx.activate(name);
-          } catch {
-            /* ignore unregistered names */
-          }
-        }
+        // `validateInputOptions` rejected an unknown name before setup.
+        for (const name of toActivate) ctx.activate(name);
 
         // Player 0 → keyboard+mouse; subsequent players → gamepads in order
         const assignment: DeviceAssignment =

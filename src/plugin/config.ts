@@ -176,14 +176,21 @@ export interface InputPluginConfig {
 }
 
 /**
- * The options of the `input` section of `gwen.config.ts`.
- * Only values `JSON.stringify` keeps: a canvas, an event target, a callback or a context goes
- * through `InputPlugin(...)` in code.
+ * The options of `input({ ... })` in `gwen.config.ts`.
+ * Only values `JSON.stringify` keeps: a canvas, an event target or a callback goes through
+ * `InputPlugin(...)` in code. A context is JSON data: its actions are known by name.
+ *
+ * @template Name - The names of `contexts`. `defaultActiveContexts` takes only these names.
  */
-export type InputModuleConfig = Pick<
+export interface InputModuleConfig<Name extends string = string> extends Pick<
   InputPluginConfig,
   "players" | "devOverlay" | "touch" | "gyro" | "clock"
->;
+> {
+  /** Input contexts registered for every player. */
+  contexts?: InputContextDef<Name>[];
+  /** Names of `contexts` active from frame 1 for every player. Default: every context. */
+  defaultActiveContexts?: NoInfer<Name>[];
+}
 
 /**
  * Normalized internal configuration — all optional fields resolved to their defaults.

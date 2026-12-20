@@ -7,8 +7,11 @@ export type ActionType = "button" | "axis1d" | "axis2d";
  * @template T - The action value type ('button' | 'axis1d' | 'axis2d')
  */
 export interface ActionRef<T extends ActionType> {
-  /** Unique symbol identifier — prevents name collisions across packages. */
-  readonly id: symbol;
+  /**
+   * The action name. JSON keeps it: a context declared in `gwen.config.ts` reaches the game, and
+   * the game's own `defineAction()` of the same name reads it.
+   */
+  readonly id: string;
   /** Human-readable name used in serialization and debug output. */
   readonly name: string;
   /** The action's value type — preserved as a literal by defineAction/defineInputSchema. */

@@ -108,23 +108,23 @@ export class PlayerInput {
 
   /** Binding overrides: action.id → (bindingIndex → replacement BindingEntry). */
   /** @internal */
-  readonly _bindingOverrides = new Map<symbol, Map<number, BindingEntry>>();
+  readonly _bindingOverrides = new Map<string, Map<number, BindingEntry>>();
 
   /** Latest button action results keyed by ActionRef.id. */
-  private readonly _currentStates = new Map<symbol, InteractionResult>();
+  private readonly _currentStates = new Map<string, InteractionResult>();
 
   /** Latest axis1d values keyed by ActionRef.id. */
-  private readonly _axis1dStates = new Map<symbol, Axis1DState>();
+  private readonly _axis1dStates = new Map<string, Axis1DState>();
 
   /** Latest axis2d values keyed by ActionRef.id. */
-  private readonly _axis2dStates = new Map<symbol, Axis2DState>();
+  private readonly _axis2dStates = new Map<string, Axis2DState>();
 
   /**
    * When `InputPlayback` is active this map overrides live device states.
    * `action()` reads from here first; null means live input is used.
    * @internal
    */
-  _playbackStates: Map<symbol, ActionState<ActionType>> | null = null;
+  _playbackStates: Map<string, ActionState<ActionType>> | null = null;
 
   /** Optional callback fired after any binding change. */
   private readonly _onBindingsChanged: ((snapshot: BindingsSnapshot) => void) | undefined;
@@ -338,7 +338,7 @@ export class PlayerInput {
     // defined in currently-inactive contexts resolve to safe defaults.
     // Note: inactive context bindings are NOT evaluated — their pipeline state
     // freezes until the context is reactivated.
-    const allActions = new Map<symbol, ActionRef<ActionType>>();
+    const allActions = new Map<string, ActionRef<ActionType>>();
     for (const ctx of this._context.getAllRegistered()) {
       for (const entry of ctx.bindings) {
         allActions.set(entry.action.id, entry.action);
@@ -615,7 +615,7 @@ export class PlayerInput {
    * @returns An array of remappable actions in registration order.
    */
   getRemappableActions(): RemappableAction[] {
-    const seen = new Set<symbol>();
+    const seen = new Set<string>();
     const result: RemappableAction[] = [];
 
     for (const ctx of this._context.getAllRegistered()) {
@@ -676,7 +676,7 @@ export class PlayerInput {
     return bindings.map((entry, idx) => overrides.get(idx) ?? entry);
   }
 
-  private _setOverride(actionId: symbol, bindingIndex: number, entry: BindingEntry): void {
+  private _setOverride(actionId: string, bindingIndex: number, entry: BindingEntry): void {
     let map = this._bindingOverrides.get(actionId);
     if (!map) {
       map = new Map();
@@ -854,8 +854,8 @@ export class PlayerInput {
    *
    * @internal
    */
-  _getRegisteredActionRefs(): Map<symbol, ActionRef<ActionType>> {
-    const map = new Map<symbol, ActionRef<ActionType>>();
+  _getRegisteredActionRefs(): Map<string, ActionRef<ActionType>> {
+    const map = new Map<string, ActionRef<ActionType>>();
     for (const ctx of this._context.getAllRegistered()) {
       for (const entry of ctx.bindings) {
         map.set(entry.action.id, entry.action);
@@ -868,7 +868,7 @@ export class PlayerInput {
    * Returns the current pressed state for a button action. `false` if unknown.
    * @internal
    */
-  _getButtonValue(id: symbol): boolean {
+  _getButtonValue(id: string): boolean {
     return this._currentStates.get(id)?.isPressed ?? false;
   }
 
@@ -876,7 +876,7 @@ export class PlayerInput {
    * Returns the current processed value for an axis1d action. `0` if unknown.
    * @internal
    */
-  _getAxis1dValue(id: symbol): number {
+  _getAxis1dValue(id: string): number {
     return this._axis1dStates.get(id)?.value ?? 0;
   }
 
@@ -884,7 +884,7 @@ export class PlayerInput {
    * Returns the current processed value for an axis2d action. `{x:0,y:0}` if unknown.
    * @internal
    */
-  _getAxis2dValue(id: symbol): { x: number; y: number } {
+  _getAxis2dValue(id: string): { x: number; y: number } {
     return this._axis2dStates.get(id)?.value ?? { x: 0, y: 0 };
   }
 }

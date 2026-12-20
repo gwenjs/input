@@ -2,7 +2,8 @@
  * Build-time module for @gwenjs/input.
  *
  * Add to gwen.config.ts:
- *   modules: ['@gwenjs/input']
+ *   import input from '@gwenjs/input/module'
+ *   modules: [input({ players: 2 })]
  *
  * IMPORTANT: This file must never import from './index.js'.
  * Always import from './plugin.js' or './types.js' directly.
@@ -71,7 +72,7 @@ export default defineGwenModule<InputModuleConfig>({
       { name: "forPlayers", from: "@gwenjs/input" },
     ]);
 
-    // Virtual controls set under `input.touch` in `gwen.config.ts`.
+    // Virtual controls set in `input({ touch })` of `gwen.config.ts`.
     const touch = options.touch;
     if ((touch?.virtualJoysticks?.length ?? 0) > 0 || (touch?.virtualButtons?.length ?? 0) > 0) {
       kit.useFeature("inputVirtual");

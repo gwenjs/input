@@ -12,14 +12,11 @@ Add the module in `gwen.config.ts`:
 
 ```ts
 // gwen.config.ts
-import { defineConfig } from '@gwenjs/core'
+import { defineConfig } from '@gwenjs/app'
+import input from '@gwenjs/input/module'
 
 export default defineConfig({
-  modules: [
-    ['@gwenjs/input', {
-      players: 1,
-    }],
-  ],
+  modules: [input({ players: 1 })],
 })
 ```
 

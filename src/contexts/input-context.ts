@@ -36,7 +36,7 @@ export class InputContext {
     if (!def) {
       throw new Error(
         `[@gwenjs/input] Cannot activate unregistered context "${name}". ` +
-          `Call registerContext() or pass contexts to InputPlugin({ contexts: [...] }) first.`,
+          `Declare it in input({ contexts }) of gwen.config.ts, or in InputPlugin({ contexts }).`,
       );
     }
     // Remove if already active (will re-insert at correct priority position)

@@ -87,7 +87,7 @@ export class InputRecorder {
     this._frameCount = 0;
 
     // Collect all unique action refs across every player's registered contexts.
-    const seen = new Set<symbol>();
+    const seen = new Set<string>();
     const refs: ActionRef<ActionType>[] = [];
 
     for (const player of this._players) {

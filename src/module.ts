@@ -9,14 +9,14 @@
  * Always import from './plugin.js' or './types.js' directly.
  */
 
-import { defineGwenModule } from "@gwenjs/kit/module";
+import { defineGwenModule, type GwenModule, type GwenModuleCall } from "@gwenjs/kit/module";
 import type { InputModuleConfig } from "./plugin/config.js";
 import { inputProvides, validateInputOptions } from "./plugin/provides.js";
 
 /** A rule: the code uses `name`, an export of `@gwenjs/input`. Functions and binding constants. */
 const uses = (...names: string[]) => names.map((name) => ({ import: name, from: "@gwenjs/input" }));
 
-export default defineGwenModule<InputModuleConfig>({
+const input = defineGwenModule<InputModuleConfig>({
   meta: { name: "@gwenjs/input", configKey: "input" },
   defaults: { players: 1, devOverlay: false },
   validate: validateInputOptions,
@@ -79,3 +79,12 @@ export default defineGwenModule<InputModuleConfig>({
     }
   },
 });
+
+/** The module value: `input({ ... })` checks `defaultActiveContexts` against the names of `contexts`. */
+export type InputModule = GwenModule<InputModuleConfig> &
+  (<Name extends string = string>(
+    options?: InputModuleConfig<Name>,
+  ) => GwenModuleCall<InputModuleConfig>);
+
+const typed: InputModule = input;
+export default typed;

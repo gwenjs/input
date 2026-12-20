@@ -44,5 +44,24 @@ export function validateInputOptions(
       owner: "@gwenjs/input",
     });
   }
+  issues.push(...unknownContexts(options));
   return issues;
+}
+
+/** One issue per name of `defaultActiveContexts` that no context of `contexts` has. */
+function unknownContexts(options: Readonly<InputPluginConfig>): GwenConfigIssue[] {
+  const names = (options.contexts ?? []).map((context) => JSON.stringify(context.name));
+  const expected = `a context name of contexts: ${names.length > 0 ? names.join(", ") : "none declared"}`;
+  return (options.defaultActiveContexts ?? []).flatMap((name, index) =>
+    names.includes(JSON.stringify(name))
+      ? []
+      : [
+          {
+            path: `defaultActiveContexts.${index}`,
+            expected,
+            received: JSON.stringify(name),
+            owner: "@gwenjs/input",
+          },
+        ],
+  );
 }

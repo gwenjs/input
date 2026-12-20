@@ -1,5 +1,5 @@
 import { definePlugin } from "@gwenjs/kit/plugin";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import { normalizeConfig } from "./config.js";
 import type { InputPluginConfig } from "./config.js";
 import { inputProvides, validateInputOptions } from "./provides.js";
@@ -18,6 +18,23 @@ import { InputPlayback } from "../recording/playback.js";
 import type { InputRecording } from "../recording/types.js";
 import { InputDebugAPIImpl } from "../debug/debug-api.js";
 import { DevOverlay } from "../debug/dev-overlay.js";
+import { lockHeldActions, lockHeldRaw } from "../players/scene-input.js";
+import { InputDeviceDisabledError } from "../errors.js";
+
+// Build flag `scenes`, set by `gwen:features`. No define (tests, a plain bundler) means on.
+const SCENES = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;
+
+// Module flags of the input features, declared in `module.ts`. No define means on.
+declare const __GWEN_INPUT_GAMEPAD__: boolean | undefined;
+declare const __GWEN_INPUT_TOUCH__: boolean | undefined;
+declare const __GWEN_INPUT_GYRO__: boolean | undefined;
+declare const __GWEN_INPUT_VIRTUAL__: boolean | undefined;
+declare const __GWEN_INPUT_RECORDING__: boolean | undefined;
+const GAMEPAD = typeof __GWEN_INPUT_GAMEPAD__ !== "undefined" ? __GWEN_INPUT_GAMEPAD__ : true;
+const TOUCH = typeof __GWEN_INPUT_TOUCH__ !== "undefined" ? __GWEN_INPUT_TOUCH__ : true;
+const GYRO = typeof __GWEN_INPUT_GYRO__ !== "undefined" ? __GWEN_INPUT_GYRO__ : true;
+const VIRTUAL = typeof __GWEN_INPUT_VIRTUAL__ !== "undefined" ? __GWEN_INPUT_VIRTUAL__ : true;
+const RECORDING = typeof __GWEN_INPUT_RECORDING__ !== "undefined" ? __GWEN_INPUT_RECORDING__ : true;
 
 export { InputHooks } from "./hooks.js";
 export type {
@@ -41,9 +58,10 @@ const DEFAULTS: InputPluginConfig = {};
  * ### Usage — module system (recommended)
  * ```typescript
  * // gwen.config.ts
+ * import input from '@gwenjs/input/module'
+ *
  * export default defineConfig({
- *   modules: ['@gwenjs/input'],
- *   input: { players: 2 },
+ *   modules: [input({ players: 2 })],
  * })
  * ```
  *
@@ -91,29 +109,38 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
       cfg = normalizeConfig(opts);
       log = engine.logger.child("@gwenjs/input");
 
+      // A recording to play in a build without recording is a mistake, not a no-op.
+      if (!RECORDING && cfg.recording) {
+        throw new InputDeviceDisabledError("recording", "InputPlugin({ recording })");
+      }
+
       keyboard = new KeyboardDevice();
       mouse = new MouseDevice();
-      gamepad = new GamepadDevice();
-      touch = new TouchDevice();
-      gyro = new GyroDevice(cfg.gyro.smoothing, cfg.gyro.deadZone);
+      gamepad = GAMEPAD ? new GamepadDevice() : undefined;
+      touch = TOUCH ? new TouchDevice() : undefined;
+      gyro = GYRO ? new GyroDevice(cfg.gyro.smoothing, cfg.gyro.deadZone) : undefined;
 
       try {
         if (typeof window !== "undefined") {
           keyboard.attach(cfg.eventTarget);
           mouse.attach(cfg.eventTarget, cfg.canvas ?? undefined);
-          gamepad.attach(window);
-          touch.attach(cfg.eventTarget, cfg.canvas ?? undefined);
-          gyro.attach(window);
+          touch?.attach(cfg.eventTarget, cfg.canvas ?? undefined);
+          gyro?.attach(window);
 
-          gamepad.onConnect = (padIndex) => {
-            engine.hooks.callHook("input:deviceChanged", "gamepad", "connected", padIndex);
-          };
-          gamepad.onDisconnect = (padIndex) => {
-            engine.hooks.callHook("input:deviceChanged", "gamepad", "disconnected", padIndex);
-          };
+          if (gamepad) {
+            gamepad.attach(window);
+            gamepad.onConnect = (padIndex) => {
+              engine.hooks.callHook("input:deviceChanged", "gamepad", "connected", padIndex);
+            };
+            gamepad.onDisconnect = (padIndex) => {
+              engine.hooks.callHook("input:deviceChanged", "gamepad", "disconnected", padIndex);
+            };
+          }
 
           // ── Virtual controls overlay ─────────────────────────────────────
+          // Cut by its flag: the configured controls are not built, their bindings read idle.
           if (
+            VIRTUAL &&
             cfg.touch.enabled &&
             (cfg.touch.virtualJoysticks.length > 0 || cfg.touch.virtualButtons.length > 0)
           ) {
@@ -152,26 +179,14 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
 
         // Activate default contexts (all registered if no explicit list provided)
         const toActivate = cfg.defaultActiveContexts ?? cfg.contexts.map((c) => c.name);
-        for (const name of toActivate) {
-          try {
-            ctx.activate(name);
-          } catch {
-            /* ignore unregistered names */
-          }
-        }
+        // `validateInputOptions` rejected an unknown name before setup.
+        for (const name of toActivate) ctx.activate(name);
 
         // Player 0 → keyboard+mouse; subsequent players → gamepads in order
         const assignment: DeviceAssignment =
           i === 0 ? { type: "keyboard+mouse", slot: 0 } : { type: "gamepad", slot: i - 1 };
 
-        const deviceSet: DeviceSet = {
-          keyboard: keyboard!,
-          mouse: mouse!,
-          gamepad: gamepad!,
-          touch: touch!,
-          gyro: gyro!,
-          virtualControls,
-        };
+        const deviceSet: DeviceSet = { keyboard, mouse, gamepad, touch, gyro, virtualControls };
 
         const bindingsChangedCb = cfg.onBindingsChanged
           ? (snapshot: import("../players/bindings-snapshot.js").BindingsSnapshot) =>
@@ -207,30 +222,25 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
         engine.provide(`player:${i}` as "player:0" | "player:1" | "player:2" | "player:3", player);
       }
 
-      const recorder_ = new InputRecorder(players);
-      const playback_ = new InputPlayback(players);
+      const recorder_ = RECORDING ? new InputRecorder(players) : undefined;
+      const playback_ = RECORDING ? new InputPlayback(players) : undefined;
       recorder = recorder_;
       playback = playback_;
       recordingFrameIndex = 0;
 
       // Wire recording state hooks.
-      recorder_._onStateChanged = (state) => {
-        engine.hooks.callHook("input:recordingState", state);
-      };
-      playback_._onStateChanged = (state) => {
-        engine.hooks.callHook("input:recordingState", state);
-      };
+      if (recorder_ && playback_) {
+        recorder_._onStateChanged = (state) => {
+          engine.hooks.callHook("input:recordingState", state);
+        };
+        playback_._onStateChanged = (state) => {
+          engine.hooks.callHook("input:recordingState", state);
+        };
+      }
 
       const inputService = new InputService(
         players,
-        {
-          keyboard: keyboard!,
-          mouse: mouse!,
-          gamepad: gamepad!,
-          touch: touch!,
-          gyro: gyro!,
-          virtualControls,
-        },
+        { keyboard, mouse, gamepad, touch, gyro, virtualControls },
         recorder_,
         playback_,
       );
@@ -243,7 +253,7 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
       inputService._accessibilityProfiles = cfg.accessibilityProfiles;
 
       // Auto-play a recording supplied in config.
-      if (cfg.recording) {
+      if (cfg.recording && playback_) {
         playback_.load(cfg.recording as InputRecording);
         playback_.play();
       }
@@ -252,14 +262,7 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
       if (!import.meta.env.PROD) {
         debugAPI = new InputDebugAPIImpl(
           players,
-          {
-            keyboard: keyboard!,
-            mouse: mouse!,
-            gamepad: gamepad!,
-            touch: touch!,
-            gyro: gyro!,
-            virtualControls,
-          },
+          { keyboard, mouse, gamepad, touch, gyro, virtualControls },
           inputService,
         );
         inputService._debug = debugAPI;
@@ -272,6 +275,9 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
 
       // The frame work runs in two engine hooks. They are registered inside setup, so the engine
       // removes them on unuse and stop.
+      // Input time is the player's time: the real step of the frame, capped by the engine. The
+      // simulation step is 0 under a modal, a hold or timeScale 0. Playback stays on `dt`.
+      const real = opts.clock !== "simulation";
       engine.hooks.hook("engine:tick", (dt: number) => {
         if (typeof window === "undefined") return;
         // Advance playback before players update so _playbackStates is current.
@@ -281,8 +287,34 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
         gamepad?.update();
         touch?.update();
         gyro?.update();
-        for (const player of players) player._updateFrame(dt);
+        const step = real ? engine.time.realDeltaTime : dt;
+        for (const player of players) player._updateFrame(step);
       });
+
+      // The scene stack changed (scene replaced, overlay opened or closed): what is held now is
+      // not a press in what comes next.
+      if (SCENES && opts.lockHeldOnSceneChange !== false) {
+        const raw = opts.lockHeldOnSceneChange === "all";
+        const lockHeld = (): void => {
+          lockHeldActions(players);
+          if (raw && keyboard && mouse) {
+            lockHeldRaw(keyboard.machine);
+            lockHeldRaw(mouse.buttons);
+          }
+        };
+        // One lock per scene change. An entry locks at `scene:enter`: the scene runs from there,
+        // and its enter transition can last frames before `scene:stack`. A change with no entry
+        // (an overlay closed, `back()` to a kept scene) locks at `scene:stack`.
+        let entered = false;
+        engine.hooks.hook("scene:enter", () => {
+          entered = true;
+          lockHeld();
+        });
+        engine.hooks.hook("scene:stack", () => {
+          if (!entered) lockHeld();
+          entered = false;
+        });
+      }
 
       engine.hooks.hook("engine:afterTick", () => {
         // Capture recording frame after all players have updated.

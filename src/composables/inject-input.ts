@@ -1,4 +1,5 @@
-import { useEngine, GwenPluginNotFoundError } from "@gwenjs/core";
+import { useEngine } from "#gwen/core";
+import { GwenPluginNotFoundError } from "@gwenjs/schema";
 import type { InputService } from "../players/input-service.js";
 import "../augment.js";
 

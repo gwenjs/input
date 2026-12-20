@@ -4,16 +4,16 @@ import type { BindingEntry } from "./binding.js";
  * An immutable definition of an input context.
  *
  * Created by `defineInputContext()` or returned by `defineInputSchema()`.
- * Pass instances to `InputPlugin({ contexts: [...] })` or register them
- * at runtime via `player.registerContext()`.
+ * Declare instances in `input({ contexts })` of `gwen.config.ts`, or pass them to
+ * `InputPlugin({ contexts })`. A context is JSON data: the config inlines it in the game.
  *
  * Input contexts are prioritized stacks: when multiple contexts are active,
  * the one with the highest `priority` value resolves the action bindings first.
  * On ties, the most recently activated context wins.
  */
-export interface InputContextDef {
+export interface InputContextDef<Name extends string = string> {
   /** Unique context name — used to activate/deactivate at runtime. */
-  readonly name: string;
+  readonly name: Name;
   /**
    * Context priority. Higher values take precedence over lower values.
    * A menu context (priority 10) overrides a gameplay context (priority 0).
@@ -53,6 +53,7 @@ export interface InputContextConfig {
  * definitions with their context. Use `defineInputContext()` when you need
  * to bind existing actions (defined via `defineAction()`) to a new context.
  *
+ * @template Name - The literal context name, checked in `defaultActiveContexts`.
  * @param name - Unique context name. Used with `player.activateContext(name)`.
  * @param config - Context configuration (priority + binding entries).
  * @returns An immutable `InputContextDef` to register with the plugin.
@@ -80,7 +81,10 @@ export interface InputContextConfig {
  * })
  * ```
  */
-export function defineInputContext(name: string, config: InputContextConfig): InputContextDef {
+export function defineInputContext<const Name extends string>(
+  name: Name,
+  config: InputContextConfig,
+): InputContextDef<Name> {
   return {
     name,
     priority: config.priority,

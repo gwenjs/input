@@ -14,7 +14,7 @@ import type { ActionType, ActionRef } from "../types.js";
  * @param name - Human-readable name, used in serialization and debug output.
  *   Must be unique within the game — collisions produce silent runtime bugs.
  * @param config - Configuration object containing the action's value type.
- * @returns A typed `ActionRef<T>` with a unique symbol identity.
+ * @returns A typed `ActionRef<T>` whose identity is its name.
  *
  * @example
  * ```typescript
@@ -29,7 +29,7 @@ export function defineAction<T extends ActionType>(
   config: { type: T },
 ): ActionRef<T> {
   return {
-    id: Symbol(name),
+    id: name,
     name,
     type: config.type,
   };

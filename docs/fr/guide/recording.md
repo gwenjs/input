@@ -94,18 +94,13 @@ playback.play()
 
 ## Lecture automatique au démarrage
 
-Passez un enregistrement à la config du plugin pour démarrer la lecture immédiatement au démarrage du moteur :
+`recording` n'est pas une option de `input({ ... })`. Sans le module, passez l'enregistrement à `InputPlugin` pour démarrer la lecture immédiatement au démarrage du moteur :
 
 ```ts
+import { InputPlugin } from '@gwenjs/input'
 import myRecording from './recordings/tutorial.json'
 
-export default defineConfig({
-  modules: [
-    ['@gwenjs/input', {
-      recording: myRecording,
-    }],
-  ],
-})
+await engine.use(InputPlugin({ recording: myRecording }))
 ```
 
 ## Notes

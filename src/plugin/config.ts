@@ -117,6 +117,28 @@ export interface InputPluginConfig {
   /** Input recording/playback. Pass a recording to auto-play on engine boot. */
   recording?: InputRecording;
   /**
+   * When the scene stack changes (scene replaced, overlay opened or closed), what is held is not
+   * a press in what comes next. Read by the plugin only in a game with scenes.
+   * - `true` or `"actions"` (default): every button ACTION that is down reads "not pressed" until
+   *   its source is released and pressed again. Axis actions and raw device reads keep their value.
+   * - `"all"`: the same, and every keyboard key and mouse button that is down reads idle
+   *   (`useKeyboard().isPressed`, `useMouse().isButtonPressed`, and so every action bound to them,
+   *   axes included) until released and pressed again. OS auto-repeat does not unlock; a window
+   *   blur clears the lock. Gamepad, touch and virtual controls are not locked. Side effects: a
+   *   movement axis held through a door reads 0 until its key is pressed again; Ctrl held across
+   *   the change disables Ctrl+S until Ctrl is pressed again.
+   * - `false`: nothing is locked.
+   */
+  lockHeldOnSceneChange?: boolean | "actions" | "all";
+  /**
+   * The clock of the time-based interactions (Hold, Repeat, Tap, DoubleTap) and of
+   * `captureNextInput`. `"real"` (default): `engine.time.realDeltaTime`, the real step of the frame
+   * capped by the engine, so a menu works while the simulation is held or `timeScale` is 0, and a
+   * Hold lasts the same in slow motion. `"simulation"`: the scaled step of `engine:tick`, frozen
+   * with the simulation.
+   */
+  clock?: "real" | "simulation";
+  /**
    * Named accessibility profiles (BindingsSnapshot presets).
    * Activate via `input.player(0).activateAccessibilityProfile('one-handed-left')`.
    */
@@ -154,14 +176,21 @@ export interface InputPluginConfig {
 }
 
 /**
- * The options of the `input` section of `gwen.config.ts`.
- * Only values `JSON.stringify` keeps: a canvas, an event target, a callback or a context goes
- * through `InputPlugin(...)` in code.
+ * The options of `input({ ... })` in `gwen.config.ts`.
+ * Only values `JSON.stringify` keeps: a canvas, an event target or a callback goes through
+ * `InputPlugin(...)` in code. A context is JSON data: its actions are known by name.
+ *
+ * @template Name - The names of `contexts`. `defaultActiveContexts` takes only these names.
  */
-export type InputModuleConfig = Pick<
+export interface InputModuleConfig<Name extends string = string> extends Pick<
   InputPluginConfig,
-  "players" | "devOverlay" | "touch" | "gyro"
->;
+  "players" | "devOverlay" | "touch" | "gyro" | "clock"
+> {
+  /** Input contexts registered for every player. */
+  contexts?: InputContextDef<Name>[];
+  /** Names of `contexts` active from frame 1 for every player. Default: every context. */
+  defaultActiveContexts?: NoInfer<Name>[];
+}
 
 /**
  * Normalized internal configuration — all optional fields resolved to their defaults.

@@ -17,8 +17,8 @@ export interface InputSchemaResult<S extends ActionSchemaMap> {
    */
   actions: RefsFromSchema<S>;
   /**
-   * The input context definition, ready to pass to `InputPlugin({ contexts: [...] })`
-   * or to register via `player.registerContext()`.
+   * The input context definition, ready to pass to `input({ contexts })` of `gwen.config.ts`
+   * or to `InputPlugin({ contexts })`.
    */
   context: InputContextDef;
 }

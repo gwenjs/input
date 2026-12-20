@@ -25,14 +25,43 @@ export function inputProvides(options: Readonly<InputPluginConfig>): readonly In
 export function validateInputOptions(
   options: Readonly<InputPluginConfig>,
 ): readonly GwenConfigIssue[] {
+  const issues: GwenConfigIssue[] = [];
   const players = options.players ?? 1;
-  if (isPlayerCount(players)) return [];
-  return [
-    {
+  if (!isPlayerCount(players)) {
+    issues.push({
       path: "players",
       expected: "an integer from 1 to 4",
       received: String(players),
       owner: "@gwenjs/input",
-    },
-  ];
+    });
+  }
+  const clock: unknown = options.clock;
+  if (clock !== undefined && clock !== "real" && clock !== "simulation") {
+    issues.push({
+      path: "clock",
+      expected: '"real" or "simulation"',
+      received: String(clock),
+      owner: "@gwenjs/input",
+    });
+  }
+  issues.push(...unknownContexts(options));
+  return issues;
+}
+
+/** One issue per name of `defaultActiveContexts` that no context of `contexts` has. */
+function unknownContexts(options: Readonly<InputPluginConfig>): GwenConfigIssue[] {
+  const names = (options.contexts ?? []).map((context) => JSON.stringify(context.name));
+  const expected = `a context name of contexts: ${names.length > 0 ? names.join(", ") : "none declared"}`;
+  return (options.defaultActiveContexts ?? []).flatMap((name, index) =>
+    names.includes(JSON.stringify(name))
+      ? []
+      : [
+          {
+            path: `defaultActiveContexts.${index}`,
+            expected,
+            received: JSON.stringify(name),
+            owner: "@gwenjs/input",
+          },
+        ],
+  );
 }

@@ -11,15 +11,28 @@
  *  - `idle`: not pressed
  */
 
+// Build flag `scenes`, set by `gwen:features`. No define (tests, a plain bundler) means on.
+const SCENES = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;
+
 export type ButtonState = "idle" | "justPressed" | "held" | "justReleased";
 
 export class ButtonStateMachine<TKey extends string | number> {
-  private states = new Map<TKey, ButtonState>();
-  private pendingDown = new Set<TKey>();
-  private pendingUp = new Set<TKey>();
+  /** @internal */
+  readonly states = new Map<TKey, ButtonState>();
+  /** @internal */
+  readonly pendingDown = new Set<TKey>();
+  /** @internal */
+  readonly pendingUp = new Set<TKey>();
+  /**
+   * @internal Keys locked by a scene change (`lockHeldOnSceneChange: "all"`): they read idle until
+   * released once. Declared only (no field emitted); written by `players/scene-input.ts`.
+   */
+  declare _rawLocked: Set<TKey> | undefined;
 
   /** Schedule a key/button as pressed for the next `update()`. */
   press(key: TKey): void {
+    // Locked by a scene change: a key that is still down (OS auto-repeat) is not a new press.
+    if (SCENES && this._rawLocked?.has(key)) return;
     const current = this.states.get(key);
     if (!current || current === "idle" || current === "justReleased") {
       this.pendingDown.add(key);
@@ -28,6 +41,7 @@ export class ButtonStateMachine<TKey extends string | number> {
 
   /** Schedule a key/button as released for the next `update()`. */
   release(key: TKey): void {
+    if (SCENES) this._rawLocked?.delete(key);
     this.pendingUp.add(key);
   }
 
@@ -66,6 +80,8 @@ export class ButtonStateMachine<TKey extends string | number> {
     }
     this.pendingDown.clear();
     this.pendingUp.clear();
+    // Focus lost: no keyup will come. Nothing is held any more.
+    if (SCENES) this._rawLocked?.clear();
   }
 
   /** Get the current state for a key/button. Returns `"idle"` if never seen. */

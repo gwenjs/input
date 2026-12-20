@@ -17,6 +17,13 @@ import {
   type DeviceType,
 } from "./binding-resolver.js";
 import type { BindingsSnapshot } from "./bindings-snapshot.js";
+import { activateOwned, forgetOwners, liveBindings, type ContextOwners } from "./scene-input.js";
+
+// Build flags set by `gwen:features`. No define (tests, a plain bundler) means on.
+const SCENES = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;
+const SCENE_STACK = typeof __GWEN_SCENE_STACK__ !== "undefined" ? __GWEN_SCENE_STACK__ : true;
+const SCENE_KEEPALIVE =
+  typeof __GWEN_SCENE_KEEPALIVE__ !== "undefined" ? __GWEN_SCENE_KEEPALIVE__ : true;
 
 // ─── Logger ───────────────────────────────────────────────────────────────────
 
@@ -86,33 +93,38 @@ export class PlayerInput {
   /** Zero-based player slot index. */
   readonly index: number;
 
-  private readonly _context: InputContext;
-  private _deviceAssignment: DeviceAssignment;
-  private readonly _devices: DeviceSet;
+  /** @internal */
+  readonly _context: InputContext;
+  /** @internal */
+  _deviceAssignment: DeviceAssignment;
+  /** @internal */
+  readonly _devices: DeviceSet;
 
   /** Per-BindingEntry processor pipelines (GC-friendly: entries removed on rebind). */
   private readonly _processorPipelines = new WeakMap<BindingEntry, ProcessorPipeline>();
   /** Per-BindingEntry interaction pipelines. */
-  private readonly _interactionPipelines = new WeakMap<BindingEntry, InteractionPipeline>();
+  /** @internal */
+  readonly _interactionPipelines = new WeakMap<BindingEntry, InteractionPipeline>();
 
   /** Binding overrides: action.id → (bindingIndex → replacement BindingEntry). */
-  private readonly _bindingOverrides = new Map<symbol, Map<number, BindingEntry>>();
+  /** @internal */
+  readonly _bindingOverrides = new Map<string, Map<number, BindingEntry>>();
 
   /** Latest button action results keyed by ActionRef.id. */
-  private readonly _currentStates = new Map<symbol, InteractionResult>();
+  private readonly _currentStates = new Map<string, InteractionResult>();
 
   /** Latest axis1d values keyed by ActionRef.id. */
-  private readonly _axis1dStates = new Map<symbol, Axis1DState>();
+  private readonly _axis1dStates = new Map<string, Axis1DState>();
 
   /** Latest axis2d values keyed by ActionRef.id. */
-  private readonly _axis2dStates = new Map<symbol, Axis2DState>();
+  private readonly _axis2dStates = new Map<string, Axis2DState>();
 
   /**
    * When `InputPlayback` is active this map overrides live device states.
    * `action()` reads from here first; null means live input is used.
    * @internal
    */
-  _playbackStates: Map<symbol, ActionState<ActionType>> | null = null;
+  _playbackStates: Map<string, ActionState<ActionType>> | null = null;
 
   /** Optional callback fired after any binding change. */
   private readonly _onBindingsChanged: ((snapshot: BindingsSnapshot) => void) | undefined;
@@ -153,6 +165,28 @@ export class PlayerInput {
    */
   _log: InputLogger | null = null;
 
+  /**
+   * Button bindings that read "not pressed" until their source is released once. Written by
+   * `scene-input.ts` on a scene change. Declared only: no field is emitted, so a game with no
+   * scene carries nothing.
+   * @internal
+   */
+  declare _locked: Set<BindingEntry> | undefined;
+
+  /**
+   * Who keeps each context active (scene scopes, or global). Written by `scene-input.ts`.
+   * Declared only, like `_locked`.
+   * @internal
+   */
+  declare _owners: Map<string, ContextOwners> | undefined;
+
+  /**
+   * Contexts whose every owner is covered or asleep: their bindings are left out of the frame.
+   * `undefined` when there is none. Declared only, like `_locked`.
+   * @internal
+   */
+  declare _suspended: Set<string> | undefined;
+
   constructor(
     index: number,
     context: InputContext,
@@ -172,6 +206,11 @@ export class PlayerInput {
   /**
    * Activates a registered input context by name for this player.
    *
+   * Called inside a scope that belongs to a scene (scene factory, `onEnter`, an actor or a system
+   * of the scene), the scope owns the activation: the context is deactivated when the last scope
+   * that activated it ends, and its actions read idle while every owner is covered by a modal or
+   * asleep. Called outside any scene, it stays active until `deactivateContext`.
+   *
    * @param name - The context name as defined in `defineInputContext({ name })`.
    * @throws {Error} If the context was never registered.
    *
@@ -183,7 +222,8 @@ export class PlayerInput {
    */
   activateContext(name: string): void {
     try {
-      this._context.activate(name);
+      if (SCENES) activateOwned(this, name);
+      else this._context.activate(name);
       this._onHookContextActivated?.(name, this._context.getPriorityOf(name) ?? 0);
     } catch (err) {
       this._log?.warn(`[@gwenjs/input] player ${this.index}: cannot activate context "${name}"`, {
@@ -204,6 +244,7 @@ export class PlayerInput {
    * ```
    */
   deactivateContext(name: string): void {
+    if (SCENES) forgetOwners(this, name);
     this._context.deactivate(name);
     this._onHookContextDeactivated?.(name);
   }
@@ -266,11 +307,12 @@ export class PlayerInput {
         return;
       }
 
-      // Scan gamepad buttons on the assigned slot
+      // Scan gamepad buttons on the assigned slot. A cut gamepad has none.
       const slot = this._deviceAssignment.slot;
-      const btnCount = this._devices.gamepad.getButtonCount(slot);
+      const gamepad = this._devices.gamepad;
+      const btnCount = gamepad?.getButtonCount(slot) ?? 0;
       for (let b = 0; b < btnCount; b++) {
-        if (this._devices.gamepad.isButtonJustPressed(slot, b)) {
+        if (gamepad?.isButtonJustPressed(slot, b)) {
           const resolve = this._captureResolve;
           this._captureResolve = null;
           this._captureTimeoutMs = null;
@@ -296,7 +338,7 @@ export class PlayerInput {
     // defined in currently-inactive contexts resolve to safe defaults.
     // Note: inactive context bindings are NOT evaluated — their pipeline state
     // freezes until the context is reactivated.
-    const allActions = new Map<symbol, ActionRef<ActionType>>();
+    const allActions = new Map<string, ActionRef<ActionType>>();
     for (const ctx of this._context.getAllRegistered()) {
       for (const entry of ctx.bindings) {
         allActions.set(entry.action.id, entry.action);
@@ -573,7 +615,7 @@ export class PlayerInput {
    * @returns An array of remappable actions in registration order.
    */
   getRemappableActions(): RemappableAction[] {
-    const seen = new Set<symbol>();
+    const seen = new Set<string>();
     const result: RemappableAction[] = [];
 
     for (const ctx of this._context.getAllRegistered()) {
@@ -625,13 +667,16 @@ export class PlayerInput {
 
   /** Returns the active bindings for an action with overrides applied. */
   private _getActiveBindings(ref: ActionRef<ActionType>): BindingEntry[] {
+    if ((SCENE_STACK || SCENE_KEEPALIVE) && this._suspended !== undefined) {
+      return liveBindings(this, ref, this._suspended);
+    }
     const bindings = this._context.getBindingsForAction(ref);
     const overrides = this._bindingOverrides.get(ref.id);
     if (!overrides) return bindings;
     return bindings.map((entry, idx) => overrides.get(idx) ?? entry);
   }
 
-  private _setOverride(actionId: symbol, bindingIndex: number, entry: BindingEntry): void {
+  private _setOverride(actionId: string, bindingIndex: number, entry: BindingEntry): void {
     let map = this._bindingOverrides.get(actionId);
     if (!map) {
       map = new Map();
@@ -640,7 +685,8 @@ export class PlayerInput {
     map.set(bindingIndex, entry);
   }
 
-  private _getOrCreatePP(entry: BindingEntry): ProcessorPipeline {
+  /** @internal */
+  _getOrCreatePP(entry: BindingEntry): ProcessorPipeline {
     let pp = this._processorPipelines.get(entry);
     if (!pp) {
       pp = new ProcessorPipeline();
@@ -684,13 +730,22 @@ export class PlayerInput {
           const keys = interaction.keys as Array<string | number>;
           const allPressed = keys.every((k) =>
             typeof k === "number"
-              ? this._devices.gamepad.isButtonPressed(slot, k)
+              ? (this._devices.gamepad?.isButtonPressed(slot, k) ?? false)
               : this._devices.keyboard.isPressed(k),
           );
           if (!allPressed) {
             rawPressed = false;
             break;
           }
+        }
+      }
+
+      // Locked at a scene change: reads "not pressed" until the source is released once.
+      if (SCENES) {
+        const locked = this._locked;
+        if (locked !== undefined && locked.size > 0 && locked.has(entry)) {
+          if (rawPressed) rawPressed = false;
+          else locked.delete(entry);
         }
       }
 
@@ -799,8 +854,8 @@ export class PlayerInput {
    *
    * @internal
    */
-  _getRegisteredActionRefs(): Map<symbol, ActionRef<ActionType>> {
-    const map = new Map<symbol, ActionRef<ActionType>>();
+  _getRegisteredActionRefs(): Map<string, ActionRef<ActionType>> {
+    const map = new Map<string, ActionRef<ActionType>>();
     for (const ctx of this._context.getAllRegistered()) {
       for (const entry of ctx.bindings) {
         map.set(entry.action.id, entry.action);
@@ -813,7 +868,7 @@ export class PlayerInput {
    * Returns the current pressed state for a button action. `false` if unknown.
    * @internal
    */
-  _getButtonValue(id: symbol): boolean {
+  _getButtonValue(id: string): boolean {
     return this._currentStates.get(id)?.isPressed ?? false;
   }
 
@@ -821,7 +876,7 @@ export class PlayerInput {
    * Returns the current processed value for an axis1d action. `0` if unknown.
    * @internal
    */
-  _getAxis1dValue(id: symbol): number {
+  _getAxis1dValue(id: string): number {
     return this._axis1dStates.get(id)?.value ?? 0;
   }
 
@@ -829,7 +884,7 @@ export class PlayerInput {
    * Returns the current processed value for an axis2d action. `{x:0,y:0}` if unknown.
    * @internal
    */
-  _getAxis2dValue(id: symbol): { x: number; y: number } {
+  _getAxis2dValue(id: string): { x: number; y: number } {
     return this._axis2dStates.get(id)?.value ?? { x: 0, y: 0 };
   }
 }

@@ -385,7 +385,7 @@ describe("ChordedWith interaction", () => {
     const companion = defineAction("ctrl", { type: "button" });
     const pipeline = new InteractionPipeline([ChordedWith(companion, "isPressed")]);
 
-    const getActionState = (id: symbol) => {
+    const getActionState = (id: string) => {
       if (id === companion.id) {
         return { isPressed: false, isJustTriggered: false, isJustReleased: false, holdTime: 0 };
       }
@@ -402,7 +402,7 @@ describe("ChordedWith interaction", () => {
     // ChordedWith modifies rawPressed; need Press() to produce output
     const pipeline = new InteractionPipeline([ChordedWith(companion, "isPressed"), Press()]);
 
-    const getActionState = (id: symbol) => {
+    const getActionState = (id: string) => {
       if (id === companion.id) {
         return { isPressed: true, isJustTriggered: false, isJustReleased: false, holdTime: 100 };
       }
@@ -419,7 +419,7 @@ describe("ChordedWith interaction", () => {
     const companion = defineAction("shift", { type: "button" });
     const pipeline = new InteractionPipeline([ChordedWith(companion, "isJustTriggered")]);
 
-    const getActionState = (_id: symbol) => {
+    const getActionState = (_id: string) => {
       return { isPressed: true, isJustTriggered: false, isJustReleased: false, holdTime: 0 };
     };
 
@@ -474,7 +474,7 @@ describe("Multiple interaction descriptors", () => {
       Hold({ holdTime: 500 }),
     ]);
 
-    const getActionState = (id: symbol) => {
+    const getActionState = (id: string) => {
       if (id === companion.id) {
         return { isPressed: true, isJustTriggered: false, isJustReleased: false, holdTime: 100 };
       }

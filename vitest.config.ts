@@ -1,9 +1,17 @@
 import { defineConfig } from 'vitest/config'
+import { engineEntryAliases } from '@gwenjs/vite'
 
 // Every project runs on the real core and kit of the stack.
 const conformance = ['tests/conformance-*.test.ts', 'tests/plugin.conformance.test.ts']
+// Projects that define the module flags of the input features, and real app builds.
+const flagged = ['tests/*.flag-off.test.ts', 'tests/*.one-off.test.ts', 'tests/*.build.test.ts']
+const flags = ['GAMEPAD', 'TOUCH', 'GYRO', 'VIRTUAL', 'RECORDING']
+const off = (names: string[]) =>
+  Object.fromEntries(names.map((name) => [`__GWEN_INPUT_${name}__`, 'false']))
 
 export default defineConfig({
+  // The #gwen/<x> engine entries of src resolve to their @gwenjs/core module.
+  resolve: { alias: engineEntryAliases() },
   test: {
     coverage: {
       provider: 'v8',
@@ -23,15 +31,43 @@ export default defineConfig({
     },
     projects: [
       {
+        extends: true,
         test: {
           name: 'unit',
           environment: 'jsdom',
           globals: false,
           include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
-          exclude: conformance,
+          exclude: [...conformance, ...flagged],
         },
       },
       {
+        extends: true,
+        define: off(flags),
+        test: {
+          name: 'flags-off',
+          environment: 'jsdom',
+          globals: false,
+          include: ['tests/*.flag-off.test.ts'],
+        },
+      },
+      // One project per flag: that flag alone is false.
+      ...flags.map((name) => ({
+        extends: true,
+        define: off([name]),
+        test: {
+          name: `flag-off-${name.toLowerCase()}`,
+          environment: 'jsdom' as const,
+          globals: false,
+          include: ['tests/*.one-off.test.ts'],
+          env: { INPUT_FLAG_OFF: name },
+        },
+      })),
+      {
+        extends: true,
+        test: { name: 'build', environment: 'node', globals: false, include: ['tests/*.build.test.ts'] },
+      },
+      {
+        extends: true,
         define: { __GWEN_DEV__: 'true' },
         test: {
           name: 'conformance',

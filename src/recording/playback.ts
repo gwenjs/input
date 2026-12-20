@@ -314,7 +314,7 @@ export class InputPlayback {
 
     for (let pi = 0; pi < this._players.length; pi++) {
       const player = this._players[pi];
-      const stateMap = new Map<symbol, ActionState<ActionType>>();
+      const stateMap = new Map<string, ActionState<ActionType>>();
 
       for (let ai = 0; ai < this._recording.actionNames.length; ai++) {
         const name = this._recording.actionNames[ai];

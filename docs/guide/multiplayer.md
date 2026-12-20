@@ -8,13 +8,15 @@ Set the player count in the plugin config:
 
 ```ts
 // gwen.config.ts
+import input from '@gwenjs/input/module'
+
 export default defineConfig({
   modules: [
-    ['@gwenjs/input', {
-      players: 2,   // 1–4 players
+    input({
+      players: 2, // 1–4 players
       contexts: [GameplayContext],
       defaultActiveContexts: ['gameplay'],
-    }],
+    }),
   ],
 })
 ```
@@ -115,16 +117,11 @@ Use `exportBindings` and `importBindings` to save and restore per-player setting
 const snapshot = p1.exportBindings()
 localStorage.setItem('bindings-p0', JSON.stringify(snapshot))
 
-// Restore on next boot via plugin config
-export default defineConfig({
-  modules: [
-    ['@gwenjs/input', {
-      initialBindings: [
-        JSON.parse(localStorage.getItem('bindings-p0') ?? 'null'),
-      ],
-    }],
-  ],
-})
+// Restore on next boot: `initialBindings` is not an option of `input({ ... })`,
+// it goes through `InputPlugin` (without the module)
+await engine.use(InputPlugin({
+  initialBindings: [JSON.parse(localStorage.getItem('bindings-p0') ?? 'null')],
+}))
 ```
 
 See [`PlayerInput`](/api/player-input) for the full rebinding API.

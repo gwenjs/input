@@ -43,18 +43,6 @@ Désactive un contexte d'entrée par son nom. Sans effet s'il n'est pas actif.
 |-----------|------|-------------|
 | `name` | `string` | Nom du contexte à désactiver. |
 
-### registerContext
-
-```ts
-registerContext(def: InputContextDef): void
-```
-
-Enregistre une définition de contexte à l'exécution (après la configuration du plugin).
-
-| Paramètre | Type | Description |
-|-----------|------|-------------|
-| `def` | `InputContextDef` | Créé par `defineInputContext()` ou `defineInputSchema()`. |
-
 ### getActiveContexts
 
 ```ts

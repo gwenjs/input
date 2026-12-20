@@ -1,6 +1,6 @@
 import { afterEach, describe, it, expect } from "vitest";
-import { GwenPluginNotFoundError } from "@gwenjs/core";
-import type { GwenEngine } from "@gwenjs/core";
+import { GwenPluginNotFoundError } from "@gwenjs/schema";
+import type { GwenEngine } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
 import { InputPlugin } from "../src/index.js";
 import type { InputPluginConfig, InputService } from "../src/index.js";

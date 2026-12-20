@@ -1,4 +1,4 @@
-import { defineHooks } from "@gwenjs/core";
+import { defineHooks } from "#gwen/core";
 
 /**
  * The runtime hooks `@gwenjs/input` emits, all in the `input` namespace.

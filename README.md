@@ -30,10 +30,10 @@ npm install @gwenjs/input
 ```typescript
 // gwen.config.ts
 import { defineConfig } from '@gwenjs/app'
+import input from '@gwenjs/input/module'
 
 export default defineConfig({
-  modules: ['@gwenjs/input'],
-  input: { players: 1 },
+  modules: [input({ players: 1 })],
 })
 ```
 
@@ -351,6 +351,12 @@ Exports of the package root that the sections above do not cover, grouped by rol
 | Export | Description |
 |---|---|
 | `InputRecording`, `InputRecordingFrame`, `InputRecordingChange`, `InputRecordingChangeValue`, `InputRecordingState` | Recorded data and recording state |
+
+### Errors
+
+| Export | Description |
+|---|---|
+| `InputDeviceDisabledError`, `InputErrorCodes`, `InputCutFeature` | `INPUT:DEVICE_DISABLED`: the code read a device or a feature the build cut (`feature` names it) |
 
 ### Debug API
 

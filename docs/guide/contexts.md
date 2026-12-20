@@ -71,31 +71,27 @@ This means a menu context can override gameplay inputs without you needing to de
 
 ## Registering contexts
 
-Contexts are registered globally via the plugin config, or per-player at runtime.
+Contexts are declared once, in `input({ contexts })` of `gwen.config.ts`. A context is JSON data: its actions are known by name.
 
-### Via plugin config (recommended)
+### In gwen.config.ts
 
 ```ts
 // gwen.config.ts
+import input from '@gwenjs/input/module'
+
 export default defineConfig({
   modules: [
-    ['@gwenjs/input', {
+    input({
       contexts: [GameplayContext, MenuContext, CutsceneContext],
       defaultActiveContexts: ['gameplay'],
-    }],
+    }),
   ],
 })
 ```
 
-`defaultActiveContexts` lists which contexts are active from frame 1. If omitted, all registered contexts are active by default.
+`defaultActiveContexts` lists which contexts are active from frame 1. If omitted, every declared context is active. A name that is not in `contexts` is a TypeScript error, and the config load fails on `defaultActiveContexts.<i>`.
 
-### At runtime per player
-
-```ts
-// Register a context that wasn't in the plugin config
-player.registerContext(VehicleContext)
-player.activateContext('vehicle')
-```
+No context is added at runtime: declare them all, then activate them per player with `player.activateContext(name)`.
 
 ## defineInputSchema for multi-context schemas
 

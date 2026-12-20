@@ -140,3 +140,25 @@ onUpdate(() => {
   console.log(move.magnitude)             // longueur euclidienne
 })
 ```
+
+## Boutons maintenus pendant un changement de scène
+
+Quand la pile de scènes change (scène remplacée, overlay ouvert ou fermé, `back()`), un bouton maintenu à ce moment n'est pas un appui pour la suite. L'option du plugin `lockHeldOnSceneChange` règle ce comportement. Le plugin ne la lit que dans un jeu avec des scènes.
+
+```ts
+// gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
+import input from '@gwenjs/input/module'
+
+export default defineConfig({
+  modules: [input({ lockHeldOnSceneChange: 'actions' })],
+})
+```
+
+| Valeur | Effet |
+|--------|-------|
+| `true` ou `'actions'` (défaut) | Toute action bouton enfoncée au moment du changement se lit non appuyée (`isPressed`, `isJustTriggered` et `isJustReleased` à `false`) jusqu'à ce que sa source soit relâchée puis appuyée de nouveau. Quel que soit le binding : touche, bouton de souris ou bouton de manette. Tous les contextes enregistrés sont couverts, actifs ou non. Les actions axe gardent leur valeur. Les lectures brutes des périphériques (`useKeyboard`, `useMouse`, `useGamepad`) ne changent pas. |
+| `'all'` | Pareil, et toute touche du clavier ou tout bouton de souris enfoncé se lit au repos (`useKeyboard().isPressed`, `useMouse().isButtonPressed`, et toute action liée à eux, axes compris) jusqu'à relâchement puis nouvel appui. La répétition automatique du système ne déverrouille pas ; une perte de focus de la fenêtre lève le verrou. Clavier et souris seulement : les lectures brutes de la manette, le tactile et les contrôles virtuels ne sont pas verrouillés. Effet de bord : un axe de déplacement maintenu en passant une porte vaut 0 jusqu'au prochain appui de sa touche. |
+| `false` | Rien n'est verrouillé : un bouton maintenu pendant le changement se lit appuyé dans la scène suivante. |
+
+Exemple : sur la scène titre, le joueur appuie sur le bouton A de la manette (`GamepadButtons.South`) pour lancer la partie. Par défaut, une action `Fire` liée à `GamepadButtons.South` se lit non appuyée dans le niveau tant que A reste enfoncé ; elle se déclenche de nouveau, avec sa frame `isJustTriggered`, une fois A relâché puis appuyé. Il en va de même pour un overlay de pause ouvert puis fermé bouton maintenu. Mettez `lockHeldOnSceneChange: false` pour que le bouton maintenu continue de tirer pendant le changement.

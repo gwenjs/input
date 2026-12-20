@@ -4,12 +4,12 @@ import { defineInputSchema } from "../src/actions/define-input-schema.js";
 import type { ActionRef } from "../src/types.js";
 
 describe("defineAction", () => {
-  it("creates a button action with unique symbol ID", () => {
+  it("creates a button action whose ID is its name", () => {
     const action = defineAction("jump", { type: "button" });
 
     expect(action.name).toBe("jump");
     expect(action.type).toBe("button");
-    expect(typeof action.id).toBe("symbol");
+    expect(action.id).toBe("jump");
     expectTypeOf(action).toMatchTypeOf<ActionRef<"button">>();
   });
 
@@ -29,11 +29,12 @@ describe("defineAction", () => {
     expectTypeOf(action).toMatchTypeOf<ActionRef<"axis2d">>();
   });
 
-  it("creates unique IDs for actions with the same name", () => {
+  it("gives two evaluations of the same action one ID, which JSON keeps", () => {
     const action1 = defineAction("fire", { type: "button" });
     const action2 = defineAction("fire", { type: "button" });
 
-    expect(action1.id).not.toBe(action2.id);
+    expect(action1.id).toBe(action2.id);
+    expect(JSON.parse(JSON.stringify(action1))).toEqual(action2);
     expect(action1.name).toBe(action2.name);
   });
 });
@@ -97,13 +98,13 @@ describe("defineInputSchema", () => {
     expect(result2.context.priority).toBe(-10);
   });
 
-  it("creates unique action IDs for each schema", () => {
+  it("gives an action of the same name in two schemas one ID", () => {
     const schema1 = { jump: { type: "button" as const, bindings: [] } };
     const schema2 = { jump: { type: "button" as const, bindings: [] } };
 
     const result1 = defineInputSchema("schema1", { priority: 0, actions: schema1 });
     const result2 = defineInputSchema("schema2", { priority: 0, actions: schema2 });
 
-    expect(result1.actions.jump.id).not.toBe(result2.actions.jump.id);
+    expect(result1.actions.jump.id).toBe(result2.actions.jump.id);
   });
 });

@@ -1,0 +1,21 @@
+// The contexts of the game of tests/module-contexts.test.ts. `gwen.config.ts` imports this file in
+// Node; the game imports it again, as the browser bundle does: two evaluations, two sets of values.
+import { defineAction } from "../../src/actions/define-action.js";
+import { Keys } from "../../src/constants/keys.js";
+import { bind } from "../../src/contexts/binding.js";
+import { defineInputContext } from "../../src/contexts/define-input-context.js";
+import { ChordedWith } from "../../src/interactions/chorded-with.js";
+import { Press } from "../../src/interactions/press.js";
+
+export const Jump = defineAction("Jump", { type: "button" });
+export const Dash = defineAction("Dash", { type: "button" });
+export const Ok = defineAction("Ok", { type: "button" });
+
+export const gameplay = defineInputContext("gameplay", {
+  priority: 0,
+  bindings: [
+    bind(Jump, Keys.Space),
+    bind(Dash, Keys.D, { interactions: [ChordedWith(Jump, "isPressed"), Press()] }),
+  ],
+});
+export const menu = defineInputContext("menu", { priority: 10, bindings: [bind(Ok, Keys.Enter)] });

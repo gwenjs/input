@@ -1,11 +1,7 @@
 // @vitest-environment jsdom
-/**
- * Ticket gwenjs/gwen#1482: input contexts declared in `input({ contexts, defaultActiveContexts })`
- * of `gwen.config.ts`. Real path: a real app build through `gwen()` (as tests/features.build.test.ts),
- * the options the generated entry passes to `InputPlugin`, a real engine (real WASM) and real DOM
- * key events. The game reads the actions of its own evaluation of the fixture, as the browser
- * bundle does. The module and the runtime of the build are the built `dist` (`pretest` builds it).
- */
+// Ticket gwenjs/gwen#1482: `input({ contexts })` of gwen.config.ts, a real gwen() build (module
+// from `dist`), the options of its generated entry, a real engine and real key events. The game
+// reads its own evaluation of the fixture actions, as the browser bundle does.
 import fs from "node:fs";
 import path from "node:path";
 import { gwen } from "@gwenjs/vite";
@@ -31,15 +27,7 @@ afterAll(() => {
   fs.rmSync(games, { recursive: true, force: true });
 });
 afterEach(async () => {
-  let first: unknown;
-  for (const handle of opened.splice(0).reverse()) {
-    try {
-      await handle.dispose();
-    } catch (error) {
-      first ??= error;
-    }
-  }
-  if (first !== undefined) throw first;
+  await Promise.all(opened.splice(0).map((handle) => handle.dispose()));
 });
 
 /** The JSON argument of `await engine.use(<InputPlugin>(...))` in the generated entry. */

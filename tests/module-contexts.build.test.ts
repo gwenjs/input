@@ -1,14 +1,16 @@
+// @vitest-environment jsdom
 /**
  * Ticket gwenjs/gwen#1482: input contexts declared in `input({ contexts, defaultActiveContexts })`
- * of `gwen.config.ts`. Real path: the real config loader and module setup of `@gwenjs/app`, the
- * JSON the generated entry inlines (`JSON.stringify(declaration.options)` in `@gwenjs/vite`
- * entry-gen), a real engine (real WASM) and real DOM key events. The game reads the actions of its
- * own evaluation of the fixture, as the browser bundle does.
+ * of `gwen.config.ts`. Real path: a real app build through `gwen()` (as tests/features.build.test.ts),
+ * the options the generated entry passes to `InputPlugin`, a real engine (real WASM) and real DOM
+ * key events. The game reads the actions of its own evaluation of the fixture, as the browser
+ * bundle does. The module and the runtime of the build are the built `dist` (`pretest` builds it).
  */
 import fs from "node:fs";
 import path from "node:path";
+import { gwen } from "@gwenjs/vite";
+import { build, type Plugin } from "vite";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { GwenApp, resolveGwenConfig } from "@gwenjs/app/resolve";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import { InputPlugin } from "../src/index.js";
 import type { InputPluginConfig, InputService } from "../src/index.js";
@@ -16,6 +18,7 @@ import { Dash, Jump, Ok } from "./fixtures/module-contexts.js";
 
 const root = path.resolve(import.meta.dirname, "..");
 const FRAME = 1 / 60;
+const ENTRY = "\0/@gwenjs/gwen-entry";
 let games = "";
 let seq = 0;
 const opened: RealEngineHandle[] = [];
@@ -39,31 +42,53 @@ afterEach(async () => {
   if (first !== undefined) throw first;
 });
 
+/** The JSON argument of `await engine.use(<InputPlugin>(...))` in the generated entry. */
+function inputOptions(entry: string): InputPluginConfig {
+  const index = /import \{ InputPlugin as _gwenPlugin(\d+) \} from "@gwenjs\/input";/.exec(entry)?.[1];
+  const call = `  await engine.use(_gwenPlugin${index ?? "?"}(`;
+  const line = entry.split("\n").find((text) => text.startsWith(call));
+  if (line === undefined) throw new Error(`no InputPlugin call in the entry:\n${entry}`);
+  const options: InputPluginConfig = JSON.parse(line.slice(call.length, -"));".length));
+  return options;
+}
+
 /**
- * Loads a `gwen.config.ts` whose modules are `[input(<options>)]` and runs its modules as
- * `gwen build` does. Returns the options the generated entry passes to `InputPlugin`.
+ * Builds a game whose `gwen.config.ts` lists `input(<options>)` as `gwen build` does. Returns the
+ * options its generated entry passes to `InputPlugin`.
  */
 async function declared(options: string): Promise<InputPluginConfig> {
   seq += 1;
   const dir = path.join(games, `game-${seq}`);
-  const file = (name: string): string => JSON.stringify(path.join(root, name));
-  fs.mkdirSync(dir);
-  fs.writeFileSync(
-    path.join(dir, "package.json"),
-    `{ "name": "fixture-${seq}", "private": true, "type": "module" }\n`,
-  );
-  fs.writeFileSync(
-    path.join(dir, "gwen.config.ts"),
-    `import input from ${file("src/module.ts")};\n` +
-      `import { gameplay, menu } from ${file("tests/fixtures/module-contexts.ts")};\n\n` +
+  const fixture = JSON.stringify(path.join(root, "tests/fixtures/module-contexts.ts"));
+  const files: Record<string, string> = {
+    "package.json": `{ "name": "fixture-${seq}", "private": true, "type": "module" }\n`,
+    "index.html": `<!doctype html>\n<html><body><script type="module" src="/@gwenjs/gwen-entry"></script></body></html>\n`,
+    "gwen.config.ts":
+      `import input from "@gwenjs/input/module";\nimport { gameplay, menu } from ${fixture};\n\n` +
       `export default {\n  modules: [input(${options})],\n  engine: { variant: "light", maxEntities: 64 },\n};\n`,
-  );
-  const config = await resolveGwenConfig(dir, { fresh: true });
-  const app = new GwenApp();
-  await app.setupModules(config, undefined, { root: dir });
-  const declaration = app.pluginDeclarations.find((entry) => entry.src === "@gwenjs/input");
-  const inlined: InputPluginConfig = JSON.parse(JSON.stringify(declaration?.options ?? {}));
-  return inlined;
+  };
+  for (const [file, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  }
+  fs.mkdirSync(path.join(dir, "node_modules", "@gwenjs"), { recursive: true });
+  fs.symlinkSync(root, path.join(dir, "node_modules", "@gwenjs", "input"), "dir");
+  let entry = "";
+  const probe: Plugin = {
+    name: "fixture:read-entry",
+    enforce: "post",
+    transform(code, id) {
+      if (id === ENTRY) entry = code;
+    },
+  };
+  await build({
+    root: dir,
+    configFile: false,
+    logLevel: "silent",
+    plugins: [gwen(), probe],
+    build: { write: false, minify: false },
+  });
+  return inputOptions(entry);
 }
 
 interface Game {

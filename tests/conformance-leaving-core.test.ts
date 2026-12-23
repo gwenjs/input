@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import ts from "@typescript/typescript6";
 import { describe, expect, it } from "vitest";
 import packageJson from "../package.json";
 import tsconfig from "../tsconfig.json";
@@ -38,6 +39,38 @@ const TEST_ENTRIES = new Set(["@gwenjs/core/testing", "@gwenjs/core/node"]);
 /** `import` / `export` statements that start a line (comments do not) and name the core. */
 const CORE_IMPORT = /^(?:import|export)\b[^;]*?\bfrom\s+["'](@gwenjs\/core(?:\/[^"']*)?)["']/gm;
 
+/** The types `text` takes from a `#gwen/*` entry. A type imported without the `type` keyword is not seen. */
+function engineTypeImports(file: string, text: string): string[] {
+  const found: string[] = [];
+  const add = (name: string, from: ts.Node | undefined): void => {
+    if (from === undefined || !ts.isStringLiteralLike(from)) return;
+    if (from.text.startsWith("#gwen/")) found.push(`${file}: ${name} from ${from.text}`);
+  };
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node)) {
+      const clause = node.importClause;
+      const names = clause?.namedBindings;
+      if (clause?.isTypeOnly) add(clause.getText(), node.moduleSpecifier);
+      else if (names !== undefined && ts.isNamedImports(names)) {
+        for (const name of names.elements)
+          if (name.isTypeOnly) add(name.getText(), node.moduleSpecifier);
+      }
+    } else if (ts.isExportDeclaration(node)) {
+      const names = node.exportClause;
+      if (node.isTypeOnly) add(node.getText(), node.moduleSpecifier);
+      else if (names !== undefined && ts.isNamedExports(names)) {
+        for (const name of names.elements)
+          if (name.isTypeOnly) add(name.getText(), node.moduleSpecifier);
+      }
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+      add(node.getText(), node.argument.literal);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true));
+  return found;
+}
+
 interface Manifest {
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
@@ -64,6 +97,13 @@ describe("leaving the code of @gwenjs/core", () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+
+  it("src takes no type from a #gwen entry: the engine type is GwenPluginEngine of @gwenjs/schema", () => {
+    const files = Object.keys(sources).filter((file) => file.startsWith("src/"));
+    expect(files.length, "src files").toBeGreaterThan(0);
+
+    expect(files.flatMap((file) => engineTypeImports(file, sources[file] ?? ""))).toEqual([]);
   });
 
   it("pins @gwenjs/core and @gwenjs/vite as the same exact dev dependency, outside dependencies, with no imports field", () => {

@@ -1,5 +1,5 @@
 import { definePlugin } from "@gwenjs/kit/plugin";
-import type { GwenEngine } from "#gwen/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import { normalizeConfig } from "./config.js";
 import type { InputPluginConfig } from "./config.js";
 import { inputProvides, validateInputOptions } from "./provides.js";
@@ -82,7 +82,7 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
   // cfg is assigned in setup() so normalizeConfig (which resolves eventTarget)
   // runs at runtime in the browser, not at build time during gwen prepare.
   let cfg: ReturnType<typeof normalizeConfig>;
-  let log: ReturnType<GwenEngine["logger"]["child"]>;
+  let log: ReturnType<GwenPluginEngine["logger"]["child"]>;
 
   let keyboard: KeyboardDevice | undefined;
   let mouse: MouseDevice | undefined;
@@ -105,7 +105,7 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
   return {
     name: "@gwenjs/input",
 
-    setup(engine: GwenEngine) {
+    setup(engine: GwenPluginEngine) {
       cfg = normalizeConfig(opts);
       log = engine.logger.child("@gwenjs/input");
 

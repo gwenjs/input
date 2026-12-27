@@ -103,13 +103,21 @@ async function play(page: Page, loop: Loop, screen: Screen) {
     await picture(screen.picture + ((rest + loop.step) % loop.step));
     time = point * loop.step;
   };
-  /** Holds the key while `more` asks for one more picture. */
+  /**
+   * Holds the key while `more` asks for one more picture. `taps`: whole presses made just before,
+   * with no picture between.
+   */
   const press = async (
     point: number,
     more: (pictures: number, steps: number) => boolean,
+    taps = 0,
   ): Promise<Press> => {
     await goTo(point);
     const from = await count();
+    for (let i = 0; i < taps; i += 1) {
+      await down();
+      await up();
+    }
     await down();
     let held = 0;
     let downPicture: number | undefined;
@@ -209,6 +217,23 @@ for (const loop of LOOPS) {
         await game.close();
       });
     }
+
+    // Accepted: there is no queue of presses. The docs say it.
+    test("two whole presses before the same step are one press", async ({ page }) => {
+      const game = await play(page, loop, S144);
+      const presses: Press[] = [];
+      for (const point of POINTS) presses.push(await game.press(point, () => false, 1));
+      expectSeenOnce(presses);
+      await game.close();
+    });
+
+    test("ten presses during a picture of 500 ms are one press", async ({ page }) => {
+      const game = await play(page, loop, SLOW);
+      const presses: Press[] = [];
+      for (const point of POINTS) presses.push(await game.press(point, () => false, 9));
+      expectSeenOnce(presses);
+      await game.close();
+    });
 
     for (const screen of loop.fast) {
       test(`${screen.name}: a press longer than a picture and shorter than a step is seen by one step`, async ({

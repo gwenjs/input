@@ -54,6 +54,8 @@ test("a key, a mouse button and an action pressed and released between two frame
   const frame = (): Promise<void> => page.evaluate(() => window.__frame?.(1000 / 60));
   await frame();
   await frame();
+  // Between two steps: there, a picture of a sixtieth of a second runs exactly one.
+  await page.evaluate(() => window.__frame?.(1000 / 120));
 
   await page.keyboard.down("Space");
   await page.keyboard.up("Space");

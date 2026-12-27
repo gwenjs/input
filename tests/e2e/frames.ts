@@ -74,6 +74,8 @@ export async function open(
   };
   await frame();
   await frame();
+  // Between two steps: there, a picture of a sixtieth of a second runs exactly one.
+  await page.evaluate(() => window.__frame?.(1000 / 120));
   return { frame, cdp };
 }
 

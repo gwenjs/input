@@ -296,6 +296,7 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
       if (SCENES && opts.lockHeldOnSceneChange !== false) {
         const raw = opts.lockHeldOnSceneChange === "all";
         const lockHeld = (): void => {
+          touch?.dropUnseen();
           lockHeldActions(players);
           if (keyboard && mouse) {
             const lockRaw = raw ? lockHeldRaw : dropUnseenTaps;

@@ -1,5 +1,7 @@
 import type { InputDevice } from "./index.js";
 import type { GestureSource } from "../contexts/binding.js";
+import { ButtonStateMachine } from "./button-state-machine.js";
+import { forgetUnseen, updateSparse } from "./sparse-machine.js";
 
 /**
  * A single touch point with position, delta, and phase information.
@@ -32,6 +34,13 @@ interface InternalTouchPoint extends TouchPoint {
   prevPosition: { x: number; y: number };
   startTimestamp: number;
   startFingerCount: number;
+  /** Rank of the finger among the fingers that came down: the lowest is the pointer. */
+  order: number;
+  /** Moved since the last frame, and in the frame that was last read. */
+  pendDx: number;
+  pendDy: number;
+  frameDx: number;
+  frameDy: number;
 }
 
 /**
@@ -41,6 +50,11 @@ interface InternalTouchPoint extends TouchPoint {
 export class TouchDevice implements InputDevice {
   private readonly _points = new Map<number, InternalTouchPoint>();
   private _canvas: HTMLCanvasElement | null = null;
+  /** @internal One finger id per key: `wasPressed` and `wasReleased` say what this frame saw. */
+  readonly machine = new ButtonStateMachine<number>();
+  // The fingers that ended since the last frame: this frame still reads them.
+  private readonly _ended = new Map<number, InternalTouchPoint>();
+  private _order = 0;
   private _firedGestures: Array<{ type: string; value: number; meta: Record<string, unknown> }> =
     [];
 
@@ -57,6 +71,7 @@ export class TouchDevice implements InputDevice {
   private readonly _onTouchMove: (e: TouchEvent) => void;
   private readonly _onTouchEnd: (e: TouchEvent) => void;
   private readonly _onTouchCancel: (e: TouchEvent) => void;
+  private readonly _onBlur = (): void => this.reset();
 
   constructor() {
     this._onTouchStart = this._handleTouchStart.bind(this);
@@ -116,6 +131,8 @@ export class TouchDevice implements InputDevice {
     target.addEventListener("touchcancel", this._onTouchCancel as EventListener, {
       passive: false,
     });
+    // Focus lost: no touchend will come.
+    window.addEventListener("blur", this._onBlur);
   }
 
   /**
@@ -127,51 +144,114 @@ export class TouchDevice implements InputDevice {
     target.removeEventListener("touchmove", this._onTouchMove as EventListener);
     target.removeEventListener("touchend", this._onTouchEnd as EventListener);
     target.removeEventListener("touchcancel", this._onTouchCancel as EventListener);
+    if (typeof window !== "undefined") window.removeEventListener("blur", this._onBlur);
     this._canvas = null;
   }
 
   /**
-   * Advance to the next frame. Clears ended/cancelled touches and resets deltas.
+   * Advance to the next frame. The fingers that ended are kept for this frame, then forgotten.
    */
   update(): void {
-    // Remove ended/cancelled touches
-    for (const [id, point] of this._points.entries()) {
-      if (point.phase === "ended" || point.phase === "cancelled") {
-        this._points.delete(id);
-      }
+    updateSparse(this.machine);
+    // Nothing live, nothing waiting: nothing to move, and nothing allocated.
+    if (
+      this._points.size === 0 &&
+      this._ended.size === 0 &&
+      this._firedGestures.length === 0 &&
+      this._pinchDelta === 0 &&
+      this._rotateDelta === 0
+    ) {
+      return;
     }
-
-    // Reset moved/began touches to stationary
-    for (const point of this._points.values()) {
-      if (point.phase === "moved" || point.phase === "began") {
+    this._ended.clear();
+    for (const [id, point] of this._points) {
+      point.frameDx = point.pendDx;
+      point.frameDy = point.pendDy;
+      point.pendDx = 0;
+      point.pendDy = 0;
+      if (point.phase === "ended" || point.phase === "cancelled") {
+        this._ended.set(id, point);
+        this._points.delete(id);
+      } else if (point.phase === "moved" || point.phase === "began") {
         point.phase = "stationary";
         point.deltaPosition = { x: 0, y: 0 };
       }
     }
 
-    // Clear fired gestures
-    this._firedGestures = [];
-
-    // Reset multi-touch state
+    this._firedGestures.length = 0;
     this._pinchDelta = 0;
     this._rotateDelta = 0;
-
     // Reset multi-touch state if fewer than 2 fingers
-    const activeCount = Array.from(this._points.values()).filter(
-      (p) => p.phase !== "ended" && p.phase !== "cancelled",
-    ).length;
-    if (activeCount < 2) {
-      this._resetMultiTouchState();
+    if (this._points.size < 2) this._resetMultiTouchState();
+  }
+
+  /**
+   * Reset all touch state to idle. Also on blur.
+   */
+  reset(): void {
+    this._points.clear();
+    this._ended.clear();
+    this._firedGestures = [];
+    this.machine.reset();
+    this._resetMultiTouchState();
+  }
+
+  /**
+   * @internal A scene change: a finger that came and went with no frame to see it is dropped. A
+   * finger still down is kept.
+   */
+  dropUnseen(): void {
+    for (const [id, point] of this._points) {
+      if (point.phase !== "ended" && point.phase !== "cancelled") continue;
+      if (forgetUnseen(this.machine, id)) this._points.delete(id);
     }
   }
 
   /**
-   * Reset all touch state to idle.
+   * @internal The pointer of this frame, for `usePointer`: the oldest finger down, or the oldest
+   * one that ended in this frame, with what this frame saw of it. A finger that came down in its
+   * place, or under its id, is a release and a press in the same frame.
    */
-  reset(): void {
-    this._points.clear();
-    this._firedGestures = [];
-    this._resetMultiTouchState();
+  pointer():
+    | {
+        point: TouchPoint;
+        delta: { x: number; y: number };
+        pressed: boolean;
+        justPressed: boolean;
+        justReleased: boolean;
+      }
+    | undefined {
+    let live: InternalTouchPoint | undefined;
+    for (const p of this._points.values()) {
+      if (p.phase === "ended" || p.phase === "cancelled") continue;
+      if (live === undefined || p.order < live.order) live = p;
+    }
+    let gone: InternalTouchPoint | undefined;
+    for (const p of this._ended.values()) if (gone === undefined || p.order < gone.order) gone = p;
+    const machine = this.machine;
+    if (live !== undefined) {
+      const justPressed = machine.wasPressed(live.id);
+      const replaced =
+        justPressed &&
+        gone !== undefined &&
+        gone.order < live.order &&
+        machine.wasReleased(gone.id);
+      return {
+        point: live,
+        delta: { x: live.frameDx, y: live.frameDy },
+        pressed: true,
+        justPressed,
+        justReleased: replaced || machine.wasReleased(live.id),
+      };
+    }
+    if (gone === undefined) return undefined;
+    return {
+      point: gone,
+      delta: { x: gone.frameDx, y: gone.frameDy },
+      pressed: false,
+      justPressed: machine.wasPressed(gone.id),
+      justReleased: machine.wasReleased(gone.id),
+    };
   }
 
   /**
@@ -245,9 +325,19 @@ export class TouchDevice implements InputDevice {
         prevPosition: { ...pos },
         startTimestamp: e.timeStamp,
         startFingerCount: fingerCount,
+        order: (this._order += 1),
+        pendDx: 0,
+        pendDy: 0,
+        frameDx: 0,
+        frameDy: 0,
       };
 
+      // A finger under an id still in use: the old one ended (a lost touchend, a release not yet
+      // seen), so this is a release and a press.
+      this.machine.release(touch.identifier);
+      this._points.delete(touch.identifier);
       this._points.set(touch.identifier, point);
+      this.machine.press(touch.identifier);
     }
 
     // Reset multi-touch state when transitioning to 2+ fingers
@@ -271,6 +361,8 @@ export class TouchDevice implements InputDevice {
         x: pos.x - point.prevPosition.x,
         y: pos.y - point.prevPosition.y,
       };
+      point.pendDx += point.deltaPosition.x;
+      point.pendDy += point.deltaPosition.y;
       point.phase = "moved";
       point.timestamp = e.timeStamp;
     }
@@ -294,6 +386,7 @@ export class TouchDevice implements InputDevice {
 
       point.phase = "ended";
       point.timestamp = e.timeStamp;
+      this.machine.release(touch.identifier);
 
       // Tap detection
       const duration = e.timeStamp - point.startTimestamp;
@@ -341,6 +434,7 @@ export class TouchDevice implements InputDevice {
 
       point.phase = "cancelled";
       point.timestamp = e.timeStamp;
+      this.machine.release(touch.identifier);
     }
   }
 

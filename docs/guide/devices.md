@@ -33,7 +33,7 @@ kb.isJustReleased('Escape') // true on the first frame after release
 kb.getState('KeyA')         // 'idle' | 'justPressed' | 'held' | 'justReleased'
 ```
 
-A key pressed and released between two frames is not lost. In that frame `isJustPressed` and `isJustReleased` are both `true`, `isPressed` is `false`, and `getState` says `'justReleased'` (the state is where the key ended). Read `isJustPressed` to see the press. A key released and pressed again between two frames reads `'justPressed'`, with `isJustReleased` also `true`. A key held through a lost focus must be pressed again: the OS repeat that follows is not a press.
+A key pressed and released between two frames is not lost. In that frame `isJustPressed` and `isJustReleased` are both `true`, `isPressed` is `false`, and `getState` says `'justReleased'` (the state is where the key ended). Read `isJustPressed` to see the press. A key released and pressed again between two frames reads `'justPressed'`, with `isJustReleased` also `true`. Two whole presses of a key before the same frame count as one: `isJustPressed` is `true` in one frame. Example: a picture freezes for 500 ms and the player presses Space ten times during it. The game sees one press. A key held through a lost focus must be pressed again: the OS repeat that follows is not a press.
 
 Key codes follow the [W3C KeyboardEvent.code](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code) spec. Use `Keys` constants from `@gwenjs/input/constants` for autocomplete:
 

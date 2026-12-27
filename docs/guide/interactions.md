@@ -16,7 +16,7 @@ bind(Action, Source, {
 ## Interactions
 
 Interactions gate `isJustTriggered` / `isPressed` / `isJustReleased` semantics on a binding.  
-By default (no interaction), a button fires `isJustTriggered` on every press, even a press that starts and ends between two frames. In that frame `isJustReleased` is `true` too, and `isPressed` is `false`.
+By default (no interaction), a button fires `isJustTriggered` on every press, even a press that starts and ends between two frames. In that frame `isJustReleased` is `true` too, and `isPressed` is `false`. Two whole presses before the same frame fire it once: ten presses during a picture frozen for 500 ms give one.
 
 On this page, a frame is one step of the simulation: one run of `onUpdate`. By default a game runs 60 steps a second, whatever the rate of the screen, so one picture of the screen runs 0, 1 or several frames. With `physicsHz: 0`, a frame is a picture.
 

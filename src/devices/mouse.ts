@@ -152,11 +152,12 @@ export class MouseDevice implements InputDevice {
   }
 
   /**
-   * Returns `true` only on the first frame the button is pressed.
+   * Returns `true` only on the first frame the button is pressed. A button pressed and released
+   * between two frames is just pressed for that frame, and `getButtonState` says `justReleased`.
    * @param btn Button index
    */
   isButtonJustPressed(btn: number): boolean {
-    return this.buttons.getState(btn) === "justPressed";
+    return this.buttons.wasPressed(btn);
   }
 
   /**
@@ -173,7 +174,7 @@ export class MouseDevice implements InputDevice {
    * @param btn Button index
    */
   isButtonJustReleased(btn: number): boolean {
-    return this.buttons.getState(btn) === "justReleased";
+    return this.buttons.wasReleased(btn);
   }
 
   /**

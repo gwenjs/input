@@ -18,7 +18,7 @@ import { InputPlayback } from "../recording/playback.js";
 import type { InputRecording } from "../recording/types.js";
 import { InputDebugAPIImpl } from "../debug/debug-api.js";
 import { DevOverlay } from "../debug/dev-overlay.js";
-import { lockHeldActions, lockHeldRaw } from "../players/scene-input.js";
+import { dropUnseenTaps, lockHeldActions, lockHeldRaw } from "../players/scene-input.js";
 import { InputDeviceDisabledError } from "../errors.js";
 
 // Build flag `scenes`, set by `gwen:features`. No define (tests, a plain bundler) means on.
@@ -297,9 +297,10 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
         const raw = opts.lockHeldOnSceneChange === "all";
         const lockHeld = (): void => {
           lockHeldActions(players);
-          if (raw && keyboard && mouse) {
-            lockHeldRaw(keyboard.machine);
-            lockHeldRaw(mouse.buttons);
+          if (keyboard && mouse) {
+            const lockRaw = raw ? lockHeldRaw : dropUnseenTaps;
+            lockRaw(keyboard.machine);
+            lockRaw(mouse.buttons);
           }
         };
         // One lock per scene change. An entry locks at `scene:enter`: the scene runs from there,

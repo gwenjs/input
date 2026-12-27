@@ -43,6 +43,14 @@ export interface DeviceSet {
 const ZERO_2D: Readonly<{ x: number; y: number }> = Object.freeze({ x: 0, y: 0 });
 
 /**
+ * `true` when a key source went down and up between two frames (see `ButtonStateMachine.both`).
+ * Its value this frame is where the key ended; the two edges are read from here.
+ */
+export function pressedAndReleased(source: BindingSource, devices: DeviceSet): boolean {
+  return typeof source === "string" && devices.keyboard.machine.both.has(source);
+}
+
+/**
  * Resolves a `BindingSource` to a raw value from the given device set.
  *
  * Return types by source kind:

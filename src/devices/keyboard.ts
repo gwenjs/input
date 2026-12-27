@@ -24,6 +24,8 @@ export class KeyboardDevice implements InputDevice {
   readonly machine = new ButtonStateMachine<string>();
 
   private onKeyDown = (e: KeyboardEvent): void => {
+    // An OS repeat of a key that is not down (held through a lost focus) is not a press.
+    if (e.repeat && !this.machine.down.has(e.code)) return;
     this.machine.press(e.code);
   };
 
@@ -72,11 +74,13 @@ export class KeyboardDevice implements InputDevice {
   }
 
   /**
-   * Returns `true` only on the first frame the key transitions to pressed.
+   * Returns `true` only on the first frame the key transitions to pressed. A key pressed and
+   * released between two frames is just pressed for that frame, and `getState` says
+   * `justReleased`.
    * @param key Key code
    */
   isJustPressed(key: string): boolean {
-    return this.machine.getState(key) === "justPressed";
+    return this.machine.wasPressed(key);
   }
 
   /**
@@ -101,7 +105,7 @@ export class KeyboardDevice implements InputDevice {
    * @param key Key code
    */
   isJustReleased(key: string): boolean {
-    return this.machine.getState(key) === "justReleased";
+    return this.machine.wasReleased(key);
   }
 
   /**

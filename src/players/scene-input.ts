@@ -74,6 +74,17 @@ export function lockHeldActions(players: readonly PlayerInput[]): void {
 }
 
 /**
+ * A key or button pressed and released since the last frame, with no frame to see it, is not a
+ * press in the next scene. A key still down is kept: it is read by the next frame.
+ */
+export function dropUnseenTaps<TKey extends string | number>(
+  machine: ButtonStateMachine<TKey>,
+): void {
+  for (const key of machine.pendingDown)
+    if (!machine.down.has(key)) machine.pendingDown.delete(key);
+}
+
+/**
  * The raw side of the lock (`lockHeldOnSceneChange: "all"`): every key or button that is down, or
  * pressed since the last frame, reads idle (no release edge) until it is released once.
  */
@@ -82,12 +93,13 @@ export function lockHeldRaw<TKey extends string | number>(machine: ButtonStateMa
   for (const [key, state] of machine.states) {
     if (state !== "justPressed" && state !== "held") continue;
     machine.states.set(key, "idle");
-    locked.add(key);
   }
-  for (const key of machine.pendingDown) locked.add(key);
+  // A tap of this frame is not a press in the next scene.
+  machine.both.clear();
+  // Down now, seen by a frame or not. A key pressed and released since the last frame is up.
+  for (const key of machine.down) locked.add(key);
   machine.pendingDown.clear();
-  // A key released since the last frame is up: nothing to wait for.
-  for (const key of machine.pendingUp) locked.delete(key);
+  machine.pendingUp.clear();
 }
 
 /** Who keeps one context active. */

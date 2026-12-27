@@ -11,6 +11,7 @@ import type {
 import { ProcessorPipeline } from "../processors/pipeline.js";
 import { InteractionPipeline, type InteractionResult } from "../interactions/pipeline.js";
 import {
+  pressedAndReleased,
   resolveSource,
   type DeviceSet,
   type DeviceAssignment,
@@ -711,6 +712,8 @@ export class PlayerInput {
     slot: number,
   ): void {
     let bestResult: InteractionResult | null = null;
+    let tapResult: InteractionResult | null = null;
+    let heldResult: InteractionResult | null = null;
 
     for (const entry of bindings) {
       const pp = this._getOrCreatePP(entry);
@@ -724,6 +727,9 @@ export class PlayerInput {
       else if (typeof processed === "number") rawPressed = processed !== 0;
       else rawPressed = Math.sqrt(processed.x ** 2 + processed.y ** 2) > 0;
 
+      // The key went down and up between two frames: the binding reads both edges in this frame.
+      let both = pressedAndReleased(entry.source, this._devices);
+
       // AllOf: all specified keys must be held simultaneously
       for (const interaction of entry.interactions) {
         if (interaction._type === "allof") {
@@ -735,6 +741,7 @@ export class PlayerInput {
           );
           if (!allPressed) {
             rawPressed = false;
+            both = false;
             break;
           }
         }
@@ -744,12 +751,31 @@ export class PlayerInput {
       if (SCENES) {
         const locked = this._locked;
         if (locked !== undefined && locked.size > 0 && locked.has(entry)) {
-          if (rawPressed) rawPressed = false;
+          // A release in this frame ends the lock, even when the key is down again.
+          if (rawPressed && !both) rawPressed = false;
           else locked.delete(entry);
         }
       }
 
-      const result = ip.evaluate(rawPressed, dt, (id) => this._currentStates.get(id) ?? null);
+      const getState = (id: string): InteractionResult | null =>
+        this._currentStates.get(id) ?? null;
+      let result: InteractionResult;
+      if (both) {
+        // The edge that came first, then the one the key ended on. Both edges are kept.
+        const first = ip.evaluate(!rawPressed, 0, getState);
+        const last = ip.evaluate(rawPressed, dt, getState);
+        result = {
+          isPressed: last.isPressed,
+          isJustTriggered: first.isJustTriggered || last.isJustTriggered,
+          isJustReleased: first.isJustReleased || last.isJustReleased,
+          holdTime: last.holdTime,
+        };
+      } else {
+        result = ip.evaluate(rawPressed, dt, getState);
+      }
+
+      if (both) tapResult ??= result;
+      else if (result.isPressed) heldResult ??= result;
 
       // Take the first active result; keep evaluating all to maintain pipeline state
       if (
@@ -761,6 +787,14 @@ export class PlayerInput {
       ) {
         bestResult = result;
       }
+    }
+
+    // A tap of one binding while another is held: the action stays pressed, and the tap triggers.
+    if (tapResult !== null && heldResult !== null) {
+      bestResult = {
+        ...heldResult,
+        isJustTriggered: heldResult.isJustTriggered || tapResult.isJustTriggered,
+      };
     }
 
     if (bestResult !== null) {

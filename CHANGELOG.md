@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.2.0](https://github.com/gwenjs/input/compare/input-v0.1.2...input-v0.2.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* **module:** declare input contexts through the module options
+* **module:** a top-level input section in gwen.config.ts no longer type-checks; pass the options to input(...) in modules.
+* engine.use(InputPlugin({ players: 5 })) rejects CORE:PLUGIN_OPTIONS_INVALID.
+* @gwenjs/input now requires the hook-only core line (@gwenjs/core and @gwenjs/kit ^1.0.0-alpha.0, @gwenjs/schema ^0.1.1) as peers; the plugin installs through engine:tick and engine:afterTick; the 0.2.x core is no longer supported
+
+### Features
+
+* declare the input hooks with defineHooks and validate the options ([1f2e7ff](https://github.com/gwenjs/input/commit/1f2e7ffd966ebc74a8cb6b9012c2f2a117e762d7))
+* let gwen.config.ts configure the input module through the input key ([3e72893](https://github.com/gwenjs/input/commit/3e72893436a2547b162975b3465a53c9c00f77bd))
+* **module:** declare input contexts through the module options ([eb893cf](https://github.com/gwenjs/input/commit/eb893cfc786166df0f5fb5a0878a4485c961f951))
+* **module:** declare the five input features with their flags and rules ([#30](https://github.com/gwenjs/input/issues/30)) ([6031e60](https://github.com/gwenjs/input/commit/6031e60beaf9a9477acffb008cd2220a79e4e0cf))
+* **module:** module options are an imported value ([08426a2](https://github.com/gwenjs/input/commit/08426a2dc98c1c34a6451dad4a1c6705758540ab))
+* **players:** input contexts owned by a scene, suspended when covered or asleep ([#27](https://github.com/gwenjs/input/issues/27)) ([db4a91a](https://github.com/gwenjs/input/commit/db4a91a70ae90524bf886a7788752a1617460166))
+* **plugin:** cut the gamepad, touch, gyroscope, virtual controls and recording by their module flags ([#30](https://github.com/gwenjs/input/issues/30)) ([7d8b631](https://github.com/gwenjs/input/commit/7d8b6312516b79a967b9d0ad70ae55a3b003a19c))
+* **plugin:** lock held button actions when the scene stack changes ([#26](https://github.com/gwenjs/input/issues/26)) ([836714d](https://github.com/gwenjs/input/commit/836714df0d619d202817d28bd9e8624613efee71))
+* **plugin:** lock raw keys and mouse buttons held across a scene change with "all" ([#29](https://github.com/gwenjs/input/issues/29)) ([4b11b85](https://github.com/gwenjs/input/commit/4b11b855746c4db6f6850ca8404080fd4e001045))
+* **plugin:** run input interaction durations on the real clock ([#28](https://github.com/gwenjs/input/issues/28)) ([6c82b7e](https://github.com/gwenjs/input/commit/6c82b7e2f90ac3979bf9782d1f399acd9af01f7e))
+
+
+### Bug Fixes
+
+* drive the input frame from engine:tick and engine:afterTick ([b9ac86d](https://github.com/gwenjs/input/commit/b9ac86dced3063ddb579cc70314d8a3da1aa564f))
+* drop the local registry url from the lockfile ([5b4b88b](https://github.com/gwenjs/input/commit/5b4b88bb6aa8944430243064c8471d312040a631))
+* **module:** keep the InputModule type out of the public API ([79922ca](https://github.com/gwenjs/input/commit/79922ca2975cda1bd59cc3f35840403657740795))
+* name the composable in the context error of every use function ([460e117](https://github.com/gwenjs/input/commit/460e117cd5def6d5086bff7c66fbd8e2d13709b7))
+* write the core module of each #gwen entry in the declarations ([4807dd1](https://github.com/gwenjs/input/commit/4807dd1d88dd50f3e8bc5984f17e0fe157da0ea3))
+
 ## [0.1.2](https://github.com/gwenjs/input/compare/input-v0.1.1...input-v0.1.2) (2026-04-11)
 
 

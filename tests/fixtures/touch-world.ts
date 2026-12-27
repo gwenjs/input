@@ -56,6 +56,8 @@ export interface WorldOptions {
   readonly target?: EventTarget;
   /** Ids of virtual buttons to put on screen. */
   readonly buttons?: readonly string[];
+  /** Ids of virtual joysticks to put on screen. */
+  readonly joysticks?: readonly string[];
 }
 
 export async function openWorld(options: WorldOptions = {}): Promise<World> {
@@ -69,14 +71,26 @@ export async function openWorld(options: WorldOptions = {}): Promise<World> {
     label: id,
     position: { x: 50, y: 50 },
   }));
+  const joysticks = (options.joysticks ?? []).map((id) => ({
+    id,
+    side: "custom" as const,
+    size: 80,
+    position: { x: 20, y: 80 },
+  }));
   await engine.use(
     InputPlugin({
       contexts,
       defaultActiveContexts: contexts.map((c) => c.name),
       eventTarget: target,
       lockHeldOnSceneChange: options.mode ?? "actions",
-      ...(buttons.length > 0
-        ? { touch: { forceVirtualControls: true, virtualButtons: buttons } }
+      ...(buttons.length > 0 || joysticks.length > 0
+        ? {
+            touch: {
+              forceVirtualControls: true,
+              virtualButtons: buttons,
+              virtualJoysticks: joysticks,
+            },
+          }
         : {}),
     }),
   );

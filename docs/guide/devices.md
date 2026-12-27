@@ -122,10 +122,16 @@ touch.points               // Map<number, TouchPoint> — keyed by touch identif
 
 for (const point of touch.points.values()) {
   point.position            // { x, y } — canvas-relative
-  point.deltaPosition       // { x, y } — movement this frame
-  point.phase               // 'began' | 'moved' | 'stationary' | 'ended'
+  point.deltaPosition       // { x, y } — last move; { x: 0, y: 0 } once a frame has run
+  point.phase               // 'began' | 'moved' | 'stationary' | 'ended' (a frame turns began and moved into stationary)
 }
 ```
+
+In a system, `deltaPosition` reads `{ x: 0, y: 0 }` and `phase` reads `stationary` after a move: each frame turns `began` and `moved` into `stationary` before the game reads it. For the move of a finger in a frame, read `usePointer().delta`: the sum of the moves of the finger since the last frame.
+
+A finger is seen in the frame that follows it. `usePointer()` reads the oldest finger down: `isJustPressed` is `true` for one frame, then `isPressed`, then `isJustReleased` for one frame. A finger that comes and goes between two frames gives `isJustPressed` and `isJustReleased` together, with `isPressed` `false`. A finger cancelled by the system is a release.
+
+A lost focus (`blur`) or `reset()` drops every finger: no press follows. A scene change drops a finger that came and went with no frame to see it, as it does for a key, in both `lockHeldOnSceneChange` modes. A finger still down is kept.
 
 Virtual joysticks and buttons configured in `InputPlugin({ touch: { virtualJoysticks, virtualButtons } })` are automatically mapped to binding sources you can use with `bind()`.
 

@@ -173,7 +173,7 @@ if (gyro.isAvailable) {
 function usePointer(): PointerState
 ```
 
-Unified pointer state — abstracts mouse and first touch into a single interface. Touch takes priority over mouse when any touch point is active.
+Unified pointer state — abstracts mouse and first touch into a single interface. Touch takes priority over mouse when a finger is down, or came down and went up in this frame. A finger that comes and goes between two frames gives `isJustPressed` and `isJustReleased` together, with `isPressed` `false`. `delta` is the whole move of the finger since the last frame, summed.
 
 **Returns** `PointerState`:
 

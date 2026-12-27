@@ -122,10 +122,16 @@ touch.points               // Map<number, TouchPoint> — indexée par identifia
 
 for (const point of touch.points.values()) {
   point.position            // { x, y } — relatif au canvas
-  point.deltaPosition       // { x, y } — déplacement cette frame
-  point.phase               // 'began' | 'moved' | 'stationary' | 'ended'
+  point.deltaPosition       // { x, y } — dernier déplacement ; { x: 0, y: 0 } dès qu'une frame a tourné
+  point.phase               // 'began' | 'moved' | 'stationary' | 'ended' (une frame change began et moved en stationary)
 }
 ```
+
+Dans un système, `deltaPosition` vaut `{ x: 0, y: 0 }` et `phase` vaut `stationary` après un déplacement : chaque frame change `began` et `moved` en `stationary` avant que le jeu lise. Pour le déplacement d'un doigt dans une frame, lisez `usePointer().delta` : la somme des déplacements du doigt depuis la dernière frame.
+
+Un doigt est vu dans la frame qui suit. `usePointer()` lit le plus ancien doigt posé : `isJustPressed` est `true` une frame, puis `isPressed`, puis `isJustReleased` une frame. Un doigt qui vient et part entre deux frames donne `isJustPressed` et `isJustReleased` ensemble, avec `isPressed` à `false`. Un doigt annulé par le système est un relâchement.
+
+Une perte de focus (`blur`) ou `reset()` abandonne tous les doigts : aucun appui ne suit. Un changement de scène abandonne un doigt venu et parti sans frame pour le voir, comme pour une touche, dans les deux modes de `lockHeldOnSceneChange`. Un doigt encore posé est gardé.
 
 Les joysticks virtuels et boutons configurés dans `InputPlugin({ touch: { virtualJoysticks, virtualButtons } })` sont automatiquement mappés vers des sources de binding utilisables avec `bind()`.
 

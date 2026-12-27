@@ -56,6 +56,12 @@ export function isPulse(source: BindingSource): source is GestureSource {
 export function pressedAndReleased(source: BindingSource, devices: DeviceSet): boolean {
   // A tap or a swipe is a press and a release of one frame: two in a row start the action twice.
   if (isPulse(source)) return devices.touch?.isGestureActive(source) ?? false;
+  if (typeof source === "object" && "id" in source && source._type === "virtual:button") {
+    return (
+      typeof source.id === "string" &&
+      (devices.virtualControls?.machine.both.has(source.id) ?? false)
+    );
+  }
   return typeof source === "string" && devices.keyboard.machine.both.has(source);
 }
 
@@ -177,7 +183,7 @@ export function resolveSource(
         );
 
       case "virtual:button":
-        return devices.virtualControls?.isButtonPressed((source as VirtualSource).id) ?? false;
+        return devices.virtualControls?.isButtonDown((source as VirtualSource).id) ?? false;
     }
   }
 

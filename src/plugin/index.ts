@@ -286,6 +286,7 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
         mouse?.update();
         gamepad?.update();
         touch?.update();
+        virtualControls?.update();
         gyro?.update();
         const step = real ? engine.time.realDeltaTime : dt;
         for (const player of players) player._updateFrame(step);
@@ -298,6 +299,7 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
         const lockHeld = (): void => {
           // First: the lock reads what a frame saw or a finger holds, not a tap that waits.
           touch?.dropUnseen();
+          if (virtualControls) dropUnseenTaps(virtualControls.machine);
           lockHeldActions(players);
           if (keyboard && mouse) {
             const lockRaw = raw ? lockHeldRaw : dropUnseenTaps;

@@ -1,3 +1,6 @@
+import { ButtonStateMachine } from "../devices/button-state-machine.js";
+import { OVERLAY_ID } from "../devices/overlay-id.js";
+import { forgetUnseen, updateSparse } from "../devices/sparse-machine.js";
 import type { VirtualJoystickConfig, VirtualButtonConfig } from "../plugin/config.js";
 
 interface JoystickState {
@@ -18,6 +21,7 @@ interface ButtonState {
   activeTouchId: number | null;
   boundTouchStart: (e: TouchEvent) => void;
   boundTouchEnd: (e: TouchEvent) => void;
+  boundTouchCancel: (e: TouchEvent) => void;
 }
 
 /**
@@ -31,6 +35,9 @@ export class VirtualControlsOverlay {
   private _joystickConfigs: VirtualJoystickConfig[] = [];
   private _buttonConfigs: VirtualButtonConfig[] = [];
   private _forceShow: boolean | null;
+  /** @internal The buttons by id: `wasPressed` and `wasReleased` say what this frame saw. */
+  readonly machine = new ButtonStateMachine<string>();
+  private readonly _onBlur = (): void => this.reset();
 
   /**
    * Creates a new VirtualControlsOverlay.
@@ -78,10 +85,12 @@ export class VirtualControlsOverlay {
 
     // Create overlay div
     const div = document.createElement("div");
-    div.id = "gwen-input-overlay";
+    div.id = OVERLAY_ID;
     div.style.cssText =
       "position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:9999;";
     this._overlay = div;
+    // Focus lost: no touchend will come.
+    window.addEventListener("blur", this._onBlur);
 
     const targetContainer = container ?? document.body;
     targetContainer.appendChild(div);
@@ -108,6 +117,9 @@ export class VirtualControlsOverlay {
   detach(): void {
     if (typeof window === "undefined") return;
 
+    // A button held now gets no touchend: nothing is held any more.
+    this.reset();
+    window.removeEventListener("blur", this._onBlur);
     if (this._overlay) {
       // Clean up joystick listeners
       for (const state of this._joysticks.values()) {
@@ -121,7 +133,7 @@ export class VirtualControlsOverlay {
       for (const state of this._buttons.values()) {
         state.el.removeEventListener("touchstart", state.boundTouchStart);
         state.el.removeEventListener("touchend", state.boundTouchEnd);
-        state.el.removeEventListener("touchcancel", state.boundTouchEnd);
+        state.el.removeEventListener("touchcancel", state.boundTouchCancel);
       }
 
       this._overlay.remove();
@@ -148,6 +160,32 @@ export class VirtualControlsOverlay {
    */
   isButtonPressed(id: string): boolean {
     return this._buttons.get(id)?.pressed ?? false;
+  }
+
+  /** @internal Advance the buttons by one frame. Called once per frame, in `engine:tick`. */
+  update(): void {
+    updateSparse(this.machine);
+  }
+
+  /** @internal The button is down in this frame (`isButtonPressed` reads the finger now). */
+  isButtonDown(id: string): boolean {
+    const state = this.machine.getState(id);
+    return state === "justPressed" || state === "held";
+  }
+
+  /** @internal Focus lost: nothing is held any more, a finger that comes back is a new press. */
+  reset(): void {
+    this.machine.reset();
+    for (const state of this._buttons.values()) {
+      state.pressed = false;
+      state.activeTouchId = null;
+      state.el.style.background = `rgba(255,255,255,${(state.config.opacity ?? 0.7) * 0.3})`;
+    }
+    for (const state of this._joysticks.values()) {
+      state.activeTouchId = null;
+      state.value = { x: 0, y: 0 };
+      state.knobEl.style.transform = "translate(0, 0)";
+    }
   }
 
   private _createJoystick(config: VirtualJoystickConfig): void {
@@ -347,6 +385,7 @@ export class VirtualControlsOverlay {
       activeTouchId: null,
       boundTouchStart: () => {},
       boundTouchEnd: () => {},
+      boundTouchCancel: () => {},
     };
 
     // Touch start handler
@@ -356,6 +395,7 @@ export class VirtualControlsOverlay {
         const touch = e.changedTouches[0];
         state.activeTouchId = touch.identifier;
         state.pressed = true;
+        this.machine.press(config.id);
         el.style.background = `rgba(255,255,255,${opacity * 0.5})`;
       }
     };
@@ -376,6 +416,7 @@ export class VirtualControlsOverlay {
       if (touchEnded) {
         state.activeTouchId = null;
         state.pressed = false;
+        this.machine.release(config.id);
         el.style.background = `rgba(255,255,255,${opacity * 0.3})`;
       }
     };
@@ -386,7 +427,16 @@ export class VirtualControlsOverlay {
 
     el.addEventListener("touchstart", state.boundTouchStart, { passive: false });
     el.addEventListener("touchend", state.boundTouchEnd, { passive: false });
-    el.addEventListener("touchcancel", state.boundTouchEnd, { passive: false });
+    // A finger cancelled before any frame saw it starts nothing. A whole tap made before it in this
+    // frame stays.
+    state.boundTouchCancel = (e: TouchEvent): void => {
+      const seen = this.machine.getState(config.id);
+      const tapBefore =
+        this.machine.pendingUp.has(config.id) && seen !== "held" && seen !== "justPressed";
+      handleTouchEnd(e);
+      if (!state.pressed && !tapBefore) forgetUnseen(this.machine, config.id);
+    };
+    el.addEventListener("touchcancel", state.boundTouchCancel, { passive: false });
 
     this._buttons.set(config.id, state);
   }

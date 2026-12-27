@@ -41,8 +41,10 @@ const input = useInput()
 const p1 = input.player(0)
 const p2 = input.player(1)
 
-// Shorthand for player 0
-const jump = input.action(Jump)  // same as input.player(0).action(Jump)
+// Shorthand for player 0, read inside onUpdate
+onUpdate(() => {
+  const jump = input.action(Jump)  // same as input.player(0).action(Jump)
+})
 ```
 
 ### Via engine injection
@@ -59,8 +61,10 @@ Pass the player index as the second argument to `useAction()`:
 ```ts
 import { useAction } from '@gwenjs/input'
 
-const p1Jump = useAction(Jump, 0)   // player 0
-const p2Jump = useAction(Jump, 1)   // player 1
+onUpdate(() => {
+  const p1Jump = useAction(Jump, 0)   // player 0
+  const p2Jump = useAction(Jump, 1)   // player 1
+})
 ```
 
 ## Per-player contexts
@@ -102,7 +106,7 @@ Each player can have independent binding overrides. This enables custom control 
 const p2 = usePlayer(1)
 
 // Remap Jump for player 2 to a different key
-p2.rebind(Jump, 0, Keys.KeyZ)
+p2.rebind(Jump, 0, Keys.Z)
 
 // Apply a named accessibility profile
 p2.activateAccessibilityProfile('one-handed-left')

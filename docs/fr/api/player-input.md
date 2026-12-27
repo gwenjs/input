@@ -66,17 +66,19 @@ Retourne l'état courant par frame d'une action pour ce joueur.
 | `ref` | `ActionRef<T>` | La référence d'action issue de `defineAction()` ou `defineInputSchema()`. |
 
 ```ts
-const jump = player.action(Jump)   // ButtonActionState
-const move = player.action(Move)   // Axis2DActionState
+onUpdate(() => {
+  const jump = player.action(Jump)   // ButtonActionState
+  const move = player.action(Move)   // Axis2DActionState
 
-jump.isPressed         // true tant que maintenu
-jump.isJustTriggered   // premier frame d'activation
-jump.isJustReleased    // premier frame après relâchement
-jump.holdTime          // secondes maintenu
+  jump.isPressed         // true tant que maintenu
+  jump.isJustTriggered   // premier frame d'activation
+  jump.isJustReleased    // premier frame après relâchement
+  jump.holdTime          // secondes maintenu
 
-move.value             // { x, y } traité
-move.rawValue          // { x, y } avant processeurs
-move.magnitude         // longueur euclidienne
+  move.value             // { x, y } traité
+  move.rawValue          // { x, y } avant processeurs
+  move.magnitude         // longueur euclidienne
+})
 ```
 
 ## Rebinding à l'exécution
@@ -97,7 +99,7 @@ Remplace un binding spécifique pour ce joueur. N'affecte pas les autres joueurs
 
 ```ts
 // Remapper le binding 0 de Jump de Space à KeyZ pour ce joueur
-player.rebind(Jump, 0, Keys.KeyZ)
+player.rebind(Jump, 0, Keys.Z)
 ```
 
 ### resetBindings

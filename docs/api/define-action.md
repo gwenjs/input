@@ -65,7 +65,7 @@ bind(Jump, Keys.Space)
 bind(Jump, GamepadButtons.South)
 bind(Move, GamepadStick.Left, { processors: [DeadZone(0.15), Smooth(0.08)] })
 bind(Sprint, Keys.ShiftLeft,  { interactions: [Hold({ holdTime: 0.1 })] })
-bind(Fire, Keys.KeyF,          { interactions: [Repeat({ interval: 0.1 })] })
+bind(Fire, Keys.F,          { interactions: [Repeat({ interval: 0.1 })] })
 ```
 
 ### BindingOptions

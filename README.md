@@ -100,19 +100,19 @@ export const GameplayContext = defineInputContext('gameplay', {
 import { usePlayer, useAction } from '@gwenjs/input'
 import { actions } from './input'
 
-// Via composable — player 0 by default
-const jump = useAction(actions.Jump)   // ButtonActionState
-const move = useAction(actions.Move)   // Axis2DActionState
-
+// Read an action inside onUpdate: its state is a copy of one frame,
+// a state kept from an earlier frame never changes.
 onUpdate((dt) => {
+  const jump = useAction(actions.Jump)   // ButtonActionState, player 0 by default
+  const move = useAction(actions.Move)   // Axis2DActionState
+
   if (jump.isJustTriggered) player.jump()
   entity.velocity.x = move.value.x * speed
   entity.velocity.y = move.value.y * speed
-})
 
-// Per-player access
-const p2 = usePlayer(1)
-const p2Jump = p2.action(actions.Jump)
+  // Per-player access
+  const p2Jump = usePlayer(1).action(actions.Jump)
+})
 ```
 
 ---
@@ -130,8 +130,10 @@ defineConfig({
 function movementSystem(playerIndex: number) {
   return defineSystem(() => {
     const player = usePlayer(playerIndex)
-    const move = player.action(actions.Move)
-    // ...
+    onUpdate(() => {
+      const move = player.action(actions.Move)
+      // ...
+    })
   })
 }
 ```

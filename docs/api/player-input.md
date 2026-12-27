@@ -66,17 +66,19 @@ Returns the current per-frame state of an action for this player.
 | `ref` | `ActionRef<T>` | The action reference from `defineAction()` or `defineInputSchema()`. |
 
 ```ts
-const jump = player.action(Jump)   // ButtonActionState
-const move = player.action(Move)   // Axis2DActionState
+onUpdate(() => {
+  const jump = player.action(Jump)   // ButtonActionState
+  const move = player.action(Move)   // Axis2DActionState
 
-jump.isPressed         // true while held
-jump.isJustTriggered   // first frame activated
-jump.isJustReleased    // first frame released
-jump.holdTime          // seconds held
+  jump.isPressed         // true while held
+  jump.isJustTriggered   // first frame activated
+  jump.isJustReleased    // first frame released
+  jump.holdTime          // seconds held
 
-move.value             // { x, y } processed
-move.rawValue          // { x, y } before processors
-move.magnitude         // Euclidean length
+  move.value             // { x, y } processed
+  move.rawValue          // { x, y } before processors
+  move.magnitude         // Euclidean length
+})
 ```
 
 ## Runtime rebinding
@@ -97,7 +99,7 @@ Replaces a specific binding for this player. Does not affect other players.
 
 ```ts
 // Remap Jump binding 0 from Space to KeyZ for this player
-player.rebind(Jump, 0, Keys.KeyZ)
+player.rebind(Jump, 0, Keys.Z)
 ```
 
 ### resetBindings

@@ -41,7 +41,10 @@ Raccourci pour `useInput().player(index)`. Retourne le `PlayerInput` pour le slo
 
 ```ts
 const p2 = usePlayer(1)
-const jump = p2.action(Jump)
+
+onUpdate(() => {
+  const jump = p2.action(Jump)
+})
 ```
 
 **Lève**

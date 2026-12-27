@@ -37,7 +37,7 @@ Les codes de touches suivent la spécification [W3C KeyboardEvent.code](https://
 
 ```ts
 import { Keys } from '@gwenjs/input/constants'
-// Keys.Space, Keys.KeyW, Keys.ArrowUp, Keys.ShiftLeft, Keys.Enter, …
+// Keys.Space, Keys.W, Keys.ArrowUp, Keys.ShiftLeft, Keys.Enter, …
 ```
 
 Le périphérique clavier enregistre un écouteur `blur` sur `window` et réinitialise tous les états lors de la perte de focus, évitant les touches bloquées.

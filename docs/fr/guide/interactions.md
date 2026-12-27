@@ -144,15 +144,15 @@ Conçu pour les raccourcis clavier comme <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z
 ```typescript
 import { AllOf } from '@gwenjs/input'
 
-bind(Annuler, Keys.KeyZ, {
+bind(Annuler, Keys.Z, {
   interactions: [AllOf(Keys.ControlLeft, Keys.ShiftLeft)]
 })
-bind(ToutSelectionner, Keys.KeyA, {
+bind(ToutSelectionner, Keys.A, {
   interactions: [AllOf(Keys.ControlLeft)]
 })
 ```
 
-La touche du binding (`Keys.KeyZ`) est le déclencheur principal ; les touches passées à `AllOf` sont les modificateurs requis.
+La touche du binding (`Keys.Z`) est le déclencheur principal ; les touches passées à `AllOf` sont les modificateurs requis.
 
 ---
 
@@ -170,7 +170,7 @@ bind(Derapage, GamepadStick.LeftX, {
 })
 
 // Parade se déclenche uniquement sur la première frame où Sprint est déclenché
-bind(Parade, Keys.KeyP, {
+bind(Parade, Keys.P, {
   interactions: [ChordedWith(Sprint, 'isJustTriggered')]
 })
 ```
@@ -317,7 +317,7 @@ bind(Sprint, GamepadStick.Left, {
 })
 
 // Annuler : Ctrl+Shift+Z avec auto-répétition
-bind(Annuler, Keys.KeyZ, {
+bind(Annuler, Keys.Z, {
   interactions: [AllOf(Keys.ControlLeft, Keys.ShiftLeft), Repeat({ interval: 0.15, delay: 0.5 })],
 })
 ```

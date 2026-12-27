@@ -46,7 +46,7 @@ function useAction<T extends ActionType>(
 ): ActionState<T>
 ```
 
-Returns the per-frame state of an action for a given player. The most commonly used composable.
+Returns the per-frame state of an action for a given player. The most commonly used composable. The state is a copy of the current frame: call it inside `onUpdate()`, a state kept from an earlier call never changes.
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
@@ -54,8 +54,10 @@ Returns the per-frame state of an action for a given player. The most commonly u
 | `playerIndex` | `number` | `0` | Player slot index. |
 
 ```ts
-const jump = useAction(Jump)       // ButtonActionState for player 0
-const move = useAction(Move, 1)    // Axis2DActionState for player 1
+onUpdate(() => {
+  const jump = useAction(Jump)       // ButtonActionState for player 0
+  const move = useAction(Move, 1)    // Axis2DActionState for player 1
+})
 ```
 
 ---

@@ -41,7 +41,10 @@ Shorthand for `useInput().player(index)`. Returns the `PlayerInput` for the give
 
 ```ts
 const p2 = usePlayer(1)
-const jump = p2.action(Jump)
+
+onUpdate(() => {
+  const jump = p2.action(Jump)
+})
 ```
 
 **Throws**

@@ -144,15 +144,15 @@ Designed for keyboard shortcuts like <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kb
 ```typescript
 import { AllOf } from '@gwenjs/input'
 
-bind(Undo, Keys.KeyZ, {
+bind(Undo, Keys.Z, {
   interactions: [AllOf(Keys.ControlLeft, Keys.ShiftLeft)]
 })
-bind(SelectAll, Keys.KeyA, {
+bind(SelectAll, Keys.A, {
   interactions: [AllOf(Keys.ControlLeft)]
 })
 ```
 
-The bound key (`Keys.KeyZ`) is the main trigger; the keys passed to `AllOf` are the required modifiers.
+The bound key (`Keys.Z`) is the main trigger; the keys passed to `AllOf` are the required modifiers.
 
 ---
 
@@ -170,7 +170,7 @@ bind(Drift, GamepadStick.LeftX, {
 })
 
 // Parry fires only on the first frame Sprint triggers
-bind(Parry, Keys.KeyP, {
+bind(Parry, Keys.P, {
   interactions: [ChordedWith(Sprint, 'isJustTriggered')]
 })
 ```
@@ -321,7 +321,7 @@ bind(Sprint, GamepadStick.Left, {
 })
 
 // Undo: Ctrl+Shift+Z, with auto-repeat
-bind(Undo, Keys.KeyZ, {
+bind(Undo, Keys.Z, {
   interactions: [AllOf(Keys.ControlLeft, Keys.ShiftLeft), Repeat({ interval: 0.15, delay: 0.5 })],
 })
 ```

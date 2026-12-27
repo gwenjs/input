@@ -37,7 +37,7 @@ Key codes follow the [W3C KeyboardEvent.code](https://developer.mozilla.org/en-U
 
 ```ts
 import { Keys } from '@gwenjs/input/constants'
-// Keys.Space, Keys.KeyW, Keys.ArrowUp, Keys.ShiftLeft, Keys.Enter, …
+// Keys.Space, Keys.W, Keys.ArrowUp, Keys.ShiftLeft, Keys.Enter, …
 ```
 
 The keyboard device registers a `blur` listener on `window` and resets all states when the page loses focus, preventing stuck keys.

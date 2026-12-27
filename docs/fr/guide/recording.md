@@ -108,3 +108,4 @@ await engine.use(InputPlugin({ recording: myRecording }))
 - `holdTime` n'est pas enregistré ni relu. Les systèmes dépendant de la durée de maintien exacte verront `holdTime: 0` pendant la lecture.
 - Le format d'enregistrement est encodé en delta : seules les valeurs modifiées sont stockées par frame, gardant les fichiers compacts.
 - Les enregistrements sont du JSON valide et peuvent être versionnés aux côtés des fixtures de test.
+- Un appui plus court qu'une frame n'est ni enregistré ni relu : l'enregistrement garde une valeur par action et par frame, donc une touche enfoncée puis relâchée entre deux frames n'y laisse aucune trace.

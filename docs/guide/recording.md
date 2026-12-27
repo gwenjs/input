@@ -108,3 +108,4 @@ await engine.use(InputPlugin({ recording: myRecording }))
 - `holdTime` is not recorded or replayed. Systems depending on exact hold duration during playback will see `holdTime: 0`.
 - The recording format is delta-encoded: only changed values are stored each frame, keeping file sizes small.
 - Recordings are valid JSON and can be committed alongside test fixtures.
+- A press shorter than one frame is not recorded or replayed: the recording keeps one value per action and frame, so a key pressed and released between two frames leaves no trace in it.

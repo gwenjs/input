@@ -41,8 +41,10 @@ const input = useInput()
 const p1 = input.player(0)
 const p2 = input.player(1)
 
-// Raccourci pour le joueur 0
-const jump = input.action(Jump)  // équivalent à input.player(0).action(Jump)
+// Raccourci pour le joueur 0, lu dans onUpdate
+onUpdate(() => {
+  const jump = input.action(Jump)  // équivalent à input.player(0).action(Jump)
+})
 ```
 
 ### Via l'injection du moteur
@@ -59,8 +61,10 @@ Passez l'index du joueur comme second argument à `useAction()` :
 ```ts
 import { useAction } from '@gwenjs/input'
 
-const p1Jump = useAction(Jump, 0)   // joueur 0
-const p2Jump = useAction(Jump, 1)   // joueur 1
+onUpdate(() => {
+  const p1Jump = useAction(Jump, 0)   // joueur 0
+  const p2Jump = useAction(Jump, 1)   // joueur 1
+})
 ```
 
 ## Contextes par joueur
@@ -102,7 +106,7 @@ Chaque joueur peut avoir des overrides de bindings indépendants. Cela permet de
 const p2 = usePlayer(1)
 
 // Remapper Jump pour le joueur 2 sur une touche différente
-p2.rebind(Jump, 0, Keys.KeyZ)
+p2.rebind(Jump, 0, Keys.Z)
 
 // Appliquer un profil d'accessibilité nommé
 p2.activateAccessibilityProfile('one-handed-left')

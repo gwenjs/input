@@ -7,7 +7,8 @@ const TOUCH = typeof __GWEN_INPUT_TOUCH__ !== "undefined" ? __GWEN_INPUT_TOUCH__
 /**
  * Unified pointer state — abstracts mouse and touch into a single interface.
  * On desktop: `position` = mouse position, `isPressed` = left mouse button.
- * On touch: `position` = first touch point, `isPressed` = any touch active.
+ * On touch: `position` = first touch point, `isPressed` = a finger is down. A finger that came and
+ * went between two frames gives `isJustPressed` and `isJustReleased` in the same frame.
  *
  * Touch takes priority over mouse when any touch point is active.
  */
@@ -45,19 +46,15 @@ export function usePointer(): PointerState {
   // A build without touch reads the mouse only.
   const touch = TOUCH ? input.touch : undefined;
 
-  if (touch?.isTouching()) {
-    // Use the first active touch point as the pointer
-    const firstPoint = touch.points.values().next().value;
-    const position = firstPoint ? firstPoint.position : { x: 0, y: 0 };
-    const delta = firstPoint ? firstPoint.deltaPosition : { x: 0, y: 0 };
-
+  const finger = touch?.pointer();
+  if (finger !== undefined) {
     return {
       type: "touch",
-      position,
-      delta,
-      isPressed: true,
-      isJustPressed: firstPoint?.phase === "began",
-      isJustReleased: false,
+      position: finger.point.position,
+      delta: finger.delta,
+      isPressed: finger.pressed,
+      isJustPressed: finger.justPressed,
+      isJustReleased: finger.justReleased,
     };
   }
 

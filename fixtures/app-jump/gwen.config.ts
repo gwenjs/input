@@ -1,7 +1,11 @@
 import input from "@gwenjs/input/module";
 import { Gameplay } from "./src/actions";
 
+// Unset, the game writes no rate and gets the defaults. The e2e suite also builds it with one.
+const physicsHz = process.env.FIXTURE_PHYSICS_HZ;
+
 export default {
+  ...(physicsHz === undefined ? {} : { engine: { physicsHz: Number(physicsHz) } }),
   modules: [
     input({
       contexts: [Gameplay],

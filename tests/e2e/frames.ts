@@ -77,8 +77,13 @@ export async function open(
   return { frame, cdp };
 }
 
-export const send = (cdp: CDPSession, type: string, points: readonly Point[]) =>
-  cdp.send("Input.dispatchTouchEvent", {
+export const send = async (
+  cdp: CDPSession,
+  type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
+  points: readonly Point[],
+): Promise<void> => {
+  await cdp.send("Input.dispatchTouchEvent", {
     type,
     touchPoints: points.map(({ x, y, id }) => ({ x, y, id })),
   });
+};

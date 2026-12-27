@@ -6,6 +6,16 @@ if (desktopChrome === undefined) throw new Error("Desktop Chrome device is absen
 
 const root = path.resolve(import.meta.dirname, "../..");
 
+/** Builds the fixture, then serves it. Playwright starts them one after the other. */
+const server = (port: number, physicsHz?: string) => ({
+  command: `node scripts/e2e-fixture.mjs app-jump ${port}`,
+  cwd: root,
+  url: `http://127.0.0.1:${port}/`,
+  timeout: 120_000,
+  reuseExistingServer: false,
+  ...(physicsHz === undefined ? {} : { env: { FIXTURE_PHYSICS_HZ: physicsHz } }),
+});
+
 export default defineConfig({
   testDir: ".",
   outputDir: path.join(root, "test-results"),
@@ -14,12 +24,11 @@ export default defineConfig({
   workers: 1,
   reporter: [["list"]],
   use: { baseURL: "http://127.0.0.1:4191", trace: "retain-on-failure" },
-  webServer: {
-    command: "node scripts/e2e-fixture.mjs app-jump 4191",
-    cwd: root,
-    url: "http://127.0.0.1:4191/",
-    timeout: 120_000,
-    reuseExistingServer: false,
-  },
+  webServer: [
+    server(4191),
+    // The same game with a rate written: step-press.pw.ts.
+    server(4192, "120"),
+    server(4193, "0"),
+  ],
   projects: [{ name: "chromium", use: { ...desktopChrome } }],
 });

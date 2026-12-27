@@ -139,6 +139,24 @@ Read the state of a frame in a system. Outside a frame (a DOM handler, for examp
 
 Virtual joysticks and buttons configured in `InputPlugin({ touch: { virtualJoysticks, virtualButtons } })` are automatically mapped to binding sources you can use with `bind()`.
 
+A virtual button follows the rule of a key: a tap between two frames starts its action once, and a button held reads pressed until the finger lifts. A finger that begins on a virtual control makes no gesture (see above). A finger cancelled on a button before a frame saw it starts nothing, and a tap made just before it in the same frame stays. A lost focus (`blur`), `reset()` or removing the overlay releases every button held. A scene change drops a tap on a button that no frame has seen. A button that a frame has seen held reads released in the next scene until the finger lifts and presses again. A button that is still down and that no frame has seen is read by the next scene as a new press, as a key is.
+
+This example starts `Jump` once from a tap anywhere and once from a tap on the `jump` button:
+
+```ts
+import { bind, defineAction, defineInputContext, TouchGesture, VirtualButton } from '@gwenjs/input'
+
+const Jump = defineAction('Jump', { type: 'button' })
+const Gameplay = defineInputContext('gameplay', {
+  priority: 0,
+  bindings: [
+    bind(Jump, TouchGesture.Tap()),
+    // the button is declared in InputPlugin({ touch: { virtualButtons: [{ id: 'jump', ... }] } })
+    bind(Jump, VirtualButton('jump')),
+  ],
+})
+```
+
 ## GyroDevice
 
 Reads device orientation (roll, pitch, yaw) and rotation rate from the `DeviceOrientationEvent` API.

@@ -8,6 +8,7 @@ declare global {
     reads?: string[];
     jumps?: number;
     touchReads?: Array<Record<string, string>>;
+    starts?: { swipe: number };
   }
 }
 

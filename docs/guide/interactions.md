@@ -16,7 +16,7 @@ bind(Action, Source, {
 ## Interactions
 
 Interactions gate `isJustTriggered` / `isPressed` / `isJustReleased` semantics on a binding.  
-By default (no interaction), a button fires `isJustTriggered` on every press.
+By default (no interaction), a button fires `isJustTriggered` on every press, even a press that starts and ends between two frames. In that frame `isJustReleased` is `true` too, and `isPressed` is `false`.
 
 Multiple interactions can be combined in the array — they are evaluated in order.
 

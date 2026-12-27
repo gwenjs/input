@@ -139,6 +139,24 @@ Lisez l'état d'une frame dans un système. Hors d'une frame (un gestionnaire DO
 
 Les joysticks virtuels et boutons configurés dans `InputPlugin({ touch: { virtualJoysticks, virtualButtons } })` sont automatiquement mappés vers des sources de binding utilisables avec `bind()`.
 
+Un bouton virtuel suit la règle d'une touche : un tap entre deux frames démarre son action une fois, et un bouton tenu est pressé jusqu'à ce que le doigt se lève. Un doigt qui commence sur un contrôle virtuel ne fait aucun geste (voir plus haut). Un doigt annulé sur un bouton avant qu'une frame l'ait vu ne démarre rien, et un tap fait juste avant dans la même frame reste. Une perte de focus (`blur`), `reset()` ou le retrait de l'overlay relâche tous les boutons tenus. Un changement de scène abandonne un tap sur un bouton qu'aucune frame n'a vu. Un bouton qu'une frame a vu tenu est lu relâché dans la scène suivante, jusqu'à ce que le doigt se lève et appuie de nouveau. Un bouton encore enfoncé qu'aucune frame n'a vu est lu par la scène suivante comme un nouvel appui, comme une touche.
+
+Cet exemple démarre `Jump` une fois par un tap n'importe où et une fois par un tap sur le bouton `jump` :
+
+```ts
+import { bind, defineAction, defineInputContext, TouchGesture, VirtualButton } from '@gwenjs/input'
+
+const Jump = defineAction('Jump', { type: 'button' })
+const Gameplay = defineInputContext('gameplay', {
+  priority: 0,
+  bindings: [
+    bind(Jump, TouchGesture.Tap()),
+    // le bouton est déclaré dans InputPlugin({ touch: { virtualButtons: [{ id: 'jump', ... }] } })
+    bind(Jump, VirtualButton('jump')),
+  ],
+})
+```
+
 ## GyroDevice
 
 Lit l'orientation de l'appareil (roulis, tangage, lacet) et la vitesse de rotation via l'API `DeviceOrientationEvent`.

@@ -16,7 +16,7 @@ bind(Action, Source, {
 ## Interactions
 
 Les interactions conditionnent les sémantiques `isJustTriggered` / `isPressed` / `isJustReleased` d'un binding.  
-Par défaut (sans interaction), un bouton déclenche `isJustTriggered` à chaque appui.
+Par défaut (sans interaction), un bouton déclenche `isJustTriggered` à chaque appui, même un appui qui commence et finit entre deux frames. Dans cette frame, `isJustReleased` est aussi `true` et `isPressed` est `false`.
 
 Plusieurs interactions peuvent être combinées dans le tableau — elles sont évaluées dans l'ordre.
 

@@ -31,6 +31,8 @@ kb.isJustReleased('Escape') // true uniquement sur le premier frame après le re
 kb.getState('KeyA')         // 'idle' | 'justPressed' | 'held' | 'justReleased'
 ```
 
+Une touche enfoncée puis relâchée entre deux frames n'est pas perdue. Dans cette frame, `isJustPressed` et `isJustReleased` sont tous deux `true`, `isPressed` est `false`, et `getState` dit `'justReleased'` (l'état est celui où la touche a fini). Lisez `isJustPressed` pour voir l'appui. Une touche relâchée puis enfoncée à nouveau entre deux frames lit `'justPressed'`, avec `isJustReleased` aussi `true`. Une touche tenue pendant une perte de focus doit être enfoncée à nouveau : la répétition de l'OS qui suit n'est pas un appui.
+
 Les codes de touches suivent la spécification [W3C KeyboardEvent.code](https://developer.mozilla.org/fr/docs/Web/API/KeyboardEvent/code). Utilisez les constantes `Keys` de `@gwenjs/input/constants` pour l'autocomplétion :
 
 ```ts
@@ -68,6 +70,8 @@ mouse.isButtonPressed(0)
 mouse.isButtonJustReleased(0)
 mouse.getButtonState(0)   // 'idle' | 'justPressed' | 'held' | 'justReleased'
 ```
+
+Un bouton enfoncé puis relâché entre deux frames suit la même règle qu'une touche : `isButtonJustPressed(0)` et `isButtonJustReleased(0)` sont tous deux `true`, et `getButtonState(0)` dit `'justReleased'`.
 
 ## GamepadDevice
 

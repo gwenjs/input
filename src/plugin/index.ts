@@ -296,6 +296,7 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
       if (SCENES && opts.lockHeldOnSceneChange !== false) {
         const raw = opts.lockHeldOnSceneChange === "all";
         const lockHeld = (): void => {
+          // First: the lock reads what a frame saw or a finger holds, not a tap that waits.
           touch?.dropUnseen();
           lockHeldActions(players);
           if (keyboard && mouse) {

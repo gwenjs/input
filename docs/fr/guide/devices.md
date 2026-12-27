@@ -133,6 +133,10 @@ Un doigt est vu dans la frame qui suit. `usePointer()` lit le plus ancien doigt 
 
 Une perte de focus (`blur`) ou `reset()` abandonne tous les doigts : aucun appui ne suit. Un changement de scène abandonne un doigt venu et parti sans frame pour le voir, comme pour une touche, dans les deux modes de `lockHeldOnSceneChange`. Un doigt encore posé est gardé.
 
+Les gestes attendent aussi la frame suivante. Un tap ou un swipe démarre son action une fois, quel que soit le nombre de taps dans cette frame ; un tap dans chacune de deux frames de suite la démarre deux fois. Un pinch ou une rotation donne tout le mouvement fait depuis la dernière frame, additionné, et un geste qui finit entre deux frames garde son dernier mouvement. Ils mesurent les deux plus anciens doigts posés. Quand un doigt vient ou part, la paire est mesurée de nouveau et rien n'est ajouté pour ce changement. Une perte de focus (`blur`) ou un changement de scène abandonne un geste qu'aucune frame n'a vu, dans les deux modes de `lockHeldOnSceneChange`. Un doigt qui commence sur un contrôle virtuel ne fait aucun geste : ni tap, ni swipe, il ne fait pas partie des deux doigts d'un pinch ou d'une rotation, et il n'est pas compté parmi les doigts d'un tap à côté. L'écran à côté du contrôle donne toujours des gestes. Un doigt posé au changement de scène ne donne ni tap ni swipe quand il se lève dans la scène suivante, comme une touche tenue ne donne pas d'appui.
+
+Lisez l'état d'une frame dans un système. Hors d'une frame (un gestionnaire DOM, par exemple), `isGestureActive()` et `getGestureValue()` voient aussi ce que les événements ont donné depuis la dernière frame.
+
 Les joysticks virtuels et boutons configurés dans `InputPlugin({ touch: { virtualJoysticks, virtualButtons } })` sont automatiquement mappés vers des sources de binding utilisables avec `bind()`.
 
 ## GyroDevice

@@ -133,6 +133,10 @@ A finger is seen in the frame that follows it. `usePointer()` reads the oldest f
 
 A lost focus (`blur`) or `reset()` drops every finger: no press follows. A scene change drops a finger that came and went with no frame to see it, as it does for a key, in both `lockHeldOnSceneChange` modes. A finger still down is kept.
 
+Gestures wait for the next frame too. A tap or a swipe starts its action once, whatever the number of taps in that frame; a tap in each of two frames in a row starts it twice. A pinch or a rotation gives the whole move made since the last frame, summed, and a gesture that ends between two frames keeps its last move. They measure the two oldest fingers down. When a finger comes or goes, the pair is measured again and nothing is added for that change. A lost focus (`blur`) or a scene change drops a gesture no frame has seen, in both `lockHeldOnSceneChange` modes. A finger that begins on a virtual control makes no gesture: no tap, no swipe, and it is not one of the two fingers of a pinch or a rotation, nor one of the fingers counted for a tap beside it. The screen beside the control still gives gestures. A finger that is down at a scene change gives no tap and no swipe when it lifts in the next scene, as a held key gives no press.
+
+Read the state of a frame in a system. Outside a frame (a DOM handler, for example), `isGestureActive()` and `getGestureValue()` also see what the events gave since the last frame.
+
 Virtual joysticks and buttons configured in `InputPlugin({ touch: { virtualJoysticks, virtualButtons } })` are automatically mapped to binding sources you can use with `bind()`.
 
 ## GyroDevice

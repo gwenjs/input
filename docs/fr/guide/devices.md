@@ -33,7 +33,7 @@ kb.isJustReleased('Escape') // true uniquement sur le premier frame après le re
 kb.getState('KeyA')         // 'idle' | 'justPressed' | 'held' | 'justReleased'
 ```
 
-Une touche enfoncée puis relâchée entre deux frames n'est pas perdue. Dans cette frame, `isJustPressed` et `isJustReleased` sont tous deux `true`, `isPressed` est `false`, et `getState` dit `'justReleased'` (l'état est celui où la touche a fini). Lisez `isJustPressed` pour voir l'appui. Une touche relâchée puis enfoncée à nouveau entre deux frames lit `'justPressed'`, avec `isJustReleased` aussi `true`. Une touche tenue pendant une perte de focus doit être enfoncée à nouveau : la répétition de l'OS qui suit n'est pas un appui.
+Une touche enfoncée puis relâchée entre deux frames n'est pas perdue. Dans cette frame, `isJustPressed` et `isJustReleased` sont tous deux `true`, `isPressed` est `false`, et `getState` dit `'justReleased'` (l'état est celui où la touche a fini). Lisez `isJustPressed` pour voir l'appui. Une touche relâchée puis enfoncée à nouveau entre deux frames lit `'justPressed'`, avec `isJustReleased` aussi `true`. Deux appuis entiers sur une touche avant la même frame comptent pour un : `isJustPressed` est `true` dans une seule frame. Exemple : une image se fige pendant 500 ms et le joueur appuie dix fois sur Espace pendant ce temps. Le jeu voit un seul appui. Une touche tenue pendant une perte de focus doit être enfoncée à nouveau : la répétition de l'OS qui suit n'est pas un appui.
 
 Les codes de touches suivent la spécification [W3C KeyboardEvent.code](https://developer.mozilla.org/fr/docs/Web/API/KeyboardEvent/code). Utilisez les constantes `Keys` de `@gwenjs/input/constants` pour l'autocomplétion :
 

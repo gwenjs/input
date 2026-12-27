@@ -173,7 +173,7 @@ if (gyro.isAvailable) {
 function usePointer(): PointerState
 ```
 
-État de pointeur unifié — abstrait souris et premier touch en une seule interface. Le touch a la priorité sur la souris quand un point de contact est actif.
+État de pointeur unifié — abstrait souris et premier touch en une seule interface. Le touch a la priorité sur la souris quand un doigt est posé, ou est venu et parti dans cette frame. Un doigt qui vient et part entre deux frames donne `isJustPressed` et `isJustReleased` ensemble, avec `isPressed` à `false`. `delta` est tout le mouvement du doigt depuis la dernière frame, additionné.
 
 **Retourne** `PointerState` :
 

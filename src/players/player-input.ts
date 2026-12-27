@@ -11,6 +11,7 @@ import type {
 import { ProcessorPipeline } from "../processors/pipeline.js";
 import { InteractionPipeline, type InteractionResult } from "../interactions/pipeline.js";
 import {
+  isPulse,
   pressedAndReleased,
   resolveSource,
   type DeviceSet,
@@ -712,6 +713,7 @@ export class PlayerInput {
     slot: number,
   ): void {
     let bestResult: InteractionResult | null = null;
+    let bestIsPulse = false;
     let tapResult: InteractionResult | null = null;
     let heldResult: InteractionResult | null = null;
 
@@ -786,6 +788,7 @@ export class PlayerInput {
           (result.isPressed || result.isJustTriggered || result.isJustReleased))
       ) {
         bestResult = result;
+        bestIsPulse = isPulse(entry.source);
       }
     }
 
@@ -796,6 +799,11 @@ export class PlayerInput {
         isJustTriggered: heldResult.isJustTriggered || tapResult.isJustTriggered,
       };
     }
+
+    // A tap or a swipe that ended does not hide a binding that is still held. Two keys keep their
+    // own rule: the first one to release reads released.
+    if (bestIsPulse && heldResult !== null && bestResult !== null && !bestResult.isPressed)
+      bestResult = heldResult;
 
     if (bestResult !== null) {
       this._currentStates.set(ref.id, bestResult);

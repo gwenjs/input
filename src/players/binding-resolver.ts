@@ -42,11 +42,20 @@ export interface DeviceSet {
 /** What a 2D source of a cut device reads. Never written. */
 const ZERO_2D: Readonly<{ x: number; y: number }> = Object.freeze({ x: 0, y: 0 });
 
+export function isPulse(source: BindingSource): source is GestureSource {
+  return (
+    typeof source === "object" &&
+    (source._type === "gesture:tap" || source._type === "gesture:swipe")
+  );
+}
+
 /**
  * `true` when a key source went down and up between two frames (see `ButtonStateMachine.both`).
  * Its value this frame is where the key ended; the two edges are read from here.
  */
 export function pressedAndReleased(source: BindingSource, devices: DeviceSet): boolean {
+  // A tap or a swipe is a press and a release of one frame: two in a row start the action twice.
+  if (isPulse(source)) return devices.touch?.isGestureActive(source) ?? false;
   return typeof source === "string" && devices.keyboard.machine.both.has(source);
 }
 

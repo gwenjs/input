@@ -1,6 +1,7 @@
 import type { InputDevice } from "./index.js";
 import type { GestureSource } from "../contexts/binding.js";
 import { ButtonStateMachine } from "./button-state-machine.js";
+import { OVERLAY_ID } from "./overlay-id.js";
 import { forgetUnseen, updateSparse } from "./sparse-machine.js";
 
 /**
@@ -41,6 +42,16 @@ interface InternalTouchPoint extends TouchPoint {
   pendDy: number;
   frameDx: number;
   frameDy: number;
+  /** The finger began on a virtual control: it makes no gesture. */
+  control: boolean;
+  /** The finger was down at a scene change: its end is no tap and no swipe. */
+  carried: boolean;
+}
+
+interface Gesture {
+  type: string;
+  value: number;
+  meta: Record<string, unknown>;
 }
 
 /**
@@ -55,16 +66,17 @@ export class TouchDevice implements InputDevice {
   // The fingers that ended since the last frame: this frame still reads them.
   private readonly _ended = new Map<number, InternalTouchPoint>();
   private _order = 0;
-  private _firedGestures: Array<{ type: string; value: number; meta: Record<string, unknown> }> =
-    [];
+  // What the events gave since the last frame waits here; `update()` makes it the frame.
+  private _pendingGestures: Gesture[] = [];
+  private _pinchPending = 0;
+  private _rotatePending = 0;
+  private _firedGestures: Gesture[] = [];
 
   // Multi-touch gesture state
   private _pinchPrevDist = -1;
   private _pinchDelta = 0;
-  private _pinchActive = false;
   private _rotatePrevAngle: number | null = null;
   private _rotateDelta = 0;
-  private _rotateActive = false;
 
   // Bound event listeners
   private readonly _onTouchStart: (e: TouchEvent) => void;
@@ -149,7 +161,8 @@ export class TouchDevice implements InputDevice {
   }
 
   /**
-   * Advance to the next frame. The fingers that ended are kept for this frame, then forgotten.
+   * Advance to the next frame. What the events gave since the last frame becomes the state of this
+   * frame; the fingers that ended are kept for this frame, then forgotten.
    */
   update(): void {
     updateSparse(this.machine);
@@ -157,13 +170,26 @@ export class TouchDevice implements InputDevice {
     if (
       this._points.size === 0 &&
       this._ended.size === 0 &&
+      this._pendingGestures.length === 0 &&
       this._firedGestures.length === 0 &&
       this._pinchDelta === 0 &&
-      this._rotateDelta === 0
+      this._rotateDelta === 0 &&
+      this._pinchPending === 0 &&
+      this._rotatePending === 0
     ) {
       return;
     }
     this._ended.clear();
+
+    const spent = this._firedGestures;
+    spent.length = 0;
+    this._firedGestures = this._pendingGestures;
+    this._pendingGestures = spent;
+    this._pinchDelta = this._pinchPending;
+    this._rotateDelta = this._rotatePending;
+    this._pinchPending = 0;
+    this._rotatePending = 0;
+
     for (const [id, point] of this._points) {
       point.frameDx = point.pendDx;
       point.frameDy = point.pendDy;
@@ -177,34 +203,38 @@ export class TouchDevice implements InputDevice {
         point.deltaPosition = { x: 0, y: 0 };
       }
     }
-
-    this._firedGestures.length = 0;
-    this._pinchDelta = 0;
-    this._rotateDelta = 0;
-    // Reset multi-touch state if fewer than 2 fingers
-    if (this._points.size < 2) this._resetMultiTouchState();
   }
 
   /**
-   * Reset all touch state to idle. Also on blur.
+   * Reset all touch state to idle: the fingers, what waits and what this frame holds. Also on blur.
    */
   reset(): void {
     this._points.clear();
     this._ended.clear();
-    this._firedGestures = [];
+    this._firedGestures.length = 0;
+    this._pendingGestures.length = 0;
+    this._pinchDelta = 0;
+    this._rotateDelta = 0;
+    this._pinchPending = 0;
+    this._rotatePending = 0;
     this.machine.reset();
-    this._resetMultiTouchState();
+    this._pinchPrevDist = -1;
+    this._rotatePrevAngle = null;
   }
 
   /**
-   * @internal A scene change: a finger that came and went with no frame to see it is dropped. A
-   * finger still down is kept.
+   * @internal A scene change: a finger that came and went with no frame to see it, and every
+   * gesture no frame has seen, are dropped. A finger still down is kept, and its end is no tap and
+   * no swipe in the next scene.
    */
   dropUnseen(): void {
     for (const [id, point] of this._points) {
-      if (point.phase !== "ended" && point.phase !== "cancelled") continue;
-      if (forgetUnseen(this.machine, id)) this._points.delete(id);
+      if (point.phase !== "ended" && point.phase !== "cancelled") point.carried = true;
+      else if (forgetUnseen(this.machine, id)) this._points.delete(id);
     }
+    this._pendingGestures.length = 0;
+    this._pinchPending = 0;
+    this._rotatePending = 0;
   }
 
   /**
@@ -255,35 +285,28 @@ export class TouchDevice implements InputDevice {
   }
 
   /**
-   * Check if a gesture is currently active.
+   * Check if a gesture is active in this frame. Called outside a frame, it also sees what the
+   * events gave since the last one.
    * @param source - The gesture source descriptor
    * @returns True if the gesture is active this frame
    */
   isGestureActive(source: GestureSource): boolean {
     const type = source._type;
-    if (type === "gesture:tap") {
+    if (type === "gesture:tap" || type === "gesture:swipe") {
       const fingers = typeof source.fingers === "number" ? source.fingers : 1;
-      return this._firedGestures.some(
-        (g) => g.type === "gesture:tap" && g.meta.fingers === fingers,
+      const direction = type === "gesture:swipe" ? source.direction : undefined;
+      return (
+        hasGesture(this._firedGestures, type, fingers, direction) ||
+        hasGesture(this._pendingGestures, type, fingers, direction)
       );
     }
-    if (type === "gesture:swipe") {
-      const direction = source.direction as string;
-      const fingers = typeof source.fingers === "number" ? source.fingers : 1;
-      return this._firedGestures.some(
-        (g) =>
-          g.type === "gesture:swipe" &&
-          g.meta.direction === direction &&
-          g.meta.fingers === fingers,
-      );
-    }
-    if (type === "gesture:pinch") return this._pinchActive && this._pinchDelta !== 0;
-    if (type === "gesture:rotate") return this._rotateActive && this._rotateDelta !== 0;
+    if (type === "gesture:pinch") return this._pinchDelta + this._pinchPending !== 0;
+    if (type === "gesture:rotate") return this._rotateDelta + this._rotatePending !== 0;
     return false;
   }
 
   /**
-   * Get the current value of a gesture.
+   * Get the current value of a gesture: the whole move of this frame for a pinch or a rotation.
    * @param source - The gesture source descriptor
    * @returns The gesture value (1.0 for tap/swipe, delta for pinch/rotate)
    */
@@ -291,8 +314,8 @@ export class TouchDevice implements InputDevice {
     const type = source._type;
     if (type === "gesture:tap") return 1.0;
     if (type === "gesture:swipe") return 1.0;
-    if (type === "gesture:pinch") return this._pinchDelta;
-    if (type === "gesture:rotate") return this._rotateDelta;
+    if (type === "gesture:pinch") return this._pinchDelta + this._pinchPending;
+    if (type === "gesture:rotate") return this._rotateDelta + this._rotatePending;
     return 0;
   }
 
@@ -309,7 +332,18 @@ export class TouchDevice implements InputDevice {
 
   private _handleTouchStart(e: TouchEvent): void {
     e.preventDefault();
-    const fingerCount = e.touches.length;
+    const control = e.target instanceof Element && e.target.closest(`#${OVERLAY_ID}`) !== null;
+    // A finger that holds a control makes no gesture: it is not one of the fingers of a tap.
+    let fingerCount = e.touches.length;
+    for (let i = 0; i < e.touches.length; i++) {
+      const id = e.touches[i].identifier;
+      if (this._points.get(id)?.control !== true) continue;
+      let isNew = false;
+      for (let j = 0; j < e.changedTouches.length; j++) {
+        if (e.changedTouches[j].identifier === id) isNew = true;
+      }
+      if (!isNew) fingerCount -= 1;
+    }
 
     for (let i = 0; i < e.changedTouches.length; i++) {
       const touch = e.changedTouches[i];
@@ -330,6 +364,8 @@ export class TouchDevice implements InputDevice {
         pendDy: 0,
         frameDx: 0,
         frameDy: 0,
+        control,
+        carried: false,
       };
 
       // A finger under an id still in use: the old one ended (a lost touchend, a release not yet
@@ -340,10 +376,7 @@ export class TouchDevice implements InputDevice {
       this.machine.press(touch.identifier);
     }
 
-    // Reset multi-touch state when transitioning to 2+ fingers
-    if (fingerCount >= 2) {
-      this._resetMultiTouchState();
-    }
+    this._measure(true);
   }
 
   private _handleTouchMove(e: TouchEvent): void {
@@ -367,13 +400,7 @@ export class TouchDevice implements InputDevice {
       point.timestamp = e.timeStamp;
     }
 
-    // Compute multi-touch gestures
-    const activePoints = Array.from(this._points.values()).filter(
-      (p) => p.phase !== "ended" && p.phase !== "cancelled",
-    );
-    if (activePoints.length >= 2) {
-      this._computeMultiTouchGestures();
-    }
+    this._measure(false);
   }
 
   private _handleTouchEnd(e: TouchEvent): void {
@@ -387,6 +414,7 @@ export class TouchDevice implements InputDevice {
       point.phase = "ended";
       point.timestamp = e.timeStamp;
       this.machine.release(touch.identifier);
+      if (point.control || point.carried) continue;
 
       // Tap detection
       const duration = e.timeStamp - point.startTimestamp;
@@ -395,7 +423,7 @@ export class TouchDevice implements InputDevice {
       const distance = Math.sqrt(dx * dx + dy * dy);
 
       if (duration < 200 && distance < 10) {
-        this._firedGestures.push({
+        this._pendingGestures.push({
           type: "gesture:tap",
           value: 1.0,
           meta: { fingers: point.startFingerCount },
@@ -415,13 +443,14 @@ export class TouchDevice implements InputDevice {
         } else {
           direction = dy > 0 ? "down" : "up";
         }
-        this._firedGestures.push({
+        this._pendingGestures.push({
           type: "gesture:swipe",
           value: 1.0,
           meta: { direction, distance, fingers: point.startFingerCount },
         });
       }
     }
+    this._measure(true);
   }
 
   private _handleTouchCancel(e: TouchEvent): void {
@@ -436,44 +465,57 @@ export class TouchDevice implements InputDevice {
       point.timestamp = e.timeStamp;
       this.machine.release(touch.identifier);
     }
+    this._measure(true);
   }
 
-  private _computeMultiTouchGestures(): void {
-    const pts = Array.from(this._points.values()).filter(
-      (p) => p.phase !== "ended" && p.phase !== "cancelled",
-    );
-    if (pts.length < 2) return;
-
-    const [a, b] = pts;
+  /**
+   * The pair of fingers a pinch and a rotation measure: the two oldest fingers down that are not on
+   * a control. `rebase` only takes the new distance and angle (a finger came or went: nothing is
+   * added); otherwise the change since the last measure is added to what waits.
+   */
+  private _measure(rebase: boolean): void {
+    let a: InternalTouchPoint | undefined;
+    let b: InternalTouchPoint | undefined;
+    for (const p of this._points.values()) {
+      if (p.phase === "ended" || p.phase === "cancelled" || p.control) continue;
+      if (a === undefined || p.order < a.order) {
+        b = a;
+        a = p;
+      } else if (b === undefined || p.order < b.order) b = p;
+    }
+    if (a === undefined || b === undefined) {
+      this._pinchPrevDist = -1;
+      this._rotatePrevAngle = null;
+      return;
+    }
     const dx = b.position.x - a.position.x;
     const dy = b.position.y - a.position.y;
     const dist = Math.sqrt(dx * dx + dy * dy);
-
-    // Pinch
-    if (this._pinchPrevDist > 0) {
-      this._pinchDelta = dist - this._pinchPrevDist;
+    const angle = Math.atan2(dy, dx);
+    if (!rebase) {
+      if (this._pinchPrevDist >= 0) this._pinchPending += dist - this._pinchPrevDist;
+      if (this._rotatePrevAngle !== null) {
+        let delta = angle - this._rotatePrevAngle;
+        if (delta > Math.PI) delta -= 2 * Math.PI;
+        if (delta < -Math.PI) delta += 2 * Math.PI;
+        this._rotatePending += delta;
+      }
     }
     this._pinchPrevDist = dist;
-    this._pinchActive = true;
-
-    // Rotate
-    const angle = Math.atan2(dy, dx);
-    if (this._rotatePrevAngle !== null) {
-      let delta = angle - this._rotatePrevAngle;
-      if (delta > Math.PI) delta -= 2 * Math.PI;
-      if (delta < -Math.PI) delta += 2 * Math.PI;
-      this._rotateDelta = delta;
-    }
     this._rotatePrevAngle = angle;
-    this._rotateActive = true;
   }
+}
 
-  private _resetMultiTouchState(): void {
-    this._pinchPrevDist = -1;
-    this._pinchDelta = 0;
-    this._pinchActive = false;
-    this._rotatePrevAngle = null;
-    this._rotateDelta = 0;
-    this._rotateActive = false;
+function hasGesture(
+  list: readonly Gesture[],
+  type: string,
+  fingers: number,
+  direction: unknown,
+): boolean {
+  for (let i = 0; i < list.length; i += 1) {
+    const g = list[i];
+    if (g === undefined || g.type !== type || g.meta.fingers !== fingers) continue;
+    if (direction === undefined || g.meta.direction === direction) return true;
   }
+  return false;
 }

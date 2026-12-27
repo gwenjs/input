@@ -8,7 +8,7 @@ declare global {
     reads?: string[];
     jumps?: number;
     touchReads?: Array<Record<string, string>>;
-    starts?: { swipe: number };
+    starts?: { swipe: number; fire: number };
   }
 }
 
@@ -19,6 +19,8 @@ export interface Point {
 }
 export const A: Point = { x: 200, y: 300, id: 1 };
 export const B: Point = { x: 400, y: 300, id: 2 };
+/** The virtual button of the fixture, at 80% of a 1280x720 viewport. */
+export const FIRE: Point = { x: 1024, y: 576, id: 1 };
 
 /**
  * Opens the fixture. `frame()` runs one frame and gives what the game read of the finger in it

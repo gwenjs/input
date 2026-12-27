@@ -18,6 +18,8 @@ bind(Action, Source, {
 Les interactions conditionnent les sémantiques `isJustTriggered` / `isPressed` / `isJustReleased` d'un binding.  
 Par défaut (sans interaction), un bouton déclenche `isJustTriggered` à chaque appui, même un appui qui commence et finit entre deux frames. Dans cette frame, `isJustReleased` est aussi `true` et `isPressed` est `false`.
 
+Sur cette page, une frame est un pas de la simulation : une exécution de `onUpdate`. Par défaut, un jeu fait 60 pas par seconde, quel que soit le rythme de l'écran : une image de l'écran exécute donc 0, 1 ou plusieurs frames. Avec `physicsHz: 0`, une frame est une image.
+
 Plusieurs interactions peuvent être combinées dans le tableau — elles sont évaluées dans l'ordre.
 
 ### Press *(défaut)*

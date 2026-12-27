@@ -2,6 +2,8 @@
 
 `@gwenjs/input` fournit cinq classes de périphériques qui suivent l'état brut du matériel à chaque frame. Dans la plupart des cas, utilisez `useAction()` plutôt que de lire les périphériques directement — ceux-ci sont réservés aux accès d'échappatoire et aux cas avancés.
 
+Sur cette page, une frame est un pas de la simulation : une exécution de `onUpdate`. Par défaut, un jeu fait 60 pas par seconde, quel que soit le rythme de l'écran : une image de l'écran exécute donc 0, 1 ou plusieurs frames. Avec `physicsHz: 0`, une frame est une image.
+
 Accédez aux périphériques via `InputService` :
 
 ```ts

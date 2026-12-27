@@ -2,6 +2,8 @@
 
 `@gwenjs/input` provides five device classes that track raw hardware state each frame. In most cases you should use `useAction()` rather than reading devices directly — devices are for escape-hatch access and advanced use cases.
 
+On this page, a frame is one step of the simulation: one run of `onUpdate`. By default a game runs 60 steps a second, whatever the rate of the screen, so one picture of the screen runs 0, 1 or several frames. With `physicsHz: 0`, a frame is a picture.
+
 Access devices via `InputService`:
 
 ```ts

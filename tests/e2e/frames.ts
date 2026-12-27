@@ -60,7 +60,8 @@ export async function open(
   await page.waitForFunction(
     () => (window.__pending?.() ?? 0) > 0 && window.touchReads !== undefined,
     null,
-    { timeout: 15_000 },
+    // The page owns no frame clock here: a wait on animation frames would never end.
+    { timeout: 15_000, polling: 50 },
   );
   const cdp = await page.context().newCDPSession(page);
   const frame = async (): Promise<Record<string, string>> => {

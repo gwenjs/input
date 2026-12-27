@@ -48,6 +48,7 @@ test("a key, a mouse button and an action pressed and released between two frame
     null,
     {
       timeout: 15_000,
+      polling: 50,
     },
   );
   const frame = (): Promise<void> => page.evaluate(() => window.__frame?.(1000 / 60));

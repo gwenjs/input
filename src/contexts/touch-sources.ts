@@ -85,14 +85,21 @@ export const TouchGesture = {
   },
 } as const;
 
+type WholeJoystick = VirtualSource & {
+  readonly _type: "virtual:joystick";
+  readonly axis?: undefined;
+};
+type JoystickAxis = VirtualSource & { readonly axis: "x" | "y" };
+
 /**
- * Creates a virtual on-screen joystick source → `axis2d`.
+ * Creates a virtual on-screen joystick source → `axis2d`, or `axis1d` with `axis`.
  *
  * The joystick must be declared in `InputPluginConfig.touch.virtualJoysticks`
  * with a matching `id`. Virtual joysticks auto-show on touch devices and
  * auto-hide on desktop.
  *
  * @param id - The joystick ID declared in `InputPluginConfig.touch.virtualJoysticks`.
+ * @param options - `axis`: read one axis only, from -1 to 1, for an `axis1d` action.
  *
  * @example
  * ```typescript
@@ -100,11 +107,15 @@ export const TouchGesture = {
  * InputPlugin({ touch: { virtualJoysticks: [{ id: 'move-stick', side: 'left', size: 120 }] } })
  *
  * // In binding:
- * bind(Move, VirtualJoystick('move-stick'))
+ * bind(Move, VirtualJoystick('move-stick'))                  // axis2d
+ * bind(Steer, VirtualJoystick('move-stick', { axis: 'x' }))  // axis1d: left or right
  * ```
  */
-export function VirtualJoystick(id: string): VirtualSource {
-  return { _type: "virtual:joystick", id };
+export function VirtualJoystick(id: string): WholeJoystick;
+export function VirtualJoystick(id: string, options: { axis: "x" | "y" }): JoystickAxis;
+export function VirtualJoystick(id: string, options?: { axis: "x" | "y" }): VirtualSource;
+export function VirtualJoystick(id: string, options?: { axis: "x" | "y" }): VirtualSource {
+  return { _type: "virtual:joystick", id, ...options };
 }
 
 /**

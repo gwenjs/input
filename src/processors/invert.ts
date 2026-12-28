@@ -10,7 +10,7 @@ import type { ProcessorDescriptor } from "../contexts/binding.js";
  * @example
  * ```typescript
  * // Invert mouse Y (for inverted flight controls)
- * bind(LookY, MouseDelta(), { processors: [InvertY()] })
+ * bind(Look, MouseDelta(), { processors: [InvertY()] })
  * ```
  */
 export function Invert(): ProcessorDescriptor {

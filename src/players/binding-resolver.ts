@@ -177,10 +177,11 @@ export function resolveSource(
       }
 
       // Virtual control sources
-      case "virtual:joystick":
-        return (
-          devices.virtualControls?.getJoystickValue((source as VirtualSource).id) ?? { x: 0, y: 0 }
-        );
+      case "virtual:joystick": {
+        const { id, axis } = source as VirtualSource;
+        const stick = devices.virtualControls?.getJoystickValue(id) ?? ZERO_2D;
+        return axis === undefined ? stick : stick[axis];
+      }
 
       case "virtual:button":
         return devices.virtualControls?.isButtonDown((source as VirtualSource).id) ?? false;

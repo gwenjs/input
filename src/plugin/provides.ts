@@ -1,5 +1,9 @@
 import type { GwenConfigIssue } from "@gwenjs/schema";
+import { axisMistake } from "../contexts/two-axis.js";
 import type { InputPluginConfig } from "./config.js";
+
+// Set by `gwen()`. No define (the config load, tests, a plain bundler) means on.
+const DEV = typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true;
 
 /** The service keys the input plugin provides. */
 export type InputServiceKey = "input" | "player:0" | "player:1" | "player:2" | "player:3";
@@ -45,7 +49,19 @@ export function validateInputOptions(
     });
   }
   issues.push(...unknownContexts(options));
+  if (DEV) issues.push(...twoAxisBindings(options));
   return issues;
+}
+
+/** One issue per two-axis source bound to an `axis1d` action: it would read 0, in silence. */
+function twoAxisBindings({ contexts = [] }: Readonly<InputPluginConfig>): GwenConfigIssue[] {
+  return contexts.flatMap(({ bindings }, at) =>
+    bindings.flatMap((binding, index) => {
+      const mistake = axisMistake(binding);
+      const path = `contexts.${at}.bindings.${index}`;
+      return mistake ? [{ path, ...mistake, owner: "@gwenjs/input" }] : [];
+    }),
+  );
 }
 
 /** One issue per name of `defaultActiveContexts` that no context of `contexts` has. */

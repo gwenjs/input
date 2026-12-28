@@ -129,10 +129,10 @@ export const GameplayContext = defineInputContext('gameplay', {
 ## defineInputSchema
 
 ```ts
-function defineInputSchema<const S extends ActionSchemaMap>(
-  name: string,
+function defineInputSchema<const S extends ActionSchemaMap, const Name extends string = string>(
+  name: Name,
   config: { priority: number; actions: S }
-): { actions: RefsFromSchema<S>; context: InputContextDef }
+): { actions: RefsFromSchema<S>; context: InputContextDef<Name> }
 ```
 
 Co-localise les définitions d'actions avec leurs bindings par défaut. C'est le pattern recommandé pour la plupart des jeux — il réduit le boilerplate et préserve le type littéral `ActionRef<T>` grâce à l'inférence const generic de TypeScript.
@@ -141,7 +141,7 @@ Co-localise les définitions d'actions avec leurs bindings par défaut. C'est le
 |-----------|------|-------------|
 | `name` | `string` | Nom du contexte. |
 | `config.priority` | `number` | Priorité du contexte. |
-| `config.actions` | `ActionSchemaMap` | Enregistrement de `{ type, bindings[] }` par clé d'action. |
+| `config.actions` | `ActionSchemaMap` | Enregistrement de `{ type, bindings[] }` par clé d'action. Une liaison est une source, ou `{ source, processors?, interactions? }`. |
 
 ```ts
 import { defineInputSchema, Composite2D } from '@gwenjs/input'

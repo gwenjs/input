@@ -88,7 +88,7 @@ bind(Sprint, Keys.ShiftLeft, { interactions: [Hold({ holdTime: 0.1 })] })
 | Gyro axis | `string` | one axis | `GyroAxis.Roll`, `GyroAxis.Pitch`, `GyroAxis.Yaw` |
 | Gyro rotation rate | `string` | two axes | `GyroAxis.RotationRate` |
 
-An `axis1d` action takes a source of one axis, or a button (0 or 1). A source of two axes is a type error in `bind()`. The load of `gwen.config.ts` and a dev build refuse it too, with the action, the source and what to bind:
+An `axis1d` action takes a source of one axis, or a button (0 or 1). A source of two axes is a type error, in `bind()` and in `defineInputSchema()`. The load of `gwen.config.ts` and a dev build refuse it too, with the action, the source and what to bind:
 
 ```ts
 bind(Steer, VirtualJoystick('stick', { axis: 'x' })) // left or right, from -1 to 1

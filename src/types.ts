@@ -1,3 +1,5 @@
+import type { BindingOptions, BindingSource } from "./contexts/binding.js";
+
 /** The three fundamental action value shapes. */
 export type ActionType = "button" | "axis1d" | "axis2d";
 
@@ -84,11 +86,10 @@ export interface ActionSchemaEntry {
   /** Action value type — MUST be an inline literal ('button', 'axis1d', 'axis2d'). */
   type: ActionType;
   /**
-   * Default bindings for this action.
-   * Each entry is a BindingSource or a { source, processors?, interactions? } object.
-   * (BindingEntry is defined in contexts/binding.ts — typed as unknown here to avoid circular deps.)
+   * Default bindings for this action: a source, or a source with its processors and interactions
+   * (`{ source: GamepadStick.Left, processors: [DeadZone(0.15)] }`).
    */
-  bindings: unknown[];
+  bindings: (BindingSource | (BindingOptions & { source: BindingSource }))[];
 }
 
 /**

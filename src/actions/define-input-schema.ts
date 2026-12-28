@@ -1,16 +1,29 @@
 import type { ActionType, ActionRef, ActionSchemaMap, RefsFromSchema } from "../types.js";
+import { bind, type BindingEntry, type BindingOptions } from "../contexts/binding.js";
+import type { SourceFor } from "../contexts/two-axis.js";
+import { defineInputContext, type InputContextDef } from "../contexts/define-input-context.js";
 import { defineAction } from "./define-action.js";
 
-// Minimal forward declaration to avoid circular import
-// Full implementation is in src/contexts/define-input-context.ts
-export interface InputContextDef {
-  name: string;
-  priority: number;
-  bindings: unknown[];
-}
+/** Checks each binding of a schema: its option names, and as `bind()` does, an `axis1d` source. */
+type Checked<S extends ActionSchemaMap> = {
+  [K in keyof S]: {
+    bindings: { [I in keyof S[K]["bindings"]]: CheckedBinding<S[K]["type"], S[K]["bindings"][I]> };
+  };
+};
+type CheckedBinding<T extends ActionType, Binding> = Binding extends { _type: string }
+  ? CheckedSource<T, Binding>
+  : Binding extends { source: infer Source }
+    ? { source: CheckedSource<T, Source> } & {
+        [Option in Exclude<keyof Binding, "source" | keyof BindingOptions>]: never;
+      }
+    : CheckedSource<T, Binding>;
+/** The sentence of `SourceFor` in an object: a string beside another one would read `never`. */
+type CheckedSource<T extends ActionType, Source> = [Source] extends [SourceFor<T, Source>]
+  ? unknown
+  : { error: SourceFor<T, Source> };
 
 /** The return type of `defineInputSchema`. */
-export interface InputSchemaResult<S extends ActionSchemaMap> {
+export interface InputSchemaResult<S extends ActionSchemaMap, Name extends string = string> {
   /**
    * Typed action references — one per key in the schema, with the correct
    * `ActionRef<T>` literal type preserved.
@@ -20,7 +33,7 @@ export interface InputSchemaResult<S extends ActionSchemaMap> {
    * The input context definition, ready to pass under its name to `input({ contexts })` of
    * `gwen.config.ts` or to `InputPlugin({ contexts })`.
    */
-  context: InputContextDef;
+  context: InputContextDef<Name>;
 }
 
 /**
@@ -73,30 +86,32 @@ export interface InputSchemaResult<S extends ActionSchemaMap> {
  * const move = useAction(actions.Move)  // Axis2DActionState
  * ```
  */
-export function defineInputSchema<const S extends ActionSchemaMap>(
-  name: string,
+export function defineInputSchema<
+  const S extends ActionSchemaMap,
+  const Name extends string = string,
+>(
+  name: Name,
   config: {
     priority: number;
-    actions: S;
+    actions: S & Checked<S>;
   },
-): InputSchemaResult<S> {
+): InputSchemaResult<S, Name> {
   const actions = {} as RefsFromSchema<S>;
-  const bindings: unknown[] = [];
+  const bindings: BindingEntry[] = [];
 
   for (const [key, entry] of Object.entries(config.actions)) {
     const ref = defineAction(key, { type: entry.type as ActionType });
     (actions as Record<string, ActionRef<ActionType>>)[key] = ref;
 
     for (const binding of entry.bindings) {
-      bindings.push({ action: ref, binding });
+      // A source object has a `_type`; `{ source, processors?, interactions? }` has none.
+      if (typeof binding === "object" && !("_type" in binding)) {
+        bindings.push(bind(ref, binding.source, binding));
+      } else {
+        bindings.push(bind(ref, binding));
+      }
     }
   }
 
-  const context: InputContextDef = {
-    name,
-    priority: config.priority,
-    bindings,
-  };
-
-  return { actions, context };
+  return { actions, context: defineInputContext(name, { priority: config.priority, bindings }) };
 }

@@ -67,7 +67,7 @@ import input from '@gwenjs/input/module'
 import { GameplayContext } from './actions'
 
 export default defineConfig({
-  modules: [input({ contexts: [GameplayContext], defaultActiveContexts: ['gameplay'] })],
+  modules: [input({ contexts: { gameplay: GameplayContext }, defaultActiveContexts: ['gameplay'] })],
 })
 ```
 

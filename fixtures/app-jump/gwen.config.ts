@@ -8,7 +8,7 @@ export default {
   ...(physicsHz === undefined ? {} : { engine: { physicsHz: Number(physicsHz) } }),
   modules: [
     input({
-      contexts: [Gameplay],
+      contexts: { gameplay: Gameplay },
       defaultActiveContexts: ["gameplay"],
       // Shown on a touch screen only: a desktop run has no overlay.
       touch: {

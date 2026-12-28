@@ -5,9 +5,9 @@
 import { createRealEngine, startScenes, type RealEngineHandle } from "@gwenjs/core/testing";
 import { defineScene, useScenes } from "#gwen/scene";
 import { InputPlugin, usePointer } from "../../src/index.js";
-import type { ActionRef, InputPluginConfig } from "../../src/index.js";
+import type { ActionRef, InputContextDef, InputPluginConfig } from "../../src/index.js";
 
-type Context = NonNullable<InputPluginConfig["contexts"]>[number];
+type Context = InputContextDef;
 
 export const FRAME = 1 / 60;
 

@@ -71,7 +71,7 @@ Cela signifie qu'un contexte menu peut surpasser les entrées du gameplay sans a
 
 ## Enregistrement des contextes
 
-Les contextes sont déclarés une fois, dans `input({ contexts })` de `gwen.config.ts`. Un contexte est une donnée JSON : ses actions sont reconnues par leur nom.
+Les contextes sont déclarés une fois, par nom, dans `input({ contexts })` de `gwen.config.ts`. La clé est le nom du contexte : une autre clé, ou deux contextes du même nom, est une erreur qui les nomme. Un contexte est une donnée JSON : ses actions sont reconnues par leur nom.
 
 ### Dans gwen.config.ts
 
@@ -82,7 +82,11 @@ import input from '@gwenjs/input/module'
 export default defineConfig({
   modules: [
     input({
-      contexts: [GameplayContext, MenuContext, CutsceneContext],
+      contexts: {
+        gameplay: GameplayContext,
+        menu: MenuContext,
+        cutscene: CutsceneContext,
+      },
       defaultActiveContexts: ['gameplay'],
     }),
   ],
@@ -90,6 +94,23 @@ export default defineConfig({
 ```
 
 `defaultActiveContexts` liste les contextes actifs dès la première frame. Si omis, tous les contextes déclarés sont actifs. Un nom absent de `contexts` est une erreur TypeScript, et le chargement de la config échoue sur `defaultActiveContexts.<i>`.
+
+Écrivez-la dès que vous avez plus d'un contexte. Sans elle, le contexte de jeu reste actif derrière un menu ou un dialogue ouvert, et le héros bouge encore.
+
+### Contextes d'un paquet
+
+Un paquet exporte ses contextes sous ses propres noms. Étalez-les à côté des vôtres : tous sont enregistrés, et les actions de tous répondent.
+
+```ts
+import { controls } from 'my-kit' // { platformer: PlatformerContext }
+
+input({
+  contexts: { menu: MenuContext, ...controls },
+  defaultActiveContexts: ['platformer'],
+})
+```
+
+Écrivez vos contextes avant l'étalement. Si le paquet a aussi un `menu`, TypeScript signale alors que le vôtre est écrasé. Après l'étalement, le vôtre le remplace sans erreur, et un second paquet aussi : quand deux étalements ont la même clé, le dernier gagne. Un paquet donne donc à ses contextes des noms à lui, comme `platformer`, jamais `menu`.
 
 Un paquet qui appelle `input()` pour le jeu type ses options avec `InputModuleConfig`, de `@gwenjs/input/module`.
 

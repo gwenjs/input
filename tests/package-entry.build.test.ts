@@ -62,7 +62,7 @@ import input from "@gwenjs/input/module";
 
 const Jump = defineAction("Jump", { type: "button" });
 export const platformer = defineInputContext("platformer", { priority: 0, bindings: [bind(Jump, "Space")] });
-export const controls = (players: number) => input({ players, contexts: [platformer] });
+export const controls = (players: number) => input({ players, contexts: { platformer } });
 `);
     expect(tsc).toEqual({ code: 0, text: "" });
     expect(written).toContain("InputModuleConfig");

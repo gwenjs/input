@@ -10,7 +10,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import { InputPlugin } from "../src/index.js";
 import type { InputPluginConfig, InputService } from "../src/index.js";
-import { Dash, Jump, kitMenu, menu, Ok } from "./fixtures/module-contexts.js";
+import { Dash, driving, Jump, kitMenu, menu, Ok } from "./fixtures/module-contexts.js";
 
 const root = path.resolve(import.meta.dirname, "..");
 const FRAME = 1 / 60;
@@ -54,7 +54,7 @@ async function declared(options: string): Promise<InputPluginConfig> {
     "package.json": `{ "name": "fixture-${seq}", "private": true, "type": "module" }\n`,
     "index.html": `<!doctype html>\n<html><body><script type="module" src="/@gwenjs/gwen-entry"></script></body></html>\n`,
     "gwen.config.ts":
-      `import input from "@gwenjs/input/module";\nimport { controls, gameplay, kitMenu, menu } from ${fixture};\n\n` +
+      `import input from "@gwenjs/input/module";\nimport { controls, gameplay, kitMenu, menu, vehicle } from ${fixture};\n\n` +
       `export default {\n  modules: [input(${options})],\n  engine: { variant: "light", maxEntities: 64 },\n};\n`,
   };
   for (const [file, text] of Object.entries(files)) {
@@ -171,6 +171,30 @@ describe("contexts by name in input({ contexts }) (gwenjs/input#59)", () => {
       active: ["menu", "gameplay"],
       jump: true,
       ok: true,
+    });
+  });
+
+  it("the context of defineInputSchema answers: a key, a source object, and a source with interactions", async () => {
+    const g = await game(await declared(`{ contexts: { gameplay, vehicle } }`));
+    const player = g.input.player(0);
+    const read = async () => {
+      await g.handle.engine.advance(FRAME);
+      return {
+        horn: player.action(driving.Horn).isPressed,
+        boost: player.action(driving.Boost).isPressed,
+        x: player.action(driving.Move).value.x,
+      };
+    };
+    g.key("keydown", "KeyJ");
+    g.key("keydown", "KeyO");
+    g.key("keydown", "KeyB");
+    const alone = await read();
+    g.key("keydown", "Space");
+    await read();
+    const chorded = await read();
+    expect({ alone, chorded }).toEqual({
+      alone: { horn: true, boost: false, x: 1 },
+      chorded: { horn: true, boost: true, x: 1 },
     });
   });
 

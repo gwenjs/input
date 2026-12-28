@@ -1,6 +1,7 @@
 import { defineConfig } from "@gwenjs/app";
 import { expectTypeOf, test } from "vitest";
 import { defineAction } from "../../src/actions/define-action.js";
+import { defineInputSchema } from "../../src/actions/define-input-schema.js";
 import { Keys } from "../../src/constants/keys.js";
 import { bind, type BindingEntry } from "../../src/contexts/binding.js";
 import { defineInputContext } from "../../src/contexts/define-input-context.js";
@@ -59,4 +60,16 @@ test("a context written before a spread that has the same name is an error", () 
   const controls = { menu };
   // @ts-expect-error the spread overwrites `menu`.
   input({ contexts: { menu, ...controls } });
+});
+
+test("the context of defineInputSchema goes in under its name, with its bindings checked", () => {
+  const { context: vehicle } = defineInputSchema("vehicle", {
+    priority: 0,
+    actions: { Horn: { type: "button", bindings: [Keys.H, { source: Keys.J }] } },
+  });
+  input({ contexts: { gameplay, vehicle }, defaultActiveContexts: ["vehicle"] });
+  // @ts-expect-error the context under `car` is named "vehicle".
+  input({ contexts: { car: vehicle } });
+  // @ts-expect-error a binding is a source, or an object with a source.
+  defineInputSchema("typo", { priority: 0, actions: { Horn: { type: "button", bindings: [{}] } } });
 });

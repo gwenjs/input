@@ -69,6 +69,18 @@ export const controls = (players: number) => input({ players, contexts: { platfo
     expect(written).toContain('InputContextDef<"platformer">');
   });
 
+  it("a kit that exports the actions and the context of defineInputSchema does too", () => {
+    const { tsc, written } = declarations(`import { defineInputSchema } from "@gwenjs/input";
+
+export const { actions, context } = defineInputSchema("platformer", {
+  priority: 0,
+  actions: { Jump: { type: "button", bindings: ["Space"] } },
+});
+`);
+    expect(tsc).toEqual({ code: 0, text: "" });
+    expect(written).toContain('InputContextDef<"platformer">');
+  });
+
   it("InputModuleConfig is imported from @gwenjs/input/module", () => {
     const { tsc } =
       declarations(`import input, { type InputModuleConfig } from "@gwenjs/input/module";

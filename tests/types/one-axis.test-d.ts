@@ -1,0 +1,61 @@
+import { expectTypeOf, test } from "vitest";
+import { defineAction } from "../../src/actions/define-action.js";
+import { GamepadStick, GyroAxis } from "../../src/constants/gamepad.js";
+import { Keys } from "../../src/constants/keys.js";
+import { bind, type BindingEntry, type BindingSource } from "../../src/contexts/binding.js";
+import { Composite, Composite2D } from "../../src/contexts/composite.js";
+import { MouseDelta, MouseWheel } from "../../src/contexts/mouse-sources.js";
+import { TouchGesture, VirtualJoystick } from "../../src/contexts/touch-sources.js";
+import type { ActionRef, ActionType } from "../../src/types.js";
+
+const Steer = defineAction("Steer", { type: "axis1d" });
+const Move = defineAction("Move", { type: "axis2d" });
+const Jump = defineAction("Jump", { type: "button" });
+const wasd = { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD" };
+
+test("a two-axis source on an axis1d action is a type error", () => {
+  // @ts-expect-error the whole joystick has two axes.
+  bind(Steer, VirtualJoystick("stick"));
+  // @ts-expect-error the whole left stick has two axes.
+  bind(Steer, GamepadStick.Left);
+  // @ts-expect-error the whole right stick has two axes.
+  bind(Steer, GamepadStick.Right);
+  // @ts-expect-error four keys have two axes.
+  bind(Steer, Composite2D(wasd));
+  // @ts-expect-error the mouse moves on two axes.
+  bind(Steer, MouseDelta());
+  // @ts-expect-error the rotation rate has two axes.
+  bind(Steer, GyroAxis.RotationRate);
+  // @ts-expect-error an axis is "x" or "y".
+  VirtualJoystick("stick", { axis: "z" });
+});
+
+test("one-axis sources drive an axis1d action", () => {
+  const code: string = "MyKey";
+  expectTypeOf(bind(Steer, VirtualJoystick("stick", { axis: "x" }))).toEqualTypeOf<BindingEntry>();
+  bind(Steer, GamepadStick.LeftX);
+  bind(Steer, GyroAxis.Roll);
+  bind(Steer, Composite({ negative: "KeyA", positive: "KeyD" }));
+  bind(Steer, MouseWheel());
+  bind(Steer, TouchGesture.Pinch());
+  bind(Steer, Keys.A);
+  bind(Steer, 7);
+  bind(Steer, code);
+});
+
+test("the other calls keep their types", () => {
+  bind(Move, VirtualJoystick("stick"));
+  bind(Move, GamepadStick.Left);
+  bind(Move, Composite2D(wasd));
+  bind(Jump, VirtualJoystick("stick"));
+  bind<"axis1d">(Steer, Keys.A);
+  const read = (ref: ActionRef<ActionType>, source: BindingSource) => bind(ref, source);
+  const steer = (source: BindingSource) => bind(Steer, source);
+  const both = <T extends ActionType>(ref: ActionRef<T>, key: string, pad: BindingSource) => [
+    bind(ref, key),
+    bind(ref, pad),
+  ];
+  expectTypeOf(both(Steer, "KeyA", 7)).toEqualTypeOf<BindingEntry[]>();
+  expectTypeOf(read).returns.toEqualTypeOf<BindingEntry>();
+  expectTypeOf(steer).returns.toEqualTypeOf<BindingEntry>();
+});

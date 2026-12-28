@@ -518,15 +518,16 @@ describe("getBindingMap - formatSource coverage", () => {
     const { debug, player, context } = makeDebugAPI();
     const action = defineAction("stick", { type: "axis2d" });
     const source = { _type: "virtual:joystick" as const, id: "left" };
-    const binding = bind(action, source);
-    const def = defineInputContext("gameplay", { priority: 10, bindings: [binding] });
+    const oneAxis = { ...source, axis: "x" as const };
+    const bindings = [bind(action, source), bind(defineAction("steer", { type: "axis1d" }), oneAxis)];
+    const def = defineInputContext("gameplay", { priority: 10, bindings });
 
     context.register(def);
     player.activateContext("gameplay");
 
     const entries = debug.getBindingMap();
-    const e = entries.find((x) => x.actionName === "stick");
-    expect(e?.source).toContain("VirtualJoystick");
+    const names = ["stick", "steer"].map((n) => entries.find((x) => x.actionName === n)?.source);
+    expect(names).toEqual(["VirtualJoystick(left)", "VirtualJoystick(left,x)"]);
   });
 
   it("formats virtual:button source", () => {

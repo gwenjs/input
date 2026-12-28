@@ -11,7 +11,10 @@ export default {
       contexts: [Gameplay],
       defaultActiveContexts: ["gameplay"],
       // Shown on a touch screen only: a desktop run has no overlay.
-      touch: { virtualButtons: [{ id: "fire", label: "F", position: { x: 80, y: 80 } }] },
+      touch: {
+        virtualButtons: [{ id: "fire", label: "F", position: { x: 80, y: 80 } }],
+        virtualJoysticks: [{ id: "stick", side: "custom", size: 120, position: { x: 10, y: 70 } }],
+      },
     }),
   ],
 };

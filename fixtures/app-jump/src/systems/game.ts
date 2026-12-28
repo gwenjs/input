@@ -1,6 +1,6 @@
 import { defineSystem, onUpdate } from "@gwenjs/core/system";
 import { useAction, useKeyboard, useMouse, usePointer } from "@gwenjs/input";
-import { Fire, Jump, Swipe, Zoom } from "../actions";
+import { Fire, Jump, Steer, Swipe, Zoom } from "../actions";
 
 declare global {
   interface Window {
@@ -42,6 +42,7 @@ export const Game = defineSystem("Game", () => {
       swipe: flags(swipe.isPressed, swipe.isJustTriggered, swipe.isJustReleased),
       fire: flags(fire.isPressed, fire.isJustTriggered, fire.isJustReleased),
       zoom: String(useAction(Zoom).value),
+      steer: useAction(Steer).value.toFixed(2),
     });
     window.reads?.push(
       [

@@ -34,13 +34,6 @@ export type InputContexts<Name extends string = string> = {
   readonly [Key in Name]: InputContextDef<Key>;
 };
 
-/** The contexts of a record, in the order of its keys. `InputPlugin` still takes a list. */
-export function contextList(
-  contexts: InputContexts | readonly InputContextDef[] | undefined,
-): readonly InputContextDef[] {
-  return Object.values(contexts ?? {});
-}
-
 /**
  * Configuration for `defineInputContext()`.
  */

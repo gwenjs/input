@@ -1,8 +1,4 @@
-import {
-  contextList,
-  type InputContextDef,
-  type InputContexts,
-} from "../contexts/define-input-context.js";
+import type { InputContextDef, InputContexts } from "../contexts/define-input-context.js";
 import type { BindingsSnapshot } from "../players/bindings-snapshot.js";
 import type { InputRecording } from "../recording/types.js";
 
@@ -80,8 +76,8 @@ export type AccessibilityProfile = BindingsSnapshot;
 export interface InputPluginConfig {
   /** Number of local players (1–4). Default: 1. */
   players?: number;
-  /** Input contexts to register globally on plugin setup, by name. A list still works in code. */
-  contexts?: InputContexts | readonly InputContextDef[];
+  /** Input contexts to register globally on plugin setup, by name. */
+  contexts?: InputContexts;
   /** Context names to activate by default for player 0. Default: all registered contexts. */
   defaultActiveContexts?: string[];
   /** Canvas element for mouse/touch coordinate offset calculations. */
@@ -269,7 +265,7 @@ export function normalizeConfig(config: InputPluginConfig): NormalizedInputConfi
 
   return {
     players,
-    contexts: contextList(config.contexts),
+    contexts: Object.values(config.contexts ?? {}),
     defaultActiveContexts: config.defaultActiveContexts ?? null,
     canvas: config.canvas ?? null,
     eventTarget:

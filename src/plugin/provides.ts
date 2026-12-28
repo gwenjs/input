@@ -65,21 +65,6 @@ function twoAxisBindings(options: Readonly<InputPluginConfig>): GwenConfigIssue[
   );
 }
 
-/** The issues of `input({ ... })` in `gwen.config.ts`. A list of contexts is refused there. */
-export function validateModuleOptions(
-  options: Readonly<InputPluginConfig>,
-): readonly GwenConfigIssue[] {
-  if (!Array.isArray(options.contexts)) return validateInputOptions(options);
-  return [
-    {
-      path: "contexts",
-      expected: "a record by name, such as contexts: { menu: MenuContext }",
-      received: "a list",
-      owner: "@gwenjs/input",
-    },
-  ];
-}
-
 function isContext(value: unknown): value is InputContextDef {
   if (typeof value !== "object" || value === null) return false;
   return (
@@ -90,35 +75,33 @@ function isContext(value: unknown): value is InputContextDef {
   );
 }
 
-/** The entries of `contexts` with their key in the record, or their index in the list. */
+/** The entries of `contexts` with their key. */
 function contextEntries({ contexts }: Readonly<InputPluginConfig>): [string, unknown][] {
   return Object.entries<unknown>(contexts ?? {});
 }
 
-/**
- * One issue per entry that is no context, whose key is not its name, or whose name another entry
- * holds. The entry under its own name holds it, whatever the order; in a list, the first one does.
- */
+/** One issue for a list, else one per entry that is no context or whose key is not its name. */
 function misnamedContexts(options: Readonly<InputPluginConfig>): GwenConfigIssue[] {
-  const isList = Array.isArray(options.contexts);
-  const holders = new Map<string, string>();
-  for (const [key, context] of contextEntries(options)) {
-    if (!isContext(context) || holders.has(context.name)) continue;
-    if (isList || key === context.name) holders.set(context.name, key);
+  const entries = contextEntries(options);
+  if (Array.isArray(options.contexts)) {
+    const expected = "a record by name, such as contexts: { menu: MenuContext }";
+    return [{ path: "contexts", expected, received: "a list", owner: "@gwenjs/input" }];
   }
-  return contextEntries(options).flatMap(([key, context]) => {
+  return entries.flatMap(([key, context]) => {
     const issue = { path: `contexts.${key}`, owner: "@gwenjs/input" };
     if (!isContext(context)) {
       const expected = "a context, from defineInputContext() or defineInputSchema()";
       return [{ ...issue, expected, received: context === null ? "null" : typeof context }];
     }
+    if (context.name === key) return [];
     const name = JSON.stringify(context.name);
-    const holder = holders.get(context.name);
-    if (holder === key) return [];
-    const expected =
-      holder === undefined
-        ? `a context named ${JSON.stringify(key)}, its key`
-        : `one context named ${name}, contexts.${holder} has this name`;
+    // Another entry has this name, under its own key: two contexts with one name.
+    const taken = entries.some(
+      ([other, held]) => other === context.name && isContext(held) && held.name === other,
+    );
+    const expected = taken
+      ? `one context named ${name}, contexts.${context.name} has this name`
+      : `a context named ${JSON.stringify(key)}, its key`;
     return [{ ...issue, expected, received: name }];
   });
 }

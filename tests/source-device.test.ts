@@ -17,8 +17,7 @@ const table: Record<string, readonly [string | undefined, readonly BindingSource
   Composite2D: [undefined, [sources.Composite2D(wasd)]],
   MouseDelta: [undefined, [sources.MouseDelta()]],
   MouseWheel: [undefined, [sources.MouseWheel()]],
-  // Its values are numbers, and a number is a gamepad button when an action is evaluated.
-  MouseButton: ["gamepad", Object.values(sources.MouseButton)],
+  MouseButton: [undefined, Object.values(sources.MouseButton)],
   TouchGesture: [
     "touch",
     [

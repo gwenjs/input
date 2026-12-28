@@ -8,7 +8,14 @@ import { FIRE } from "./frames.js";
 declare global {
   interface Window {
     pad?: { x: number; south: boolean };
-    actions?: { steer: number; jump: boolean; zoom: number; lean: number; fire: boolean };
+    actions?: {
+      steer: number;
+      jump: boolean;
+      zoom: number;
+      lean: number;
+      fire: boolean;
+      attacks: number;
+    };
   }
 }
 
@@ -51,6 +58,21 @@ for (const [name, url] of [
     expect(await read(page)).toMatchObject({ steer: 0, jump: false });
     await page.evaluate(() => (window.pad = { x: 0.75, south: true }));
     await expect.poll(() => read(page)).toMatchObject({ steer: 0.75, jump: true });
+  });
+
+  test(`${name}: with a gamepad connected, a left click attacks one time, and gamepad button 0 does not (#64)`, async ({
+    page,
+  }) => {
+    await open(page, url);
+    await page.evaluate(() => (window.pad = { x: 0, south: true }));
+    await expect.poll(() => read(page)).toMatchObject({ jump: true, attacks: 0 });
+    await page.evaluate(() => (window.pad = { x: 0, south: false }));
+    await expect.poll(async () => (await read(page))?.jump).toBe(false);
+    await page.mouse.click(300, 300, { delay: 100 });
+    await expect.poll(async () => (await read(page))?.attacks).toBe(1);
+    await page.mouse.click(300, 300, { button: "right", delay: 100 });
+    await page.mouse.click(300, 300, { delay: 100 });
+    await expect.poll(async () => (await read(page))?.attacks).toBe(2);
   });
 
   test(`${name}: a touch gesture and a gyroscope axis bound only in the config move their actions`, async ({

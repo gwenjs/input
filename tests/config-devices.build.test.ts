@@ -18,7 +18,7 @@ async function built(contexts: string, more = ""): Promise<{ on: string[]; code:
     modules: `input({ contexts: ${contexts} })`,
     imports: `import { useKeyboard } from "@gwenjs/input";`,
     body: "useKeyboard();",
-    config: `import { bind, defineAction, defineInputContext, defineInputSchema, GamepadButtons, GamepadStick, GyroAxis, Keys, MouseDelta, TouchGesture, VirtualButton, VirtualJoystick } from "@gwenjs/input";
+    config: `import { bind, defineAction, defineInputContext, defineInputSchema, GamepadButtons, GamepadStick, GyroAxis, Keys, MouseButton, MouseDelta, TouchGesture, VirtualButton, VirtualJoystick } from "@gwenjs/input";
 const Jump = defineAction("Jump", { type: "button" });
 const Move = defineAction("Move", { type: "axis2d" });
 const Zoom = defineAction("Zoom", { type: "axis1d" });
@@ -57,6 +57,12 @@ describe("the devices bound in gwen.config.ts (#58)", { timeout: 120_000 }, () =
     for (const [binding] of cases)
       seen.push([binding, (await built(`{ pads: context("pads", ${binding}) }`)).on]);
     expect(seen).toEqual(cases.map(([binding, device]) => [binding, [device]]));
+  });
+
+  it("a mouse button keeps no device (#64)", async () => {
+    expect((await built(`{ mouse: context("mouse", bind(Jump, MouseButton.Left)) }`)).on).toEqual(
+      [],
+    );
   });
 
   it("a gamepad button in the second of two contexts keeps the gamepad, not touch nor gyroscope", async () => {

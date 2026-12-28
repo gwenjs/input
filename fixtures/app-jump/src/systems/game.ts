@@ -1,6 +1,6 @@
 import { defineSystem, onUpdate } from "@gwenjs/core/system";
 import { useAction, useKeyboard, useMouse, usePointer } from "@gwenjs/input";
-import { Fire, Jump, Steer, Swipe, Zoom } from "../actions";
+import { Attack, Fire, Jump, Steer, Swipe, Zoom } from "../actions";
 
 declare global {
   interface Window {
@@ -8,6 +8,8 @@ declare global {
     reads?: string[];
     /** Frames where Jump was just triggered. */
     jumps?: number;
+    /** Frames where Attack was just triggered. */
+    attacks?: number;
     /** What each frame read of the finger, by name. */
     touchReads?: Array<Record<string, string>>;
     /** Frames where each touch action was just triggered. */
@@ -24,12 +26,14 @@ export const Game = defineSystem("Game", () => {
   const mouse = useMouse();
   window.reads = [];
   window.jumps = 0;
+  window.attacks = 0;
   window.touchReads = [];
   window.starts = { swipe: 0, fire: 0 };
   onUpdate(() => {
     // Read inside the update: an action read once outside it never changes.
     const jump = useAction(Jump);
     if (jump.isJustTriggered) window.jumps = (window.jumps ?? 0) + 1;
+    if (useAction(Attack).isJustTriggered) window.attacks = (window.attacks ?? 0) + 1;
     const pointer = usePointer();
     const swipe = useAction(Swipe);
     const fire = useAction(Fire);

@@ -331,7 +331,7 @@ describe("PlayerInput", () => {
     player._updateFrame(0.016);
 
     const result = await promise;
-    expect(result).toBe(0);
+    expect(result).toBe("mouse:button:0");
     devices.mouse.detach(window);
   });
 

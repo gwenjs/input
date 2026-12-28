@@ -7,10 +7,11 @@ declare global {
     __pending?: () => number;
     reads?: string[];
     jumps?: number;
+    attacks?: number;
   }
 }
 
-test("a key, a mouse button and an action pressed and released between two frames are just pressed for one frame", async ({
+test("a key, a mouse button, and the actions bound to them (#64), pressed and released between two frames are just pressed for one frame", async ({
   page,
 }) => {
   const problems: string[] = [];
@@ -67,9 +68,12 @@ test("a key, a mouse button and an action pressed and released between two frame
   const reads = await page.evaluate(() => window.reads?.slice(-3) ?? []);
   const jumps = await page.evaluate(() => window.jumps);
 
-  expect({ reads: reads.slice(1), jumps }).toEqual({
+  const attacks = await page.evaluate(() => window.attacks);
+
+  expect({ reads: reads.slice(1), jumps, attacks }).toEqual({
     reads: ["-JR -JR -JR", "--- --- ---"],
     jumps: 1,
+    attacks: 1,
   });
   expect(problems).toEqual([]);
 });

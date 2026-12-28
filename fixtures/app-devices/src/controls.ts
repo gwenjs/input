@@ -6,14 +6,18 @@ import {
   GamepadStick,
   GyroAxis,
   Keys,
+  MouseButton,
   TouchGesture,
   VirtualButton,
 } from "@gwenjs/input";
-import { Fire, Jump, Lean, Steer, Zoom } from "./actions";
+import { Attack, Fire, Jump, Lean, Steer, Zoom } from "./actions";
 
 export const keys = defineInputContext("keys", {
   priority: 0,
-  bindings: [bind(Steer, Composite({ negative: Keys.ArrowLeft, positive: Keys.ArrowRight }))],
+  bindings: [
+    bind(Steer, Composite({ negative: Keys.ArrowLeft, positive: Keys.ArrowRight })),
+    bind(Attack, MouseButton.Left),
+  ],
 });
 export const pads = defineInputContext("pads", {
   priority: 0,

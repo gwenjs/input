@@ -12,6 +12,7 @@ import { InputRecorder } from "../src/recording/recorder.js";
 import { InputPlayback } from "../src/recording/playback.js";
 import { defineAction } from "../src/actions/define-action.js";
 import { bind } from "../src/contexts/binding.js";
+import { MouseButton } from "../src/contexts/mouse-sources.js";
 import { defineInputContext } from "../src/contexts/define-input-context.js";
 
 function makeDevices() {
@@ -406,6 +407,19 @@ describe("getBindingMap - formatSource coverage", () => {
     const entries = debug.getBindingMap();
     const e = entries.find((x) => x.actionName === "jump");
     expect(e?.source).toContain("Gamepad");
+  });
+
+  it("formats a mouse button by its name, or by its number when it has none (#64)", () => {
+    const { debug, player, context } = makeDebugAPI();
+    const action = defineAction("attack", { type: "button" });
+    const bindings = [bind(action, MouseButton.Left), bind(action, "mouse:button:7")];
+    context.register(defineInputContext("gameplay", { priority: 10, bindings }));
+    player.activateContext("gameplay");
+
+    expect(debug.getBindingMap().map(({ source }) => source)).toEqual([
+      "MouseButton.Left",
+      "MouseButton[7]",
+    ]);
   });
 
   it("formats gamepad stick left source", () => {

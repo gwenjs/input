@@ -19,3 +19,7 @@ export const gameplay = defineInputContext("gameplay", {
   ],
 });
 export const menu = defineInputContext("menu", { priority: 10, bindings: [bind(Ok, Keys.Enter)] });
+/** What a kit exports: its contexts under their names. A game spreads them beside its own. */
+export const controls = { gameplay };
+/** The menu of a kit: another context, with the name of the menu of the game. */
+export const kitMenu = defineInputContext("menu", { priority: 5, bindings: [bind(Dash, Keys.D)] });

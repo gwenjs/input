@@ -10,7 +10,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import { InputPlugin } from "../src/index.js";
 import type { InputPluginConfig, InputService } from "../src/index.js";
-import { Dash, Jump, Ok } from "./fixtures/module-contexts.js";
+import { Dash, Jump, kitMenu, menu, Ok } from "./fixtures/module-contexts.js";
 
 const root = path.resolve(import.meta.dirname, "..");
 const FRAME = 1 / 60;
@@ -32,7 +32,9 @@ afterEach(async () => {
 
 /** The JSON argument of `await engine.use(<InputPlugin>(...))` in the generated entry. */
 function inputOptions(entry: string): InputPluginConfig {
-  const index = /import \{ InputPlugin as _gwenPlugin(\d+) \} from "@gwenjs\/input";/.exec(entry)?.[1];
+  const index = /import \{ InputPlugin as _gwenPlugin(\d+) \} from "@gwenjs\/input";/.exec(
+    entry,
+  )?.[1];
   const call = `  await engine.use(_gwenPlugin${index ?? "?"}(`;
   const line = entry.split("\n").find((text) => text.startsWith(call));
   if (line === undefined) throw new Error(`no InputPlugin call in the entry:\n${entry}`);
@@ -52,7 +54,7 @@ async function declared(options: string): Promise<InputPluginConfig> {
     "package.json": `{ "name": "fixture-${seq}", "private": true, "type": "module" }\n`,
     "index.html": `<!doctype html>\n<html><body><script type="module" src="/@gwenjs/gwen-entry"></script></body></html>\n`,
     "gwen.config.ts":
-      `import input from "@gwenjs/input/module";\nimport { gameplay, menu } from ${fixture};\n\n` +
+      `import input from "@gwenjs/input/module";\nimport { controls, gameplay, kitMenu, menu } from ${fixture};\n\n` +
       `export default {\n  modules: [input(${options})],\n  engine: { variant: "light", maxEntities: 64 },\n};\n`,
   };
   for (const [file, text] of Object.entries(files)) {
@@ -118,7 +120,7 @@ async function loadError(options: string): Promise<string> {
 describe("contexts declared in input({ contexts }) of gwen.config.ts", () => {
   it("reach the running game: gameplay active, menu registered, Space presses the game's Jump, in two games", async () => {
     const options = await declared(
-      `{ contexts: [gameplay, menu], defaultActiveContexts: ["gameplay"] }`,
+      `{ contexts: { gameplay, menu }, defaultActiveContexts: ["gameplay"] }`,
     );
     const seen = [];
     for (const g of [await game(options), await game(options)]) {
@@ -138,7 +140,7 @@ describe("contexts declared in input({ contexts }) of gwen.config.ts", () => {
   });
 
   it("keep their interactions: ChordedWith(Jump) lets Dash fire only while Jump is held", async () => {
-    const g = await game(await declared(`{ contexts: [gameplay] }`));
+    const g = await game(await declared(`{ contexts: { gameplay } }`));
     g.key("keydown", "KeyD");
     const alone = (await frame(g)).dash;
     g.key("keydown", "Space");
@@ -148,9 +150,9 @@ describe("contexts declared in input({ contexts }) of gwen.config.ts", () => {
   });
 
   it("no defaultActiveContexts activates every declared context, an empty list none", async () => {
-    const all = await game(await declared(`{ contexts: [gameplay, menu] }`));
+    const all = await game(await declared(`{ contexts: { gameplay, menu } }`));
     const none = await game(
-      await declared(`{ contexts: [gameplay, menu], defaultActiveContexts: [] }`),
+      await declared(`{ contexts: { gameplay, menu }, defaultActiveContexts: [] }`),
     );
     expect({
       all: [...all.input.player(0).activeContexts],
@@ -159,10 +161,82 @@ describe("contexts declared in input({ contexts }) of gwen.config.ts", () => {
   });
 });
 
+describe("contexts by name in input({ contexts }) (gwenjs/input#59)", () => {
+  it("the context of a kit and the context of the game are both registered, and the actions of both answer", async () => {
+    const g = await game(await declared(`{ contexts: { menu, ...controls } }`));
+    g.key("keydown", "Space");
+    g.key("keydown", "Enter");
+    const { jump, ok } = await frame(g);
+    expect({ active: [...g.input.player(0).activeContexts], jump, ok }).toEqual({
+      active: ["menu", "gameplay"],
+      jump: true,
+      ok: true,
+    });
+  });
+
+  it.each(["{ menu, pause: kitMenu }", "{ pause: kitMenu, menu }"])(
+    "two contexts with one name fail the config load with an error that names it: %s",
+    async (contexts) => {
+      const message = await loadError(`{ contexts: ${contexts} }`);
+      expect(message).toContain(
+        '"modules.0.contexts.pause" expected one context named "menu", contexts.menu has this name',
+      );
+      expect(message).not.toContain('"modules.0.contexts.menu"');
+    },
+  );
+
+  it("an entry that is no context fails the config load with its key, and null declares none", async () => {
+    const message = await loadError(`{ contexts: { gameplay, menu: null } }`);
+    expect(message).toContain(
+      '"modules.0.contexts.menu" expected a context, from defineInputContext()',
+    );
+    expect(message).toContain("received null");
+    expect(await loadError(`{ contexts: null }`)).toBe("loaded");
+  });
+
+  it("a context under a key that is not its name fails the config load with both names", async () => {
+    const message = await loadError(`{ contexts: { gameplay, pause: menu } }`);
+    expect(message).toContain("modules.0.contexts.pause");
+    expect(message).toContain('a context named "pause", its key, received "menu"');
+  });
+
+  it("a list fails the config load and the error shows the record", async () => {
+    const message = await loadError(`{ contexts: [gameplay, menu] }`);
+    expect(message).toContain('"modules.0.contexts" expected a record by name');
+    expect(message).toContain("contexts: { menu: MenuContext }");
+  });
+
+  it.each([
+    {
+      form: "a record",
+      contexts: { menu, pause: kitMenu },
+      path: "contexts.pause",
+      holder: "menu",
+    },
+    { form: "a list", contexts: [menu, kitMenu], path: "contexts.1", holder: "0" },
+  ])(
+    "engine.use(InputPlugin()) refuses two contexts with one name in $form",
+    async ({ contexts, path: at, holder }) => {
+      const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
+      opened.push(handle);
+      const plugin = InputPlugin({ contexts, eventTarget: new EventTarget() });
+      const error: unknown = await handle.engine.use(plugin).then(
+        () => "used",
+        (reason: unknown) => reason,
+      );
+      const message = error instanceof Error ? error.message : String(error);
+      expect(message).toContain(
+        `"${at}" expected one context named "menu", contexts.${holder} has this name`,
+      );
+      expect(message).toContain("CORE:PLUGIN_OPTIONS_INVALID");
+    },
+  );
+});
+
 describe("an unknown context in defaultActiveContexts", () => {
   it("fails the config load with the field, the name received and the names expected", async () => {
     const message = await loadError(
-      `{ contexts: [gameplay, menu], defaultActiveContexts: ["gameplay", "gamplay"] }`,
+      `{ contexts: { gameplay, menu }, defaultActiveContexts: ["gameplay", "gamplay"] }`,
     );
     expect(message).toContain("modules.0.defaultActiveContexts.1");
     expect(message).toContain('"gamplay"');
@@ -176,7 +250,7 @@ describe("an unknown context in defaultActiveContexts", () => {
   });
 
   it("fails engine.use(InputPlugin()) with CORE:PLUGIN_OPTIONS_INVALID before setup", async () => {
-    const options = await declared(`{ contexts: [gameplay] }`);
+    const options = await declared(`{ contexts: { gameplay } }`);
     const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
     opened.push(handle);
     const plugin = InputPlugin({
@@ -199,7 +273,7 @@ describe("an unknown context in defaultActiveContexts", () => {
 
 describe("activating a context that was never declared", () => {
   it("throws a message that names input({ contexts }) and no API that does not exist", async () => {
-    const g = await game(await declared(`{ contexts: [gameplay] }`));
+    const g = await game(await declared(`{ contexts: { gameplay } }`));
     let message = "";
     try {
       g.input.player(0).activateContext("vehicle");
@@ -213,6 +287,17 @@ describe("activating a context that was never declared", () => {
 });
 
 describe("the input docs", () => {
+  it("show contexts by name, never as a list, en and fr and in the README", () => {
+    const files = fs
+      .readdirSync(path.join(root, "docs"), { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".md") && !file.startsWith("node_modules"))
+      .map((file) => path.join("docs", file));
+    const lists = [...files, "README.md"].filter((file) =>
+      /\bcontexts: \[/.test(fs.readFileSync(path.join(root, file), "utf8")),
+    );
+    expect(lists).toEqual([]);
+  });
+
   it("show the module only as input({ ... }) imported from @gwenjs/input/module, en and fr", () => {
     const docs = path.join(root, "docs");
     const pages = fs
@@ -221,8 +306,12 @@ describe("the input docs", () => {
       .map((file) => ({ file, text: fs.readFileSync(path.join(docs, file), "utf8") }));
     const configs = pages.filter(({ text }) => text.includes("modules: ["));
     expect({
-      tuple: pages.filter(({ text }) => /\[\s*['"]@gwenjs\/input['"]\s*,/.test(text)).map((p) => p.file),
-      registerContext: pages.filter(({ text }) => text.includes("registerContext")).map((p) => p.file),
+      tuple: pages
+        .filter(({ text }) => /\[\s*['"]@gwenjs\/input['"]\s*,/.test(text))
+        .map((p) => p.file),
+      registerContext: pages
+        .filter(({ text }) => text.includes("registerContext"))
+        .map((p) => p.file),
       noImport: configs
         .filter(({ text }) => !text.includes("import input from '@gwenjs/input/module'"))
         .map((p) => p.file),

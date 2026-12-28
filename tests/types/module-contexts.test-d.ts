@@ -17,16 +17,16 @@ type Call = NonNullable<Parameters<typeof input>[0]>;
 
 test("input({ contexts, defaultActiveContexts }) is typed", () => {
   defineConfig({
-    modules: [input({ contexts: [gameplay, menu], defaultActiveContexts: ["menu", "gameplay"] })],
+    modules: [input({ contexts: { gameplay, menu }, defaultActiveContexts: ["menu", "gameplay"] })],
   });
   expectTypeOf<
-    NonNullable<Call["contexts"]>[number]["bindings"][number]
+    NonNullable<Call["contexts"]>[string]["bindings"][number]
   >().toEqualTypeOf<BindingEntry>();
 });
 
 test("a typo in a context name of defaultActiveContexts is an error", () => {
   // @ts-expect-error "gamplay" is not the name of a context of `contexts`.
-  input({ contexts: [gameplay, menu], defaultActiveContexts: ["gamplay"] });
+  input({ contexts: { gameplay, menu }, defaultActiveContexts: ["gamplay"] });
 });
 
 test("a typo in a binding is an error", () => {
@@ -35,8 +35,28 @@ test("a typo in a binding is an error", () => {
     // @ts-expect-error `Keys.Spcae` does not exist.
     bindings: [bind(Jump, Keys.Spcae)],
   });
-  input({ contexts: [typo] });
+  input({ contexts: { typo } });
   const raw = { action: Jump, processors: [], interactions: [] };
   // @ts-expect-error a binding of `contexts` has a source.
-  input({ contexts: [{ name: "raw", priority: 0, bindings: [raw] }] });
+  input({ contexts: { raw: { name: "raw", priority: 0, bindings: [raw] } } });
+});
+
+test("a key that is not the name of its context is an error, and so is a list", () => {
+  // @ts-expect-error the context under `pause` is named "menu".
+  input({ contexts: { gameplay, pause: menu } });
+  // @ts-expect-error contexts are a record by name.
+  input({ contexts: [gameplay, menu] });
+});
+
+test("a kit can spread its contexts beside those of the game", () => {
+  const controls = { gameplay };
+  input({ contexts: { ...controls, menu }, defaultActiveContexts: ["gameplay", "menu"] });
+  const loose: NonNullable<Call["contexts"]> = { gameplay, menu };
+  input({ contexts: loose, defaultActiveContexts: ["gameplay"] });
+});
+
+test("a context written before a spread that has the same name is an error", () => {
+  const controls = { menu };
+  // @ts-expect-error the spread overwrites `menu`.
+  input({ contexts: { menu, ...controls } });
 });

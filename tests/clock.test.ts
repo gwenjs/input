@@ -80,7 +80,7 @@ async function world(options: Partial<InputPluginConfig> = {}, more: SceneFactor
   const target = new EventTarget();
   await engine.use(
     InputPlugin({
-      contexts: [menu],
+      contexts: { menu },
       defaultActiveContexts: ["menu"],
       eventTarget: target,
       ...options,

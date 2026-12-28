@@ -6,6 +6,7 @@ import { Keys } from "../../src/constants/keys.js";
 import { bind, type BindingEntry } from "../../src/contexts/binding.js";
 import { defineInputContext } from "../../src/contexts/define-input-context.js";
 import input from "../../src/module.js";
+import { InputPlugin } from "../../src/plugin/index.js";
 
 const Jump = defineAction("Jump", { type: "button" });
 const gameplay = defineInputContext("gameplay", {
@@ -47,6 +48,12 @@ test("a key that is not the name of its context is an error, and so is a list", 
   input({ contexts: { gameplay, pause: menu } });
   // @ts-expect-error contexts are a record by name.
   input({ contexts: [gameplay, menu] });
+});
+
+test("InputPlugin({ contexts }) takes the same record, and a list is an error", () => {
+  InputPlugin({ contexts: { gameplay, menu } });
+  // @ts-expect-error contexts are a record by name.
+  InputPlugin({ contexts: [gameplay, menu] });
 });
 
 test("a kit can spread its contexts beside those of the game", () => {

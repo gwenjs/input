@@ -82,7 +82,7 @@ async function world(
   const { engine } = handle;
   await engine.use(
     InputPlugin({
-      contexts: [gameplay],
+      contexts: { "pad-gameplay": gameplay },
       defaultActiveContexts: ["pad-gameplay"],
       eventTarget: new EventTarget(),
       ...options,

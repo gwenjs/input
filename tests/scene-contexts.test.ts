@@ -90,7 +90,7 @@ async function world(scenes: readonly SceneFactory[]): Promise<World> {
   for (const plugin of actors.splice(0)) await engine.use(plugin);
   await engine.use(
     InputPlugin({
-      contexts: [gameplay, menu, extra],
+      contexts: { gameplay, menu, extra },
       defaultActiveContexts: [],
       eventTarget: target,
     }),

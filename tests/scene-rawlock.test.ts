@@ -72,7 +72,7 @@ async function world(scenes: readonly SceneFactory[], mode: Mode): Promise<World
   const target = new EventTarget();
   await engine.use(
     InputPlugin({
-      contexts: [gameplay],
+      contexts: { "raw-gameplay": gameplay },
       defaultActiveContexts: ["raw-gameplay"],
       eventTarget: target,
       lockHeldOnSceneChange: mode,

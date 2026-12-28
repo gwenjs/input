@@ -101,7 +101,7 @@ async function world(mode: InputPluginConfig["lockHeldOnSceneChange"] = "actions
   const target = new EventTarget();
   await engine.use(
     InputPlugin({
-      contexts: [gameplay, second],
+      contexts: { "sp-gameplay": gameplay, "sp-second": second },
       defaultActiveContexts: ["sp-gameplay", "sp-second"],
       eventTarget: target,
       lockHeldOnSceneChange: mode,

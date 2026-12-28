@@ -58,7 +58,7 @@ afterEach(async () => {
 async function boot(extra: InputPluginConfig = {}) {
   const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
   opened.push(handle);
-  await handle.engine.use(InputPlugin({ contexts: [game], eventTarget: window, ...extra }));
+  await handle.engine.use(InputPlugin({ contexts: { "off-game": game }, eventTarget: window, ...extra }));
   await handle.engine.startExternal();
   const input: InputService = handle.engine.inject("input");
   return { engine: handle.engine, input };
@@ -137,7 +137,7 @@ describe("input with the five feature flags false", () => {
     };
     let thrown: unknown;
     try {
-      await handle.engine.use(InputPlugin({ contexts: [game], eventTarget: window, recording }));
+      await handle.engine.use(InputPlugin({ contexts: { "off-game": game }, eventTarget: window, recording }));
     } catch (error) {
       thrown = error;
     }

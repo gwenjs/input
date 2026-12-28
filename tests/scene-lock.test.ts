@@ -74,7 +74,7 @@ async function world(
   const target = new EventTarget();
   await engine.use(
     InputPlugin({
-      contexts: [gameplay, menu],
+      contexts: { gameplay, menu },
       defaultActiveContexts: ["gameplay"],
       eventTarget: target,
       ...options,

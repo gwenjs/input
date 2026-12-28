@@ -32,7 +32,7 @@ async function openEngine(config?: InputPluginConfig): Promise<GwenEngine> {
   engines.push(engine);
   if (config) {
     await engine.use(
-      InputPlugin({ contexts: [gameplay], eventTarget: new EventTarget(), ...config }),
+      InputPlugin({ contexts: { gameplay }, eventTarget: new EventTarget(), ...config }),
     );
   }
   await engine.startExternal();

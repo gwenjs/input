@@ -8,6 +8,7 @@
     "url": "https://github.com/gwenjs/input"
   },
   "type": "module",
+  "sideEffects": false,
   "gwen": {
     "type": "plugin",
     "hookNamespace": "input",

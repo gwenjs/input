@@ -13,3 +13,4 @@ export { MouseButton, MouseDelta, MouseWheel } from "./mouse-sources.js";
 export { TouchGesture, VirtualJoystick, VirtualButton } from "./touch-sources.js";
 export { MotionGesture } from "./gyro-sources.js";
 export { defineInputContext } from "./define-input-context.js";
+export type { InputContextDef } from "./define-input-context.js";

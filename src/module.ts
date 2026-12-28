@@ -13,6 +13,8 @@ import { defineGwenModule, type GwenModule, type GwenModuleCall } from "@gwenjs/
 import type { InputModuleConfig } from "./plugin/config.js";
 import { inputProvides, validateInputOptions } from "./plugin/provides.js";
 
+export type { InputModuleConfig } from "./plugin/config.js";
+
 /** A rule: the code uses `name`, an export of `@gwenjs/input`. Functions and binding constants. */
 const uses = (...names: string[]) => names.map((name) => ({ import: name, from: "@gwenjs/input" }));
 

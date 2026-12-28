@@ -18,7 +18,7 @@ async function built(contexts: string, more = ""): Promise<{ on: string[]; code:
     modules: `input({ contexts: ${contexts} })`,
     imports: `import { useKeyboard } from "@gwenjs/input";`,
     body: "useKeyboard();",
-    config: `import { bind, defineAction, defineInputContext, GamepadButtons, GamepadStick, GyroAxis, Keys, MouseDelta, TouchGesture, VirtualButton, VirtualJoystick } from "@gwenjs/input";
+    config: `import { bind, defineAction, defineInputContext, defineInputSchema, GamepadButtons, GamepadStick, GyroAxis, Keys, MouseDelta, TouchGesture, VirtualButton, VirtualJoystick } from "@gwenjs/input";
 const Jump = defineAction("Jump", { type: "button" });
 const Move = defineAction("Move", { type: "axis2d" });
 const Zoom = defineAction("Zoom", { type: "axis1d" });
@@ -64,11 +64,16 @@ describe("the devices bound in gwen.config.ts (#58)", { timeout: 120_000 }, () =
     expect((await built(`{ keys, pads: ${pads} }`)).on).toEqual(["inputGamepad"]);
   });
 
-  it("an entry with no source, as defineInputSchema gives, does not stop the build", async () => {
+  it("an entry with no source does not stop the build", async () => {
     const raw = `{ name: "raw", priority: 0, bindings: [{ action: Jump }] }`;
     expect(
       (await built(`{ raw: ${raw}, pads: context("pads", bind(Jump, GamepadButtons.South)) }`)).on,
     ).toEqual(["inputGamepad"]);
+  });
+
+  it("a gamepad button of defineInputSchema keeps the gamepad", async () => {
+    const schema = `defineInputSchema("pads", { priority: 0, actions: { Jump: { type: "button", bindings: [GamepadButtons.South] } } })`;
+    expect((await built(`{ pads: ${schema}.context }`)).on).toEqual(["inputGamepad"]);
   });
 
   it("contexts with keys and the mouse only keep none, and the bundle has the size it had", async () => {

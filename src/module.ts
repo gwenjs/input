@@ -10,6 +10,7 @@
  */
 
 import { defineGwenModule, type GwenModule, type GwenModuleCall } from "@gwenjs/kit/module";
+import { deviceOf } from "./contexts/binding.js";
 import type { InputModuleConfig } from "./plugin/config.js";
 import { inputProvides, validateInputOptions } from "./plugin/provides.js";
 
@@ -18,7 +19,16 @@ export type { InputModuleConfig } from "./plugin/config.js";
 /** A rule: the code uses `name`, an export of `@gwenjs/input`. Functions and binding constants. */
 const uses = (...names: string[]) => names.map((name) => ({ import: name, from: "@gwenjs/input" }));
 
-const input = defineGwenModule<InputModuleConfig>({
+/** The feature that keeps each device in the build. */
+const DEVICE_FEATURES = {
+  gamepad: "inputGamepad",
+  touch: "inputTouch",
+  gyro: "inputGyro",
+  virtual: "inputVirtual",
+} as const;
+
+// Pure: a game shares a chunk with this file, and must not carry the module.
+const input = /* @__PURE__ */ defineGwenModule<InputModuleConfig>({
   meta: { name: "@gwenjs/input", configKey: "input" },
   defaults: { players: 1, devOverlay: false },
   validate: validateInputOptions,
@@ -78,6 +88,14 @@ const input = defineGwenModule<InputModuleConfig>({
     const touch = options.touch;
     if ((touch?.virtualJoysticks?.length ?? 0) > 0 || (touch?.virtualButtons?.length ?? 0) > 0) {
       kit.useFeature("inputVirtual");
+    }
+    // The rules above read the game code, and `gwen.config.ts` is not game code: the devices its
+    // contexts bind are named here.
+    for (const { bindings } of options.contexts ?? []) {
+      for (const { source } of bindings) {
+        const device = deviceOf(source);
+        if (device !== undefined) kit.useFeature(DEVICE_FEATURES[device]);
+      }
     }
   },
 });

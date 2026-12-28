@@ -1,20 +1,27 @@
-/** Build a game of fixtures/ with the real gwen() plugin and serve it: `<fixture> <port>`. Run `pnpm build` first. */
+/**
+ * Serve a game of fixtures/ with the real gwen() plugin: `<fixture> <port> [build|dev]`. `build`
+ * (default) builds it for production and serves the build, `dev` runs the Vite dev server. Run
+ * `pnpm build` first.
+ */
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { gwen } from "@gwenjs/vite";
-import { build, preview } from "vite";
+import { build, createServer, preview } from "vite";
 
-const [fixture, port] = process.argv.slice(2);
+const [fixture, port, mode = "build"] = process.argv.slice(2);
 const root = resolve(import.meta.dirname, "..");
 const appRoot = resolve(root, "fixtures", fixture);
 const out = mkdtempSync(join(tmpdir(), `input-${fixture}-`));
+const listen = { host: "127.0.0.1", port: Number(port), strictPort: true };
 // The module is resolved from the app root like an installed package: link this package there.
 const link = join(appRoot, "node_modules/@gwenjs/input");
-try {
-  mkdirSync(join(appRoot, "node_modules/@gwenjs"), { recursive: true });
-  rmSync(link, { force: true });
-  symlinkSync(root, link, "dir");
+const clean = () => {
+  rmSync(join(appRoot, "node_modules"), { recursive: true, force: true });
+  rmSync(join(appRoot, ".gwen"), { recursive: true, force: true });
+};
+
+async function serveBuild() {
   await build({
     root: appRoot,
     configFile: false,
@@ -23,21 +30,42 @@ try {
     mode: "production",
     build: { outDir: out, emptyOutDir: true },
   });
-} finally {
-  rmSync(join(appRoot, "node_modules"), { recursive: true, force: true });
-  rmSync(join(appRoot, ".gwen"), { recursive: true, force: true });
+  clean();
+  return preview({ root: appRoot, configFile: false, build: { outDir: out }, preview: listen });
 }
 
-const server = await preview({
-  root: appRoot,
-  configFile: false,
-  build: { outDir: out },
-  preview: { host: "127.0.0.1", port: Number(port), strictPort: true },
-});
+async function serveDev() {
+  const dev = await createServer({
+    root: appRoot,
+    configFile: false,
+    plugins: gwen(),
+    logLevel: "warn",
+    cacheDir: join(out, "cache"),
+    // No pre-bundling: found on the first page, it reloads that page while the test runs.
+    optimizeDeps: { noDiscovery: true },
+    server: { ...listen, fs: { strict: false } },
+  });
+  return dev.listen();
+}
+
+let server;
+try {
+  mkdirSync(join(appRoot, "node_modules/@gwenjs"), { recursive: true });
+  rmSync(link, { force: true });
+  symlinkSync(root, link, "dir");
+  server = mode === "dev" ? await serveDev() : await serveBuild();
+} catch (error) {
+  clean();
+  throw error;
+}
 server.printUrls();
-const stop = () => {
-  server.httpServer.close();
+// On exit, not in `stop`: the dev server has its own SIGTERM handler, which may exit first.
+process.on("exit", () => {
+  clean();
   rmSync(out, { recursive: true, force: true });
+});
+const stop = async () => {
+  await server.close();
   process.exit(0);
 };
 process.on("SIGTERM", stop);

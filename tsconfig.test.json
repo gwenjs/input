@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "noEmit": true, "rootDir": ".", "resolveJsonModule": true },
-  "include": ["src", "tests/conformance-*.test.ts", "tests/plugin.conformance.test.ts", "tests/short-press.test.ts", "tests/docs.test.ts", "tests/one-axis.test.ts", "tests/e2e/short-press.pw.ts", "tests/e2e/step-press.pw.ts", "tests/e2e/touch-joystick.pw.ts", "tests/types/*.test-d.ts"]
+  "include": ["src", "tests/conformance-*.test.ts", "tests/plugin.conformance.test.ts", "tests/short-press.test.ts", "tests/docs.test.ts", "tests/one-axis.test.ts", "tests/source-device.test.ts", "tests/e2e/short-press.pw.ts", "tests/e2e/step-press.pw.ts", "tests/e2e/touch-joystick.pw.ts", "tests/e2e/config-devices.pw.ts", "tests/types/*.test-d.ts"]
 }

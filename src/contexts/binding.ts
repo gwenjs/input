@@ -87,6 +87,26 @@ export interface GyroSource {
   readonly _type: string; // 'gyro:roll' | 'gyro:pitch' | etc.
 }
 
+/** A device a build can cut. The keyboard and the mouse are in every build. */
+export type SourceDevice = "gamepad" | "touch" | "gyro" | "virtual";
+
+const DEVICE_PREFIXES = [
+  ["gamepad:", "gamepad"],
+  ["gesture:", "touch"],
+  ["gyro:", "gyro"],
+  ["virtual:", "virtual"],
+] as const;
+
+/**
+ * The device a source reads, `undefined` for the keyboard and the mouse. The build keeps it when
+ * `gwen.config.ts` binds the source: a new kind of source gets its line here and in its test.
+ */
+export function deviceOf(source: BindingSource): SourceDevice | undefined {
+  if (typeof source === "number") return "gamepad";
+  const kind = typeof source === "string" ? source : (source?._type ?? "");
+  return DEVICE_PREFIXES.find(([prefix]) => kind.startsWith(prefix))?.[1];
+}
+
 // ─── Binding entry ────────────────────────────────────────────────────────────
 
 /**

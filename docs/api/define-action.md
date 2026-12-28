@@ -129,10 +129,10 @@ export const GameplayContext = defineInputContext('gameplay', {
 ## defineInputSchema
 
 ```ts
-function defineInputSchema<const S extends ActionSchemaMap>(
-  name: string,
+function defineInputSchema<const S extends ActionSchemaMap, const Name extends string = string>(
+  name: Name,
   config: { priority: number; actions: S }
-): { actions: RefsFromSchema<S>; context: InputContextDef }
+): { actions: RefsFromSchema<S>; context: InputContextDef<Name> }
 ```
 
 Co-locates action definitions with their default bindings. This is the recommended pattern for most games — it reduces boilerplate and preserves the `ActionRef<T>` literal type through TypeScript const generic inference.
@@ -141,7 +141,7 @@ Co-locates action definitions with their default bindings. This is the recommend
 |-----------|------|-------------|
 | `name` | `string` | Context name. |
 | `config.priority` | `number` | Context priority. |
-| `config.actions` | `ActionSchemaMap` | Record of `{ type, bindings[] }` per action key. |
+| `config.actions` | `ActionSchemaMap` | Record of `{ type, bindings[] }` per action key. A binding is a source, or `{ source, processors?, interactions? }`. |
 
 ```ts
 import { defineInputSchema, Composite2D } from '@gwenjs/input'

@@ -234,7 +234,7 @@ Inverse la direction d'un axe.
 ```typescript
 import { Invert, InvertX, InvertY } from '@gwenjs/input'
 
-bind(VueY, MouseDelta(), { processors: [InvertY()] })              // vol inversé
+bind(Vue, MouseDelta(), { processors: [InvertY()] })               // vol inversé
 bind(Déplacement, GamepadStick.Left, { processors: [InvertX()] })  // inverse X
 bind(Gaz, GamepadAxis.LeftTrigger, { processors: [Invert()] })     // axis1d
 ```

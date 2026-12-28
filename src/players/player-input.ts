@@ -964,7 +964,7 @@ function _getSourceDisplayName(source: BindingSource): string {
       case "gesture:rotate":
         return "Rotate (Touch)";
       case "virtual:joystick":
-        return `Virtual Joystick (${String(s["id"])})`;
+        return `Virtual Joystick ${s["axis"] ? `${String(s["axis"]).toUpperCase()} ` : ""}(${String(s["id"])})`;
       case "virtual:button":
         return `Virtual Button (${String(s["id"])})`;
       case "gyro:roll":

@@ -238,7 +238,7 @@ Flips axis direction.
 ```typescript
 import { Invert, InvertX, InvertY } from '@gwenjs/input'
 
-bind(LookY, MouseDelta(), { processors: [InvertY()] })         // inverted flight
+bind(Look, MouseDelta(), { processors: [InvertY()] })          // inverted flight
 bind(Move, GamepadStick.Left, { processors: [InvertX()] })     // invert X only
 bind(Throttle, GamepadAxis.LeftTrigger, { processors: [Invert()] }) // axis1d
 ```

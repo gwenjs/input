@@ -1,4 +1,5 @@
 import type { ActionRef, ActionType } from "../types.js";
+import type { SourceFor } from "./two-axis.js";
 
 // ─── Processor / Interaction markers ─────────────────────────────────────────
 
@@ -77,6 +78,8 @@ export interface GestureSource {
 export interface VirtualSource {
   readonly _type: "virtual:joystick" | "virtual:button";
   readonly id: string;
+  /** One axis of a joystick. Absent: both. */
+  readonly axis?: "x" | "y" | undefined;
 }
 
 /** Gyroscope axis source. Created by referencing `GyroAxis.*` or `MotionGesture.*`. */
@@ -117,6 +120,7 @@ export interface BindingOptions {
  *
  * @param action - The action reference to bind to (created by `defineAction()` or `defineInputSchema()`).
  * @param source - The raw input source: a key code, gamepad button, stick, composite, gesture, etc.
+ *   An `axis1d` action takes a one-axis source: `GamepadStick.LeftX`, not `GamepadStick.Left`.
  * @param options - Optional processors and interactions to apply.
  * @returns A `BindingEntry` to pass to `defineInputContext()`.
  *
@@ -134,9 +138,9 @@ export interface BindingOptions {
  * })
  * ```
  */
-export function bind<T extends ActionType>(
+export function bind<T extends ActionType, Source extends BindingSource = BindingSource>(
   action: ActionRef<T>,
-  source: BindingSource,
+  source: SourceFor<T, Source>,
   options: BindingOptions = {},
 ): BindingEntry {
   return {

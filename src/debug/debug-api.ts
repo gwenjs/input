@@ -295,7 +295,7 @@ function formatSource(source: unknown): string {
       case "mouse:wheel":
         return "MouseWheel";
       case "virtual:joystick":
-        return `VirtualJoystick(${String(s["id"])})`;
+        return `VirtualJoystick(${String(s["id"])}${s["axis"] ? `,${String(s["axis"])}` : ""})`;
       case "virtual:button":
         return `VirtualButton(${String(s["id"])})`;
       default: {

@@ -69,19 +69,33 @@ bind(Sprint, Keys.ShiftLeft, { interactions: [Hold({ holdTime: 0.1 })] })
 
 ### Types de BindingSource
 
-| Source | Type | Exemple |
-|--------|------|---------|
-| Touche clavier | `string` | `Keys.Space`, `'KeyW'`, `'ArrowUp'` |
-| Bouton souris | `number` | `0` (gauche), `1` (milieu), `2` (droit) |
-| Bouton manette | `number` | `GamepadButtons.South` (0), `GamepadButtons.East` (1) |
-| Axe manette | `string` | `GamepadStick.Left`, `GamepadStick.Right` |
-| Composite 2D | `CompositeSource` | `Composite2D({ up, down, left, right })` |
-| Composite 1D | `Composite1DSource` | `Composite({ negative, positive })` |
-| Delta souris | `MouseDeltaSource` | `MouseDelta()` |
-| Molette souris | `MouseWheelSource` | `MouseWheel()` |
-| Geste tactile | `GestureSource` | `TouchGesture.Tap()`, `TouchGesture.Swipe()` |
-| Contrôle virtuel | `VirtualSource` | `VirtualJoystick('id')`, `VirtualButton('id')` |
-| Axe gyroscope | `GyroSource` | `GyroAxis.Roll`, `GyroAxis.Pitch` |
+| Source | Type | Donne | Exemple |
+|--------|------|-------|---------|
+| Touche clavier | `string` | bouton | `Keys.Space`, `'KeyW'`, `'ArrowUp'` |
+| Bouton souris | `number` | bouton | `0` (gauche), `1` (milieu), `2` (droit) |
+| Bouton manette | `number` | bouton | `GamepadButtons.South` (0), `GamepadButtons.East` (1) |
+| Stick de manette | `string` | deux axes | `GamepadStick.Left`, `GamepadStick.Right` |
+| Un axe d'un stick de manette | `string` | un axe | `GamepadStick.LeftX`, `LeftY`, `RightX`, `RightY` |
+| Composite 2D | `CompositeSource` | deux axes | `Composite2D({ up, down, left, right })` |
+| Composite 1D | `Composite1DSource` | un axe | `Composite({ negative, positive })` |
+| Delta souris | `MouseDeltaSource` | deux axes | `MouseDelta()` |
+| Molette souris | `MouseWheelSource` | un axe | `MouseWheel()` |
+| Geste tactile | `GestureSource` | bouton | `TouchGesture.Tap()`, `TouchGesture.Swipe()` |
+| Geste à deux doigts | `GestureSource` | un axe | `TouchGesture.Pinch()`, `TouchGesture.Rotate()` |
+| Bouton à l'écran | `VirtualSource` | bouton | `VirtualButton('id')` |
+| Joystick à l'écran | `VirtualSource` | deux axes | `VirtualJoystick('id')` |
+| Un axe d'un joystick à l'écran | `VirtualSource` | un axe | `VirtualJoystick('id', { axis: 'x' })` |
+| Axe gyroscope | `string` | un axe | `GyroAxis.Roll`, `GyroAxis.Pitch`, `GyroAxis.Yaw` |
+| Vitesse de rotation | `string` | deux axes | `GyroAxis.RotationRate` |
+
+Une action `axis1d` prend une source d'un axe, ou un bouton (0 ou 1). Une source de deux axes est une erreur de type dans `bind()`. Le chargement de `gwen.config.ts` et un build de développement la refusent aussi, avec l'action, la source et ce qu'il faut lier :
+
+```ts
+bind(Steer, VirtualJoystick('stick', { axis: 'x' })) // gauche ou droite, de -1 à 1
+bind(Steer, GamepadStick.LeftX)                      // et non GamepadStick.Left
+```
+
+`axis: 'x'` est la part horizontale du joystick : en diagonale, elle est sous 1.
 
 ### BindingOptions
 

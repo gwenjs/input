@@ -99,6 +99,7 @@
       "GyroAxisId",
       "GyroState",
       "GyroVelocity",
+      "InputContextDef",
       "InputCutFeature",
       "InputDebugAPI",
       "InputDebugSnapshot",
@@ -130,7 +131,9 @@
     "values": [
       "default"
     ],
-    "types": []
+    "types": [
+      "InputModuleConfig"
+    ]
   },
   "./processors": {
     "values": [

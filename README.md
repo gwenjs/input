@@ -288,7 +288,7 @@ playback.onComplete(() => backToMenu())
 
 ## Public API Reference
 
-Exports of the package root that the sections above do not cover, grouped by role. `public-api.snap.json` is checked in CI by `gwen-conformance`, which requires every snapshot name to appear in this README.
+Exports of the package root, and of `@gwenjs/input/module` where a row says so, that the sections above do not cover, grouped by role. `public-api.snap.json` is checked in CI by `gwen-conformance`, which requires every snapshot name to appear in this README.
 
 ### Hooks
 
@@ -304,6 +304,7 @@ Exports of the package root that the sections above do not cover, grouped by rol
 | `PlayerInput` | One player: context stack, device assignment, action evaluation, rebinding, binding snapshots |
 | `InputRecorder`, `InputPlayback` | Capture a delta-encoded recording, and replay it over the live input |
 | `InputPluginConfig` | Options accepted by `InputPlugin()`, all optional |
+| `InputModuleConfig` | Options accepted by `input()` in `gwen.config.ts`, from `@gwenjs/input/module` |
 | `PointerState` | Value returned by `usePointer()`: mouse or touch, whichever is active |
 
 ### Devices
@@ -338,6 +339,7 @@ Exports of the package root that the sections above do not cover, grouped by rol
 |---|---|
 | `ActionType`, `ActionState`, `Axis1DActionState` | Action kinds and their per-frame state |
 | `ActionSchemaEntry`, `ActionSchemaMap`, `InputSchemaResult`, `RefsFromSchema` | Types of `defineInputSchema` input and result |
+| `InputContextDef` | What `defineInputContext` returns: name, priority and bindings |
 | `BindingSource`, `BindingEntry`, `BindingOptions`, `BindingsSnapshot` | Binding declarations and the serialisable snapshot of overrides |
 | `RemappableAction`, `AccessibilityProfile` | Data for rebinding screens, and a named `BindingsSnapshot` preset |
 

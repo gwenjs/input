@@ -91,6 +91,8 @@ export default defineConfig({
 
 `defaultActiveContexts` lists which contexts are active from frame 1. If omitted, every declared context is active. A name that is not in `contexts` is a TypeScript error, and the config load fails on `defaultActiveContexts.<i>`.
 
+A package that calls `input()` for the game types its options with `InputModuleConfig`, from `@gwenjs/input/module`.
+
 No context is added at runtime: declare them all, then activate them per player with `player.activateContext(name)`.
 
 ## defineInputSchema for multi-context schemas

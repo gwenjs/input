@@ -72,7 +72,7 @@ bind(Sprint, Keys.ShiftLeft, { interactions: [Hold({ holdTime: 0.1 })] })
 | Source | Type | Gives | Example |
 |--------|------|-------|---------|
 | Keyboard key | `string` | button | `Keys.Space`, `'KeyW'`, `'ArrowUp'` |
-| Mouse button | `number` | button | `0` (left), `1` (middle), `2` (right) |
+| Mouse button | `string` | button | `MouseButton.Left`, `Middle`, `Right`, `Back`, `Forward` |
 | Gamepad button | `number` | button | `GamepadButtons.South` (0), `GamepadButtons.East` (1) |
 | Gamepad stick | `string` | two axes | `GamepadStick.Left`, `GamepadStick.Right` |
 | One axis of a gamepad stick | `string` | one axis | `GamepadStick.LeftX`, `LeftY`, `RightX`, `RightY` |
@@ -87,6 +87,8 @@ bind(Sprint, Keys.ShiftLeft, { interactions: [Hold({ holdTime: 0.1 })] })
 | One axis of an on-screen joystick | `VirtualSource` | one axis | `VirtualJoystick('id', { axis: 'x' })` |
 | Gyro axis | `string` | one axis | `GyroAxis.Roll`, `GyroAxis.Pitch`, `GyroAxis.Yaw` |
 | Gyro rotation rate | `string` | two axes | `GyroAxis.RotationRate` |
+
+A plain number is always a gamepad button: `bind(Attack, 0)` answers to `GamepadButtons.South`, never to a click. For the mouse, write `bind(Attack, MouseButton.Left)`.
 
 An `axis1d` action takes a source of one axis, or a button (0 or 1). A source of two axes is a type error, in `bind()` and in `defineInputSchema()`. The load of `gwen.config.ts` and a dev build refuse it too, with the action, the source and what to bind:
 

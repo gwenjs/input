@@ -3,8 +3,10 @@ import type {
   CompositeSource,
   Composite1DSource,
   GestureSource,
+  InteractionDescriptor,
   VirtualSource,
 } from "../contexts/binding.js";
+import { isMouseButton, mouseButtonIndex } from "../contexts/mouse-sources.js";
 import type { KeyboardDevice } from "../devices/keyboard.js";
 import type { MouseDevice } from "../devices/mouse.js";
 import type { GamepadDevice } from "../devices/gamepad.js";
@@ -50,7 +52,8 @@ export function isPulse(source: BindingSource): source is GestureSource {
 }
 
 /**
- * `true` when a key source went down and up between two frames (see `ButtonStateMachine.both`).
+ * `true` when a key or a mouse button went down and up between two frames (see
+ * `ButtonStateMachine.both`).
  * Its value this frame is where the key ended; the two edges are read from here.
  */
 export function pressedAndReleased(source: BindingSource, devices: DeviceSet): boolean {
@@ -62,7 +65,28 @@ export function pressedAndReleased(source: BindingSource, devices: DeviceSet): b
       (devices.virtualControls?.machine.both.has(source.id) ?? false)
     );
   }
+  if (isMouseButton(source)) return devices.mouse.buttons.both.has(mouseButtonIndex(source));
   return typeof source === "string" && devices.keyboard.machine.both.has(source);
+}
+
+/** One key or button of a composite: 1 when it is down. */
+const part = (source: string, devices: DeviceSet, slot: number): number =>
+  resolveSource(source, devices, slot) === true ? 1 : 0;
+
+/** `true` when every key and button of an `AllOf` is down, and for any other interaction. */
+export function chordHeld(
+  interaction: InteractionDescriptor,
+  devices: DeviceSet,
+  slot: number,
+): boolean {
+  const keys: unknown = interaction.keys;
+  if (interaction._type !== "allof" || !Array.isArray(keys)) return true;
+  const chord: readonly unknown[] = keys;
+  return chord.every(
+    (key) =>
+      (typeof key === "number" || typeof key === "string") &&
+      resolveSource(key, devices, slot) === true,
+  );
 }
 
 /**
@@ -115,8 +139,9 @@ export function resolveSource(
           ? { x: devices.gyro.rotationRate.beta, y: devices.gyro.rotationRate.gamma }
           : ZERO_2D;
 
-      // Everything else: treat as a keyboard key code
+      // A mouse button, or a keyboard key code
       default:
+        if (isMouseButton(source)) return devices.mouse.isButtonPressed(source);
         return devices.keyboard.isPressed(source);
     }
   }
@@ -132,21 +157,14 @@ export function resolveSource(
       case "composite2d": {
         const s = source as CompositeSource;
         return {
-          x:
-            (devices.keyboard.isPressed(s.right) ? 1 : 0) -
-            (devices.keyboard.isPressed(s.left) ? 1 : 0),
-          y:
-            (devices.keyboard.isPressed(s.down) ? 1 : 0) -
-            (devices.keyboard.isPressed(s.up) ? 1 : 0),
+          x: part(s.right, devices, gamepadSlot) - part(s.left, devices, gamepadSlot),
+          y: part(s.down, devices, gamepadSlot) - part(s.up, devices, gamepadSlot),
         };
       }
 
       case "composite1d": {
         const s = source as Composite1DSource;
-        return (
-          (devices.keyboard.isPressed(s.positive) ? 1 : 0) -
-          (devices.keyboard.isPressed(s.negative) ? 1 : 0)
-        );
+        return part(s.positive, devices, gamepadSlot) - part(s.negative, devices, gamepadSlot);
       }
 
       case "mouse:delta":

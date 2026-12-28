@@ -113,20 +113,20 @@ Efface tous les overrides de bindings du joueur, restaurant les valeurs par déf
 ### captureNextInput
 
 ```ts
-captureNextInput(options?: { timeoutMs?: number }): Promise<BindingSource | null>
+captureNextInput(options?: { timeout?: number }): Promise<BindingSource | null>
 ```
 
-Attend le prochain événement d'entrée physique et le retourne comme `BindingSource`. Retourne `null` en cas de timeout.
+Attend la prochaine touche, le prochain bouton de souris ou de manette, et le retourne comme `BindingSource` : un clic donne `MouseButton.Left`, un bouton de manette donne son numéro. Retourne `null` en cas de timeout.
 
 | Paramètre | Type | Description |
 |-----------|------|-------------|
-| `options.timeoutMs` | `number` | Millisecondes d'attente avant de résoudre `null`. Défaut : `5000`. |
+| `options.timeout` | `number` | Millisecondes d'attente avant de résoudre `null`. Défaut : `5000`. |
 
-Utile pour implémenter une UI « appuyez sur une touche pour remapper » :
+Utile pour implémenter une UI « appuyez sur une touche pour remapper ». Comparez avec `null` : le premier bouton de manette vaut `0`.
 
 ```ts
-const source = await player.captureNextInput({ timeoutMs: 5000 })
-if (source) player.rebind(Jump, 0, source)
+const source = await player.captureNextInput({ timeout: 5000 })
+if (source !== null) player.rebind(Jump, 0, source)
 ```
 
 ## Import/export des bindings

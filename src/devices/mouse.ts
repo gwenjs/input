@@ -13,6 +13,7 @@
 
 import type { InputDevice } from "./index.js";
 import { ButtonStateMachine } from "./button-state-machine.js";
+import { mouseButtonIndex, type MouseButtonSource } from "../contexts/mouse-sources.js";
 
 export type MouseButtonState = "idle" | "justPressed" | "held" | "justReleased";
 
@@ -145,36 +146,36 @@ export class MouseDevice implements InputDevice {
 
   /**
    * Get the 4-state value for a mouse button.
-   * @param btn Button index (0 = left, 1 = middle, 2 = right)
+   * @param btn `MouseButton.*`, or its number (0 = left, 1 = middle, 2 = right)
    */
-  getButtonState(btn: number): MouseButtonState {
-    return this.buttons.getState(btn);
+  getButtonState(btn: number | MouseButtonSource): MouseButtonState {
+    return this.buttons.getState(mouseButtonIndex(btn));
   }
 
   /**
    * Returns `true` only on the first frame the button is pressed. A button pressed and released
    * between two frames is just pressed for that frame, and `getButtonState` says `justReleased`.
-   * @param btn Button index
+   * @param btn `MouseButton.*`, or its number
    */
-  isButtonJustPressed(btn: number): boolean {
-    return this.buttons.wasPressed(btn);
+  isButtonJustPressed(btn: number | MouseButtonSource): boolean {
+    return this.buttons.wasPressed(mouseButtonIndex(btn));
   }
 
   /**
    * Returns `true` on every frame the button is down (`justPressed` or `held`).
-   * @param btn Button index
+   * @param btn `MouseButton.*`, or its number
    */
-  isButtonPressed(btn: number): boolean {
-    const s = this.buttons.getState(btn);
+  isButtonPressed(btn: number | MouseButtonSource): boolean {
+    const s = this.buttons.getState(mouseButtonIndex(btn));
     return s === "justPressed" || s === "held";
   }
 
   /**
    * Returns `true` only on the first frame after the button is released.
-   * @param btn Button index
+   * @param btn `MouseButton.*`, or its number
    */
-  isButtonJustReleased(btn: number): boolean {
-    return this.buttons.wasReleased(btn);
+  isButtonJustReleased(btn: number | MouseButtonSource): boolean {
+    return this.buttons.wasReleased(mouseButtonIndex(btn));
   }
 
   /**

@@ -75,6 +75,8 @@ mouse.getButtonState(0)   // 'idle' | 'justPressed' | 'held' | 'justReleased'
 
 Un bouton enfoncé puis relâché entre deux frames suit la même règle qu'une touche : `isButtonJustPressed(0)` et `isButtonJustReleased(0)` sont tous deux `true`, et `getButtonState(0)` dit `'justReleased'`.
 
+Ces méthodes prennent le numéro du bouton ou `MouseButton.Left`, `Middle`, `Right`, `Back`, `Forward`. Une action ne prend que la seconde forme : `bind(Attack, MouseButton.Left)`. Un nombre seul dans `bind()` est un bouton de manette.
+
 ## GamepadDevice
 
 Encapsule l'API Web Gamepad avec un snapshot par frame. `navigator.getGamepads()` est appelé une fois par frame ; les états des boutons sont comparés entre frames pour la détection des fronts.

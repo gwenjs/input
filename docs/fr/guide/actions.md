@@ -72,7 +72,7 @@ bind(Sprint, Keys.ShiftLeft, { interactions: [Hold({ holdTime: 0.1 })] })
 | Source | Type | Donne | Exemple |
 |--------|------|-------|---------|
 | Touche clavier | `string` | bouton | `Keys.Space`, `'KeyW'`, `'ArrowUp'` |
-| Bouton souris | `number` | bouton | `0` (gauche), `1` (milieu), `2` (droit) |
+| Bouton souris | `string` | bouton | `MouseButton.Left`, `Middle`, `Right`, `Back`, `Forward` |
 | Bouton manette | `number` | bouton | `GamepadButtons.South` (0), `GamepadButtons.East` (1) |
 | Stick de manette | `string` | deux axes | `GamepadStick.Left`, `GamepadStick.Right` |
 | Un axe d'un stick de manette | `string` | un axe | `GamepadStick.LeftX`, `LeftY`, `RightX`, `RightY` |
@@ -87,6 +87,8 @@ bind(Sprint, Keys.ShiftLeft, { interactions: [Hold({ holdTime: 0.1 })] })
 | Un axe d'un joystick à l'écran | `VirtualSource` | un axe | `VirtualJoystick('id', { axis: 'x' })` |
 | Axe gyroscope | `string` | un axe | `GyroAxis.Roll`, `GyroAxis.Pitch`, `GyroAxis.Yaw` |
 | Vitesse de rotation | `string` | deux axes | `GyroAxis.RotationRate` |
+
+Un nombre seul est toujours un bouton de manette : `bind(Attack, 0)` répond à `GamepadButtons.South`, jamais à un clic. Pour la souris, écrivez `bind(Attack, MouseButton.Left)`.
 
 Une action `axis1d` prend une source d'un axe, ou un bouton (0 ou 1). Une source de deux axes est une erreur de type, dans `bind()` et dans `defineInputSchema()`. Le chargement de `gwen.config.ts` et un build de développement la refusent aussi, avec l'action, la source et ce qu'il faut lier :
 

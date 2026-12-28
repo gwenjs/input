@@ -12,7 +12,7 @@ import type { GwenScopeState, IGwenScope } from "@gwenjs/schema";
 import type { BindingEntry } from "../contexts/binding.js";
 import type { ButtonStateMachine } from "../devices/button-state-machine.js";
 import type { ActionRef, ActionType } from "../types.js";
-import { resolveSource } from "./binding-resolver.js";
+import { chordHeld, resolveSource } from "./binding-resolver.js";
 import type { PlayerInput } from "./player-input.js";
 
 // Build flags set by `gwen:features`. No define (tests, a plain bundler) means on.
@@ -37,18 +37,7 @@ function rawPressed(player: PlayerInput, entry: BindingEntry, slot: number): boo
         ? processed !== 0
         : Math.sqrt(processed.x ** 2 + processed.y ** 2) > 0;
   if (!down) return false;
-  for (const interaction of entry.interactions) {
-    const keys: unknown = interaction.keys;
-    if (interaction._type !== "allof" || !Array.isArray(keys)) continue;
-    const chord: readonly unknown[] = keys;
-    const all = chord.every((k) =>
-      typeof k === "number"
-        ? (devices.gamepad?.isButtonPressed(slot, k) ?? false)
-        : typeof k === "string" && devices.keyboard.isPressed(k),
-    );
-    if (!all) return false;
-  }
-  return true;
+  return entry.interactions.every((interaction) => chordHeld(interaction, devices, slot));
 }
 
 /**

@@ -1,5 +1,11 @@
 import type { InputContext } from "../contexts/input-context.js";
 import type { BindingEntry, BindingSource } from "../contexts/binding.js";
+import {
+  isMouseButton,
+  mouseButtonIndex,
+  mouseButtonName,
+  mouseButtonSource,
+} from "../contexts/mouse-sources.js";
 import type {
   ActionRef,
   ActionType,
@@ -11,6 +17,7 @@ import type {
 import { ProcessorPipeline } from "../processors/pipeline.js";
 import { InteractionPipeline, type InteractionResult } from "../interactions/pipeline.js";
 import {
+  chordHeld,
   isPulse,
   pressedAndReleased,
   resolveSource,
@@ -305,7 +312,7 @@ export class PlayerInput {
         const resolve = this._captureResolve;
         this._captureResolve = null;
         this._captureTimeoutMs = null;
-        resolve(justPressedBtns[0]);
+        resolve(mouseButtonSource(justPressedBtns[0]));
         return;
       }
 
@@ -734,18 +741,10 @@ export class PlayerInput {
 
       // AllOf: all specified keys must be held simultaneously
       for (const interaction of entry.interactions) {
-        if (interaction._type === "allof") {
-          const keys = interaction.keys as Array<string | number>;
-          const allPressed = keys.every((k) =>
-            typeof k === "number"
-              ? (this._devices.gamepad?.isButtonPressed(slot, k) ?? false)
-              : this._devices.keyboard.isPressed(k),
-          );
-          if (!allPressed) {
-            rawPressed = false;
-            both = false;
-            break;
-          }
+        if (!chordHeld(interaction, this._devices, slot)) {
+          rawPressed = false;
+          both = false;
+          break;
         }
       }
 
@@ -941,6 +940,10 @@ export class PlayerInput {
  * @returns A short label string, e.g. `"Space"`, `"Button 0 (Gamepad)"`, `"Tap (Touch)"`.
  */
 function _getSourceDisplayName(source: BindingSource): string {
+  if (isMouseButton(source)) {
+    const name = mouseButtonName(source);
+    return name ? `${name} Button (Mouse)` : `Button ${mouseButtonIndex(source)} (Mouse)`;
+  }
   if (typeof source === "string") return source;
   if (typeof source === "number") return `Button ${source} (Gamepad)`;
   if (source && typeof source === "object") {

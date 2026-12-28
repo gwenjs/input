@@ -17,7 +17,7 @@ describe("package.json", () => {
   });
 
   it("peers @gwenjs/schema, which the augmentation targets", () => {
-    expect(manifest.peerDependencies?.["@gwenjs/schema"]).toBe("^0.1.1");
+    expect(manifest.peerDependencies?.["@gwenjs/schema"]).toBe("^1.0.0-alpha.0");
   });
 
   it("lists no @gwenjs package in dependencies", () => {

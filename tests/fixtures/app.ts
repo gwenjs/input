@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { gwen } from "@gwenjs/vite";
-import { build } from "vite";
+import { build, type Plugin } from "vite";
 
 export const root = path.resolve(import.meta.dirname, "../..");
 const opened: string[] = [];
@@ -34,6 +34,9 @@ export function linkInput(dir: string): void {
 export interface App {
   /** The `modules` of `gwen.config.ts`, as code. `input` is the input module. */
   readonly modules?: string;
+  /** Lines before the config object, and more of its fields. */
+  readonly config?: string;
+  readonly more?: string;
   /** Lines before the body of the one system of the game, then the body. */
   readonly imports?: string;
   readonly body?: string;
@@ -41,11 +44,18 @@ export interface App {
 }
 
 /** A game with one system. */
-export function writeApp({ modules = "", imports = "", body = "", files = {} }: App): string {
+export function writeApp({
+  modules = "",
+  config = "",
+  more = "",
+  imports = "",
+  body = "",
+  files = {},
+}: App): string {
   const dir = writeFolder({
     "package.json": `{ "name": "fixture-app", "private": true, "type": "module" }\n`,
     "index.html": `<!doctype html>\n<html><body><script type="module" src="/@gwenjs/gwen-entry"></script></body></html>\n`,
-    "gwen.config.ts": `import input from "@gwenjs/input/module";\nvoid input;\n\nexport default {\n  modules: [${modules}],\n  engine: { variant: "light", maxEntities: 64 },\n};\n`,
+    "gwen.config.ts": `import input from "@gwenjs/input/module";\nvoid input;\n${config}\nexport default {\n  modules: [${modules}],\n  engine: { variant: "light", maxEntities: 64 },\n  ${more}\n};\n`,
     "src/plugins/game.ts": `import { definePlugin } from "@gwenjs/kit/plugin";\nimport { Game } from "../systems/Game";\nexport default definePlugin(() => ({ name: "fixture:game", setup: (engine) => engine.use(Game()) }));\n`,
     "src/systems/Game.ts": `import { defineSystem } from "@gwenjs/core/system";\n${imports}\n\nexport const Game = defineSystem("Game", () => {\n  ${body}\n});\n`,
     ...files,
@@ -55,13 +65,17 @@ export function writeApp({ modules = "", imports = "", body = "", files = {} }: 
 }
 
 /** The JavaScript `gwen build` gives for the game in `dir`. */
-export async function buildApp(dir: string, mode = "production"): Promise<string> {
+export async function buildApp(
+  dir: string,
+  mode = "production",
+  plugins: Plugin[] = [],
+): Promise<string> {
   const result = await build({
     root: dir,
     mode,
     configFile: false,
     logLevel: "silent",
-    plugins: [gwen()],
+    plugins: [gwen(), ...plugins],
     build: { write: false },
   });
   const outputs = Array.isArray(result) ? result : "output" in result ? [result] : [];

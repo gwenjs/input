@@ -11,10 +11,10 @@ import {
   TouchGesture,
   VirtualButton,
 } from "../src/index.js";
-import type { ActionRef, InputPluginConfig } from "../src/index.js";
+import type { ActionRef, InputContextDef } from "../src/index.js";
 import { A, closeWorlds, frame, openWorld, read, touchEvent } from "./fixtures/touch-world.js";
 
-type Context = NonNullable<InputPluginConfig["contexts"]>[number];
+type Context = InputContextDef;
 
 const pages: Record<string, string> = import.meta.glob(
   ["../docs/guide/devices.md", "../docs/fr/guide/devices.md"],

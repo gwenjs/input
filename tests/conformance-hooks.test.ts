@@ -14,7 +14,7 @@ const engines: GwenEngine[] = [];
 
 /** Installs the plugin and asserts the install resolved: a rejection is a failed assertion. */
 async function install(engine: GwenEngine, config: InputPluginConfig): Promise<void> {
-  const outcome = await engine.use(InputPlugin({ contexts: [gameplay], ...config })).then(
+  const outcome = await engine.use(InputPlugin({ contexts: { gameplay }, ...config })).then(
     () => ({ installed: true as const }),
     (error: unknown) => ({ installed: false as const, error }),
   );

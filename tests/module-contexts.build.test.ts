@@ -224,37 +224,48 @@ describe("contexts by name in input({ contexts }) (gwenjs/input#59)", () => {
     expect(message).toContain('a context named "pause", its key, received "menu"');
   });
 
+  it("two contexts under the key of each other fail the config load, each with its key", async () => {
+    const message = await loadError(`{ contexts: { menu: gameplay, gameplay: menu } }`);
+    expect(message).toContain('a context named "menu", its key, received "gameplay"');
+    expect(message).toContain('a context named "gameplay", its key, received "menu"');
+  });
+
   it("a list fails the config load and the error shows the record", async () => {
     const message = await loadError(`{ contexts: [gameplay, menu] }`);
     expect(message).toContain('"modules.0.contexts" expected a record by name');
     expect(message).toContain("contexts: { menu: MenuContext }");
   });
 
-  it.each([
-    {
-      form: "a record",
-      contexts: { menu, pause: kitMenu },
-      path: "contexts.pause",
-      holder: "menu",
-    },
-    { form: "a list", contexts: [menu, kitMenu], path: "contexts.1", holder: "0" },
-  ])(
-    "engine.use(InputPlugin()) refuses two contexts with one name in $form",
-    async ({ contexts, path: at, holder }) => {
-      const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
-      opened.push(handle);
-      const plugin = InputPlugin({ contexts, eventTarget: new EventTarget() });
-      const error: unknown = await handle.engine.use(plugin).then(
-        () => "used",
-        (reason: unknown) => reason,
-      );
-      const message = error instanceof Error ? error.message : String(error);
-      expect(message).toContain(
-        `"${at}" expected one context named "menu", contexts.${holder} has this name`,
-      );
+  /** The message of `engine.use(InputPlugin({ contexts }))`, `"used"` when it is accepted. */
+  async function useError(contexts: unknown): Promise<string> {
+    const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
+    opened.push(handle);
+    // From JavaScript: the types refuse a list.
+    const options: InputPluginConfig = { eventTarget: new EventTarget() };
+    Object.assign(options, { contexts });
+    return handle.engine.use(InputPlugin(options)).then(
+      () => "used",
+      (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)),
+    );
+  }
+
+  it("engine.use(InputPlugin()) refuses two contexts with one name", async () => {
+    const message = await useError({ menu, pause: kitMenu });
+    expect(message).toContain(
+      '"contexts.pause" expected one context named "menu", contexts.menu has this name',
+    );
+    expect(message).toContain("CORE:PLUGIN_OPTIONS_INVALID");
+  });
+
+  it("engine.use(InputPlugin()) refuses a list, empty or not, and the error shows the record", async () => {
+    expect(await useError({ menu })).toBe("used");
+    for (const list of [[menu], []]) {
+      const message = await useError(list);
+      expect(message).toContain('"contexts" expected a record by name');
+      expect(message).toContain("contexts: { menu: MenuContext }");
       expect(message).toContain("CORE:PLUGIN_OPTIONS_INVALID");
-    },
-  );
+    }
+  });
 });
 
 describe("an unknown context in defaultActiveContexts", () => {

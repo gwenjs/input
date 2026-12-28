@@ -79,7 +79,7 @@ export async function openWorld(options: WorldOptions = {}): Promise<World> {
   }));
   await engine.use(
     InputPlugin({
-      contexts,
+      contexts: Object.fromEntries(contexts.map((context) => [context.name, context])),
       defaultActiveContexts: contexts.map((c) => c.name),
       eventTarget: target,
       lockHeldOnSceneChange: options.mode ?? "actions",

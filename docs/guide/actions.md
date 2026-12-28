@@ -138,7 +138,7 @@ export const { actions, context: GameplayContext } = defineInputSchema('gameplay
 // actions.Move : ActionRef<'axis2d'>  ✅
 ```
 
-The returned `actions` object contains fully typed `ActionRef<T>` — the literal type is preserved through TypeScript's const generic inference. Pass `context` to `InputPlugin({ contexts: [...] })`.
+The returned `actions` object contains fully typed `ActionRef<T>` — the literal type is preserved through TypeScript's const generic inference. Pass `context` under its name to `InputPlugin({ contexts: { gameplay: GameplayContext } })`.
 
 ## Reading action state
 

@@ -11,8 +11,9 @@
 
 import { defineGwenModule, type GwenModule, type GwenModuleCall } from "@gwenjs/kit/module";
 import { deviceOf } from "./contexts/binding.js";
+import { contextList } from "./contexts/define-input-context.js";
 import type { InputModuleConfig } from "./plugin/config.js";
-import { inputProvides, validateInputOptions } from "./plugin/provides.js";
+import { inputProvides, validateModuleOptions } from "./plugin/provides.js";
 
 export type { InputModuleConfig } from "./plugin/config.js";
 
@@ -31,7 +32,7 @@ const DEVICE_FEATURES = {
 const input = /* @__PURE__ */ defineGwenModule<InputModuleConfig>({
   meta: { name: "@gwenjs/input", configKey: "input" },
   defaults: { players: 1, devOverlay: false },
-  validate: validateInputOptions,
+  validate: validateModuleOptions,
   // The module owns the five flags. A feature no rule matches is off: its device is cut.
   features: [
     {
@@ -91,7 +92,7 @@ const input = /* @__PURE__ */ defineGwenModule<InputModuleConfig>({
     }
     // The rules above read the game code, and `gwen.config.ts` is not game code: the devices its
     // contexts bind are named here.
-    for (const { bindings } of options.contexts ?? []) {
+    for (const { bindings } of contextList(options.contexts)) {
       for (const { source } of bindings) {
         const device = deviceOf(source);
         if (device !== undefined) kit.useFeature(DEVICE_FEATURES[device]);

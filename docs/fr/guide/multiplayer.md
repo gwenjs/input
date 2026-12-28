@@ -14,7 +14,7 @@ export default defineConfig({
   modules: [
     input({
       players: 2, // 1 à 4 joueurs
-      contexts: [GameplayContext],
+      contexts: { gameplay: GameplayContext },
       defaultActiveContexts: ['gameplay'],
     }),
   ],

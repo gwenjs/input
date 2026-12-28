@@ -71,7 +71,7 @@ This means a menu context can override gameplay inputs without you needing to de
 
 ## Registering contexts
 
-Contexts are declared once, in `input({ contexts })` of `gwen.config.ts`. A context is JSON data: its actions are known by name.
+Contexts are declared once, by name, in `input({ contexts })` of `gwen.config.ts`. The key is the name of the context: another key, or two contexts with one name, is an error that names them. A context is JSON data: its actions are known by name.
 
 ### In gwen.config.ts
 
@@ -82,7 +82,11 @@ import input from '@gwenjs/input/module'
 export default defineConfig({
   modules: [
     input({
-      contexts: [GameplayContext, MenuContext, CutsceneContext],
+      contexts: {
+        gameplay: GameplayContext,
+        menu: MenuContext,
+        cutscene: CutsceneContext,
+      },
       defaultActiveContexts: ['gameplay'],
     }),
   ],
@@ -90,6 +94,23 @@ export default defineConfig({
 ```
 
 `defaultActiveContexts` lists which contexts are active from frame 1. If omitted, every declared context is active. A name that is not in `contexts` is a TypeScript error, and the config load fails on `defaultActiveContexts.<i>`.
+
+Write it as soon as you have more than one context. Without it, the gameplay context stays active behind an open menu or dialogue, and the hero still moves.
+
+### Contexts of a package
+
+A package exports its contexts under its own names. Spread them beside yours: both are registered, and the actions of both answer.
+
+```ts
+import { controls } from 'my-kit' // { platformer: PlatformerContext }
+
+input({
+  contexts: { menu: MenuContext, ...controls },
+  defaultActiveContexts: ['platformer'],
+})
+```
+
+Write your contexts before the spread. If the package also has a `menu`, TypeScript then reports yours as overwritten. After the spread, yours replaces it with no error, and so does a second package: when two spreads share a key, the last one wins. So a package gives its contexts names of its own, such as `platformer`, never `menu`.
 
 A package that calls `input()` for the game types its options with `InputModuleConfig`, from `@gwenjs/input/module`.
 

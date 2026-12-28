@@ -9,7 +9,7 @@ describe("the check of two-axis sources in a build (#57)", { timeout: 120_000 },
   it("is in a development build and not in a production build", async () => {
     const dir = writeApp({
       imports: `import { InputPlugin } from "@gwenjs/input";`,
-      body: `console.log(InputPlugin({ contexts: [] }));`,
+      body: `console.log(InputPlugin({ contexts: {} }));`,
     });
     const holds = async (mode: string): Promise<boolean> =>
       (await buildApp(dir, mode)).includes("one-axis source");

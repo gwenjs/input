@@ -55,27 +55,27 @@ describe("the devices bound in gwen.config.ts (#58)", { timeout: 120_000 }, () =
     ];
     const seen: Array<[string, string[]]> = [];
     for (const [binding] of cases)
-      seen.push([binding, (await built(`[context("pads", ${binding})]`)).on]);
+      seen.push([binding, (await built(`{ pads: context("pads", ${binding}) }`)).on]);
     expect(seen).toEqual(cases.map(([binding, device]) => [binding, [device]]));
   });
 
   it("a gamepad button in the second of two contexts keeps the gamepad, not touch nor gyroscope", async () => {
     const pads = `context("pads", bind(Jump, GamepadButtons.South))`;
-    expect((await built(`[keys, ${pads}]`)).on).toEqual(["inputGamepad"]);
+    expect((await built(`{ keys, pads: ${pads} }`)).on).toEqual(["inputGamepad"]);
   });
 
   it("an entry with no source, as defineInputSchema gives, does not stop the build", async () => {
     const raw = `{ name: "raw", priority: 0, bindings: [{ action: Jump }] }`;
-    expect((await built(`[${raw}, context("pads", bind(Jump, GamepadButtons.South))]`)).on).toEqual(
-      ["inputGamepad"],
-    );
+    expect(
+      (await built(`{ raw: ${raw}, pads: context("pads", bind(Jump, GamepadButtons.South)) }`)).on,
+    ).toEqual(["inputGamepad"]);
   });
 
   it("contexts with keys and the mouse only keep none, and the bundle has the size it had", async () => {
-    const auto = await built("[keys]");
+    const auto = await built("{ keys }");
     const off = Object.fromEntries(DEVICES.map((name) => [name, false]));
     // The four devices cut by hand. Its text also holds the `features` it was told.
-    const before = await built("[keys]", `features: ${JSON.stringify(off)},`);
+    const before = await built("{ keys }", `features: ${JSON.stringify(off)},`);
     const size = (code: string): number => code.replaceAll(/"?features"?:\{[^}]*\},?/g, "").length;
     expect({ on: auto.on, size: size(auto.code) }).toEqual({ on: [], size: size(before.code) });
     // Both sizes would hold the code of the module, which runs in the build only: it is not there.
@@ -83,7 +83,7 @@ describe("the devices bound in gwen.config.ts (#58)", { timeout: 120_000 }, () =
   });
 
   it("a device the config turns off and binds is an error, as when the game code uses it", async () => {
-    const pads = `[context("pads", bind(Jump, GamepadButtons.South))]`;
+    const pads = `{ pads: context("pads", bind(Jump, GamepadButtons.South)) }`;
     await expect(built(pads, "features: { inputGamepad: false },")).rejects.toThrow(
       /"@gwenjs\/input" needs the feature "inputGamepad", but features\.inputGamepad is false/,
     );

@@ -5,7 +5,7 @@ import { keys, pads } from "./src/controls";
 export default {
   modules: [
     input({
-      contexts: [keys, pads],
+      contexts: { keys, pads },
       touch: {
         forceVirtualControls: true,
         virtualButtons: [{ id: "fire", label: "F", position: { x: 80, y: 80 } }],

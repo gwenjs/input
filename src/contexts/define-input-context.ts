@@ -4,7 +4,7 @@ import type { BindingEntry } from "./binding.js";
  * An immutable definition of an input context.
  *
  * Created by `defineInputContext()` or returned by `defineInputSchema()`.
- * Declare instances in `input({ contexts })` of `gwen.config.ts`, or pass them to
+ * Declare instances by name in `input({ contexts })` of `gwen.config.ts`, or pass them to
  * `InputPlugin({ contexts })`. A context is JSON data: the config inlines it in the game.
  *
  * Input contexts are prioritized stacks: when multiple contexts are active,
@@ -24,6 +24,21 @@ export interface InputContextDef<Name extends string = string> {
    * Created via `bind(action, source, { processors?, interactions? })`.
    */
   readonly bindings: BindingEntry[];
+}
+
+/**
+ * Input contexts by name: the key is the name of the context, `{ menu: MenuContext }` for
+ * `defineInputContext("menu", ...)`. Several packages can each add their own.
+ */
+export type InputContexts<Name extends string = string> = {
+  readonly [Key in Name]: InputContextDef<Key>;
+};
+
+/** The contexts of a record, in the order of its keys. `InputPlugin` still takes a list. */
+export function contextList(
+  contexts: InputContexts | readonly InputContextDef[] | undefined,
+): readonly InputContextDef[] {
+  return Object.values(contexts ?? {});
 }
 
 /**

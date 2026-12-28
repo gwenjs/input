@@ -391,7 +391,7 @@ Exports of the package root, and of `@gwenjs/input/module` where a row says so, 
 ```typescript
 InputPlugin({
   players: 2,
-  contexts: [GameplayContext, MenuContext],
+  contexts: { gameplay: GameplayContext, menu: MenuContext },
   defaultActiveContexts: ['gameplay'],
   canvas: document.getElementById('game') as HTMLCanvasElement,
   touch: {

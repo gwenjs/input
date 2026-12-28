@@ -1,4 +1,8 @@
-import type { InputContextDef } from "../contexts/define-input-context.js";
+import {
+  contextList,
+  type InputContextDef,
+  type InputContexts,
+} from "../contexts/define-input-context.js";
 import type { BindingsSnapshot } from "../players/bindings-snapshot.js";
 import type { InputRecording } from "../recording/types.js";
 
@@ -76,8 +80,8 @@ export type AccessibilityProfile = BindingsSnapshot;
 export interface InputPluginConfig {
   /** Number of local players (1–4). Default: 1. */
   players?: number;
-  /** Input contexts to register globally on plugin setup. */
-  contexts?: InputContextDef[];
+  /** Input contexts to register globally on plugin setup, by name. A list still works in code. */
+  contexts?: InputContexts | readonly InputContextDef[];
   /** Context names to activate by default for player 0. Default: all registered contexts. */
   defaultActiveContexts?: string[];
   /** Canvas element for mouse/touch coordinate offset calculations. */
@@ -186,8 +190,8 @@ export interface InputModuleConfig<Name extends string = string> extends Pick<
   InputPluginConfig,
   "players" | "devOverlay" | "touch" | "gyro" | "clock"
 > {
-  /** Input contexts registered for every player. */
-  contexts?: InputContextDef<Name>[];
+  /** Input contexts registered for every player, by name: `{ menu: MenuContext }`. */
+  contexts?: InputContexts<Name>;
   /** Names of `contexts` active from frame 1 for every player. Default: every context. */
   defaultActiveContexts?: NoInfer<Name>[];
 }
@@ -198,7 +202,7 @@ export interface InputModuleConfig<Name extends string = string> extends Pick<
  */
 export interface NormalizedInputConfig {
   players: number;
-  contexts: InputContextDef[];
+  contexts: readonly InputContextDef[];
   defaultActiveContexts: string[] | null;
   canvas: HTMLCanvasElement | null;
   eventTarget: EventTarget;
@@ -265,7 +269,7 @@ export function normalizeConfig(config: InputPluginConfig): NormalizedInputConfi
 
   return {
     players,
-    contexts: config.contexts ?? [],
+    contexts: contextList(config.contexts),
     defaultActiveContexts: config.defaultActiveContexts ?? null,
     canvas: config.canvas ?? null,
     eventTarget:

@@ -17,8 +17,8 @@ export interface InputSchemaResult<S extends ActionSchemaMap> {
    */
   actions: RefsFromSchema<S>;
   /**
-   * The input context definition, ready to pass to `input({ contexts })` of `gwen.config.ts`
-   * or to `InputPlugin({ contexts })`.
+   * The input context definition, ready to pass under its name to `input({ contexts })` of
+   * `gwen.config.ts` or to `InputPlugin({ contexts })`.
    */
   context: InputContextDef;
 }

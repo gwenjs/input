@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 /** The code of the docs (#46): the key names exist, an action is read inside the update. */
 import { describe, expect, it } from "vitest";
-import { Keys } from "../src/index.js";
+import { Keys, MouseButton } from "../src/index.js";
 
 const pages: Record<string, string> = import.meta.glob(
   ["../README.md", "../docs/{guide,api,fr}/**/*.md"],
@@ -53,6 +53,21 @@ describe("the examples of the docs (#46)", () => {
       }
     }
     expect(missing).toEqual([]);
+  });
+
+  it("the guide says that a plain number is a gamepad button, and names the mouse buttons (#64)", () => {
+    const rows = ["../docs/guide/actions.md", "../docs/fr/guide/actions.md"].map((page) =>
+      (pages[page] ?? "").split("\n").filter((line) => /^\| .*\| `number` \|/.test(line)),
+    );
+    expect(rows.map((found) => found.length)).toEqual([1, 1]);
+    expect(rows.flat().every((row) => row.includes("GamepadButtons.South"))).toBe(true);
+    expect(rows.flat().every((row) => !row.includes("MouseButton"))).toBe(true);
+    const names = Object.entries(pages).flatMap(([page, text]) =>
+      [...text.matchAll(/\bMouseButton\.(\w+)/g)].map((match) => `${page} ${match[1] ?? ""}`),
+    );
+    expect(names).toContain("../docs/guide/actions.md Left");
+    expect(names).toContain("../docs/fr/guide/actions.md Left");
+    expect(names.filter((name) => !((name.split(" ")[1] ?? "") in MouseButton))).toEqual([]);
   });
 
   it("an action state is read inside onUpdate, not once outside it", () => {

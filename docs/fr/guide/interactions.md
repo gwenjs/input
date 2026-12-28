@@ -154,7 +154,7 @@ bind(ToutSelectionner, Keys.A, {
 })
 ```
 
-La touche du binding (`Keys.Z`) est le déclencheur principal ; les touches passées à `AllOf` sont les modificateurs requis.
+La touche du binding (`Keys.Z`) est le déclencheur principal ; les touches passées à `AllOf` sont les modificateurs requis. Un bouton de souris marche aussi : `[AllOf(MouseButton.Right), Press()]`.
 
 ---
 

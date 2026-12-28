@@ -75,6 +75,8 @@ mouse.getButtonState(0)   // 'idle' | 'justPressed' | 'held' | 'justReleased'
 
 A button pressed and released between two frames follows the same rule as a key: `isButtonJustPressed(0)` and `isButtonJustReleased(0)` are both `true`, and `getButtonState(0)` says `'justReleased'`.
 
+These methods take the number of the button or `MouseButton.Left`, `Middle`, `Right`, `Back`, `Forward`. An action takes only the second form: `bind(Attack, MouseButton.Left)`. A plain number in `bind()` is a gamepad button.
+
 ## GamepadDevice
 
 Wraps the Web Gamepad API with per-frame snapshotting. `navigator.getGamepads()` is called once per frame; button states are compared between frames for edge detection.

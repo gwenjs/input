@@ -1,13 +1,39 @@
 import type { MouseDeltaSource, MouseWheelSource } from "./binding.js";
 
-/** Mouse button indices. */
+/**
+ * The mouse buttons, as binding sources. `useMouse()` takes them too, or the number of the DOM
+ * (0 is the left button). In a binding, a plain number is a gamepad button.
+ *
+ * @example
+ * ```typescript
+ * bind(Attack, MouseButton.Left)
+ * ```
+ */
 export const MouseButton = {
-  Left: 0,
-  Middle: 1,
-  Right: 2,
-  Back: 3,
-  Forward: 4,
+  Left: "mouse:button:0",
+  Middle: "mouse:button:1",
+  Right: "mouse:button:2",
+  Back: "mouse:button:3",
+  Forward: "mouse:button:4",
 } as const;
+
+const PREFIX = "mouse:button:";
+/** A mouse button as a binding source. A mouse can have more than the five of `MouseButton`. */
+export type MouseButtonSource = `${typeof PREFIX}${number}`;
+
+/** The source of the button the DOM numbers `button`. */
+export const mouseButtonSource = (button: number): MouseButtonSource => `${PREFIX}${button}`;
+
+export const isMouseButton = (source: unknown): source is MouseButtonSource =>
+  typeof source === "string" && source.startsWith(PREFIX);
+
+/** The DOM number of a mouse button. */
+export const mouseButtonIndex = (button: number | MouseButtonSource): number =>
+  typeof button === "number" ? button : Number(button.slice(PREFIX.length));
+
+/** `"Left"` for `MouseButton.Left`, `undefined` for a button with no name. */
+export const mouseButtonName = (source: MouseButtonSource): string | undefined =>
+  Object.entries(MouseButton).find(([, value]) => value === source)?.[0];
 
 /**
  * Creates a mouse movement delta source → `axis2d`.

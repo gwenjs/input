@@ -323,7 +323,7 @@ Exports of the package root, and of `@gwenjs/input/module` where a row says so, 
 
 | Export | Description |
 |---|---|
-| `MouseButton`, `MouseDelta`, `MouseWheel` | Mouse button indices, movement delta source (axis2d) and wheel source (axis1d) |
+| `MouseButton`, `MouseDelta`, `MouseWheel` | Mouse button sources, movement delta source (axis2d) and wheel source (axis1d) |
 | `TouchGesture`, `MotionGesture` | Gesture sources for touch and for device motion |
 | `GyroAxis` | Gyroscope axis sources: roll, pitch, yaw (axis1d) and rotation rate (axis2d) |
 | `Composite` | Two keys (negative and positive) as one axis1d source |

@@ -28,9 +28,9 @@ export interface InteractionDescriptor {
  * gamepad stick identifier, touch gesture, virtual control, gyro axis, or
  * composite source.
  *
- * Primitive sources (strings and numbers) are bare constants from `Keys`,
- * `GamepadButtons`, `GamepadStick`, `GyroAxis`, etc. Composite and gesture
- * sources are objects created by factory functions.
+ * Primitive sources (strings and numbers) are bare constants from `Keys`, `MouseButton`,
+ * `GamepadButtons`, `GamepadStick`, `GyroAxis`, etc. A number is a gamepad button. Composite and
+ * gesture sources are objects created by factory functions.
  */
 export type BindingSource =
   | string

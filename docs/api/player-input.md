@@ -113,20 +113,20 @@ Clears all per-player binding overrides, restoring context defaults.
 ### captureNextInput
 
 ```ts
-captureNextInput(options?: { timeoutMs?: number }): Promise<BindingSource | null>
+captureNextInput(options?: { timeout?: number }): Promise<BindingSource | null>
 ```
 
-Waits for the next physical input event and returns it as a `BindingSource`. Returns `null` on timeout.
+Waits for the next key, mouse button or gamepad button and returns it as a `BindingSource`: a click gives `MouseButton.Left`, a gamepad button gives its number. Returns `null` on timeout.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `options.timeoutMs` | `number` | Milliseconds to wait before resolving `null`. Default: `5000`. |
+| `options.timeout` | `number` | Milliseconds to wait before resolving `null`. Default: `5000`. |
 
-Use this to implement a "press a key to rebind" UI:
+Use this to implement a "press a key to rebind" UI. Compare with `null`: the first gamepad button is `0`.
 
 ```ts
-const source = await player.captureNextInput({ timeoutMs: 5000 })
-if (source) player.rebind(Jump, 0, source)
+const source = await player.captureNextInput({ timeout: 5000 })
+if (source !== null) player.rebind(Jump, 0, source)
 ```
 
 ## Binding import/export

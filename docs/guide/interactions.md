@@ -154,7 +154,7 @@ bind(SelectAll, Keys.A, {
 })
 ```
 
-The bound key (`Keys.Z`) is the main trigger; the keys passed to `AllOf` are the required modifiers.
+The bound key (`Keys.Z`) is the main trigger; the keys passed to `AllOf` are the required modifiers. A mouse button works too: `[AllOf(MouseButton.Right), Press()]`.
 
 ---
 

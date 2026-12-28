@@ -10,6 +10,7 @@
  * @module
  */
 
+import { isMouseButton, mouseButtonIndex, mouseButtonName } from "../contexts/mouse-sources.js";
 import type { ActionType } from "../types.js";
 import type { PlayerInput } from "../players/player-input.js";
 import type { InputService, InputServiceDevices } from "../players/input-service.js";
@@ -278,6 +279,10 @@ function formatSource(source: unknown): string {
     if (source.startsWith("gyro:")) {
       const axis = source.slice("gyro:".length);
       return `GyroAxis.${axis.charAt(0).toUpperCase()}${axis.slice(1)}`;
+    }
+    if (isMouseButton(source)) {
+      const name = mouseButtonName(source);
+      return name ? `MouseButton.${name}` : `MouseButton[${mouseButtonIndex(source)}]`;
     }
     if (source.startsWith("mouse:delta")) return "MouseDelta";
     if (source.startsWith("mouse:wheel")) return "MouseWheel";

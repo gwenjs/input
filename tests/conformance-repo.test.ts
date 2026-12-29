@@ -17,6 +17,15 @@ describe("the repository runs the gwen conformance workflow", () => {
     expect(ci).toMatch(WORKFLOW);
   });
 
+  it("finds the gwen stack by commit with latest-run.mjs, never with gh run list", () => {
+    const lookups = ci.match(
+      /^ +run: node \.gwen-stack\/scripts\/stack\/latest-run\.mjs --branch "\$GWEN_REF" >> "\$GITHUB_OUTPUT"$/gm,
+    );
+    expect(ci).not.toContain("gh run list");
+    expect(lookups).toHaveLength(2);
+    expect(ci.match(/^ +run-id: \$\{\{ steps\.stack-run\.outputs\.run-id \}\}$/gm)).toHaveLength(2);
+  });
+
   it("makes CI Status wait for the conformance job and fail on it", () => {
     expect(ci).toMatch(/needs: \[[^\]]*\bconformance\b[^\]]*\]/);
     expect(ci).toMatch(/needs\.conformance\.result/);

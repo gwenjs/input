@@ -48,18 +48,7 @@ jobs:
         id: stack-run
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          run_id="$(gh run list --repo gwenjs/gwen --workflow ci.yml --branch "$GWEN_REF" --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
-          if [ -z "$run_id" ]; then
-            echo "::error::no green push run of ci.yml on $GWEN_REF in gwenjs/gwen"
-            exit 1
-          fi
-          live="$(gh api "repos/gwenjs/gwen/actions/runs/$run_id/artifacts?name=stack-tarballs" --jq '[.artifacts[] | select(.name == "stack-tarballs" and .expired == false)] | length')"
-          if [ "$live" = "0" ]; then
-            echo "::error::run $run_id has no live stack-tarballs: it is kept 7 days, rerun ci.yml on $GWEN_REF"
-            exit 1
-          fi
-          echo "run-id=$run_id" >> "$GITHUB_OUTPUT"
+        run: node .gwen-stack/scripts/stack/latest-run.mjs --branch "$GWEN_REF" >> "$GITHUB_OUTPUT"
       - name: Download stack-tarballs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -87,7 +76,7 @@ jobs:
   # Pinned by sha: scripts/check-governance.mjs refuses a branch reference.
   conformance:
     name: conformance
-    uses: gwenjs/gwen/.github/workflows/plugin-conformance.yml@d69acf01081c3ea8641d2d40f3e3dbb9e7aedab2
+    uses: gwenjs/gwen/.github/workflows/plugin-conformance.yml@832689f10a422c6dd7635b027bfb2d0eec7fabb1
 
   e2e:
     name: Chromium (Playwright)
@@ -109,13 +98,19 @@ jobs:
           sparse-checkout: scripts/stack
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - name: Download the stack of the latest green gwen run
+      - name: Find the latest green stack run
+        id: stack-run
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          run_id="$(gh run list --repo gwenjs/gwen --workflow ci.yml --branch "$GWEN_REF" --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
-          test -n "$run_id" || { echo "::error::no green push run of ci.yml on $GWEN_REF in gwenjs/gwen"; exit 1; }
-          gh run download "$run_id" --repo gwenjs/gwen --name stack-tarballs --dir "$RUNNER_TEMP/stack"
+        run: node .gwen-stack/scripts/stack/latest-run.mjs --branch "$GWEN_REF" >> "$GITHUB_OUTPUT"
+      - name: Download stack-tarballs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: stack-tarballs
+          path: ${{ runner.temp }}/stack
+          repository: gwenjs/gwen
+          run-id: ${{ steps.stack-run.outputs.run-id }}
+          github-token: ${{ github.token }}
       - name: Install the stack, build, run the Chromium specs
         run: |
           cd "$RUNNER_TEMP"

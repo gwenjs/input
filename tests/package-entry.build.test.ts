@@ -45,13 +45,18 @@ function declarations(source: string): { tsc: ReturnType<typeof run>; written: s
 }
 
 describe("a package that builds on @gwenjs/input (#59)", { timeout: TIMEOUT }, () => {
-  it("a game that imports one constant and does not use it carries no code of the package", async () => {
-    // A `.js` file: in a `.ts` file the unused import is removed before the bundler sees it.
-    const imports = `import "../keys.js";`;
-    const without = await buildApp(writeApp({ imports, files: { "src/keys.js": "" } }));
-    const unused = await buildApp(
-      writeApp({ imports, files: { "src/keys.js": `import { Keys } from "@gwenjs/input";\n` } }),
-    );
+  it("a package that imports one constant and does not use it brings no code of input to a game", async () => {
+    // The import is in a package, not in the game: a game that imports input lists its module, and
+    // then it has the code of input, with or without this import.
+    const gameWith = (code: string): Promise<string> => {
+      const files = {
+        "node_modules/my-kit/package.json": `{ "name": "my-kit", "type": "module", "exports": "./index.js" }\n`,
+        "node_modules/my-kit/index.js": code,
+      };
+      return buildApp(writeApp({ imports: `import "my-kit";`, files }));
+    };
+    const without = await gameWith("");
+    const unused = await gameWith(`import { Keys } from "@gwenjs/input";\n`);
     expect(unused.length - without.length).toBe(0);
   });
 

@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import ci from "../.github/workflows/ci.yml?raw";
 import docs from "../.github/workflows/deploy-docs.yml?raw";
+import releaseFile from "../.github/workflows/release.yml?raw";
 
 const snapshots = import.meta.glob<string>("../public-api.snap.json", {
   query: "?raw",
@@ -56,14 +57,37 @@ describe("the docs workflow", () => {
     expect(install).toBeLessThan(docs.indexOf("pnpm docs:build"));
   });
 
-  it("the docs workflow builds on pull requests to main and deploys only off them", () => {
+  it("the docs workflow builds on pull requests to main and deploys from main only", () => {
     expect(docs).toMatch(/pull_request:\s*\n\s*branches:\s*\[main\]/);
-    expect(docs).toMatch(/\n {2}deploy:\n {4}if: github\.event_name != 'pull_request'\n/);
+    expect(docs).toMatch(/^ {2}deploy:\n {4}if: github\.ref == 'refs\/heads\/main'$/m);
+    const build = docs.slice(docs.indexOf("  build:\n"), docs.indexOf("  deploy:\n"));
+    expect(build).toContain("run: pnpm docs:build");
+    expect(build).not.toMatch(/^ {4}if:/m);
   });
 
   it("the docs workflow keeps pull request runs out of the pages concurrency group", () => {
     expect(docs).toContain(
       "group: ${{ github.event_name == 'pull_request' && format('pages-pr-{0}', github.event.number) || 'pages' }}",
+    );
+  });
+});
+
+// It reads the workflow text. It does not prove the GitHub run.
+describe("the release workflow", () => {
+  it("only a push on main of this repository starts a release", () => {
+    const release = releaseFile.replace(/\s+/g, " ");
+    expect(release).toContain("on: workflow_run:");
+    expect(release).toContain("branches: [main]");
+    // `branches` reads the name of the head: a branch of a fork can be named main too.
+    expect(release).toContain(
+      "release-please: name: Release Please runs-on: ubuntu-latest if: >- " +
+        "github.event.workflow_run.conclusion == 'success' && " +
+        "github.event.workflow_run.event == 'push' && " +
+        "github.event.workflow_run.head_repository.full_name == github.repository permissions:",
+    );
+    // A skipped release job skips the job that needs it.
+    expect(release).toContain(
+      "publish: name: Publish to npm runs-on: ubuntu-latest needs: [release-please] if: needs.release-please.outputs.releases_created == 'true' permissions:",
     );
   });
 });

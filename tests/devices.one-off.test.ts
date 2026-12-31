@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
-import { InputPlugin } from "../src/index.js";
+import { bind, defineAction, defineInputContext, InputPlugin, MotionGesture } from "../src/index.js";
 import type { InputService } from "../src/index.js";
 
 const off = process.env.INPUT_FLAG_OFF ?? "";
@@ -53,5 +53,26 @@ describe(`input with only __GWEN_INPUT_${off}__ false`, () => {
       virtual: off === "VIRTUAL" ? 0 : 1,
       recording: off === "RECORDING" ? "INPUT:DEVICE_DISABLED" : "idle",
     });
+  });
+
+  it("a motion gesture whose flag is off reads idle and says so once, naming the flag (#65)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const Lean = defineAction("OneOffLean", { type: "button" });
+    const source = MotionGesture.Tilt({ axis: "roll", degrees: 5 });
+    const game = defineInputContext("one-off", { priority: 0, bindings: [bind(Lean, source)] });
+    const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
+    opened.push(handle);
+    const gyro = { smoothing: 1, deadZone: 0 };
+    await handle.engine.use(InputPlugin({ contexts: { "one-off": game }, eventTarget: window, gyro }));
+    await handle.engine.startExternal();
+    window.dispatchEvent(Object.assign(new Event("deviceorientation"), { beta: 0, gamma: 20 }));
+    await handle.engine.advance(1 / 60);
+    await handle.engine.advance(1 / 60);
+    const input: InputService = handle.engine.inject("input");
+    const cut = off === "GYRO" || off === "MOTION";
+    expect({
+      pressed: input.player(0).action(Lean).isPressed,
+      said: warn.mock.calls.map(([text]) => String(text).match(/__GWEN_INPUT_\w+__/)?.[0]),
+    }).toEqual({ pressed: !cut, said: cut ? [`__GWEN_INPUT_${off}__`] : [] });
   });
 });

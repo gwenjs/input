@@ -1,4 +1,4 @@
-// Ticket #30: real app builds through `gwen()`. The input module declares its five features,
+// Ticket #30: real app builds through `gwen()`. The input module declares its features,
 // `gwen:features` decides them from the game. Each fixture game lists `@gwenjs/input` in
 // `gwen.config.ts`; its `node_modules/@gwenjs/input` links to this package, so the module and the
 // runtime are the built `dist` (`pretest` builds it).
@@ -12,7 +12,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const root = path.resolve(import.meta.dirname, "..");
 const TIMEOUT = 120_000;
-const FEATURES = ["inputGamepad", "inputTouch", "inputGyro", "inputVirtual", "inputRecording"];
+const FEATURES = [
+  "inputGamepad",
+  "inputTouch",
+  "inputGyro",
+  "inputMotion",
+  "inputVirtual",
+  "inputRecording",
+];
 let games = "";
 
 beforeAll(() => {
@@ -56,7 +63,7 @@ function writeGame(
 }
 
 interface Built {
-  /** The five features as `gwen:features` decided them for the client build. */
+  /** The features as `gwen:features` decided them for the client build. */
   flags: Record<string, boolean | undefined>;
   code: string;
   raw: number;
@@ -112,7 +119,7 @@ const holds = (code: string) => ({
 });
 
 describe("input module features in a real gwen() build", { timeout: TIMEOUT }, () => {
-  it("happy: a keyboard-and-mouse game with no features key has the five off and no device code", async () => {
+  it("happy: a keyboard-and-mouse game with no features key has them all off and no device code", async () => {
     const kbm = await buildGame(writeGame("kbm", KBM, KBM_BODY));
     const on = await buildGame(
       writeGame("kbm-on", KBM, KBM_BODY, `  features: ${JSON.stringify(all(true))},\n`),

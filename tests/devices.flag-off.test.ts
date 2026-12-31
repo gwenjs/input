@@ -1,5 +1,5 @@
 /**
- * Ticket #30: the five module flags of the input features are false (project `flags-off` of
+ * Ticket #30: the module flags of the input features are false (project `flags-off` of
  * vitest.config.ts defines them as `gwen:features` does). Real engine, real input plugin, real DOM
  * events, the public reads.
  */
@@ -14,6 +14,7 @@ import {
   GyroAxis,
   InputPlugin,
   Keys,
+  MotionGesture,
   useGamepad,
   useGyroscope,
   useInputPlayback,
@@ -29,6 +30,7 @@ const PadA = defineAction("OffPadA", { type: "button" });
 const PadX = defineAction("OffPadX", { type: "axis1d" });
 const Stick = defineAction("OffStick", { type: "axis2d" });
 const Tilt = defineAction("OffTilt", { type: "axis1d" });
+const Lean = defineAction("OffLean", { type: "button" });
 const VBtn = defineAction("OffVBtn", { type: "button" });
 const game = defineInputContext("off-game", {
   priority: 0,
@@ -38,6 +40,7 @@ const game = defineInputContext("off-game", {
     bind(PadX, "gamepad:stick:left:x"),
     bind(Stick, GamepadStick.Left),
     bind(Tilt, GyroAxis.Roll),
+    bind(Lean, MotionGesture.Tilt({ axis: "roll", degrees: 5 })),
     bind(VBtn, VirtualButton("a")),
     bind(Jump, Keys.Space),
   ],
@@ -84,7 +87,7 @@ function disabled(error: unknown) {
 
 const cut = (feature: string, flag: string) => ({ code: "INPUT:DEVICE_DISABLED", feature, flag });
 
-describe("input with the five feature flags false", () => {
+describe("input with every feature flag false", () => {
   it("registers no gamepad, touch or gyroscope listener and builds no virtual overlay", async () => {
     const add = vi.spyOn(window, "addEventListener");
     await boot({ touch: virtual });
@@ -162,6 +165,7 @@ describe("input with the five feature flags false", () => {
       axis: player.action(PadX).value,
       stick: player.action(Stick).value,
       tilt: player.action(Tilt).value,
+      lean: player.action(Lean).isPressed,
       virtual: player.action(VBtn).isPressed,
       jump: player.action(Jump).isPressed,
     }).toEqual({
@@ -169,6 +173,7 @@ describe("input with the five feature flags false", () => {
       axis: 0,
       stick: { x: 0, y: 0 },
       tilt: 0,
+      lean: false,
       virtual: false,
       jump: true,
     });

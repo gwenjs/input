@@ -27,9 +27,8 @@ const table: Record<string, readonly [string | undefined, readonly BindingSource
       TouchGesture.Rotate(),
     ],
   ],
-  // No device gives these two yet: an action bound to them stays idle in every build.
   MotionGesture: [
-    undefined,
+    "motion",
     [MotionGesture.Shake(), MotionGesture.Tilt({ axis: "roll", degrees: 30 })],
   ],
   VirtualJoystick: [

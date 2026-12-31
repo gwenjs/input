@@ -82,6 +82,35 @@ p1.activateContext('menu')
 // p2's contexts are unaffected
 ```
 
+## Gamepads
+
+A gamepad moves one player:
+
+1. the player that is assigned to its slot with the type `"gamepad"`;
+2. else player 0, when it has this slot.
+
+| At the start | Type | Slot |
+|---|---|---|
+| Player 0 | `"keyboard+mouse"` | 0 |
+| Player 1 | `"gamepad"` | 0 |
+| Player 2 | `"gamepad"` | 1 |
+| Player 3 | `"gamepad"` | 2 |
+
+So with one player, the first gamepad belongs to player 0. With two players, it belongs to player 1, plugged in or not, and player 0 plays with the keyboard. To give it to player 0, write `usePlayer(1).assignDevice('keyboard+mouse')`.
+
+For two people with a gamepad each, `assignDevice()` gives the slots:
+
+```ts
+usePlayer(0).assignDevice('gamepad', 0)
+usePlayer(1).assignDevice('gamepad', 1)
+```
+
+When two players have the type `"gamepad"` and the same slot, the last one assigned reads the gamepad, and the other one reads none. A dev build warns about it. When the last one leaves the slot, the gamepad belongs to the other one again.
+
+A gamepad can change hands while a button is held. For the new player, it counts as a press only after it was released once. The actions of the old player end, with no `isJustReleased`, as when a context closes. A `Toggle` is off again. An unplugged gamepad still belongs to its player, and reads as if nothing is pressed: there, a held button gives `isJustReleased`.
+
+The keyboard and the mouse are shared: every player reads them, whatever its type.
+
 ## forPlayers
 
 Use `forPlayers` to register a system once per player without duplicating logic:

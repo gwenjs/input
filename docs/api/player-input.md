@@ -130,7 +130,7 @@ Clears all per-player binding overrides, restoring context defaults.
 captureNextInput(options?: { timeout?: number }): Promise<BindingSource | null>
 ```
 
-Waits for the next key, mouse button or gamepad button and returns it as a `BindingSource`: a click gives `MouseButton.Left`, a gamepad button gives its number. Returns `null` on timeout.
+Waits for the next key, mouse button or button of this player's gamepad and returns it as a `BindingSource`: a click gives `MouseButton.Left`, a gamepad button gives its number. Returns `null` on timeout.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|

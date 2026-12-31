@@ -18,6 +18,7 @@ import { InputPlayback } from "../recording/playback.js";
 import { InputDebugAPIImpl } from "../debug/debug-api.js";
 import { DevOverlay } from "../debug/dev-overlay.js";
 import { dropUnseenTaps, lockHeldActions, lockHeldRaw } from "../players/scene-input.js";
+import { GamepadOwners } from "../players/gamepad-owner.js";
 import { updateTaken } from "../players/taken.js";
 import { InputDeviceDisabledError } from "../errors.js";
 
@@ -227,6 +228,8 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
         engine.provide(PLAYER_KEYS[i], player);
       }
 
+      const owners = GAMEPAD ? new GamepadOwners(players) : undefined;
+
       const recorder_ = RECORDING ? new InputRecorder(players) : undefined;
       const playback_ = RECORDING ? new InputPlayback(players) : undefined;
       recorder = recorder_;
@@ -293,6 +296,7 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
         touch?.update();
         virtualControls?.update();
         gyro?.update();
+        owners?.tellShared();
         const step = real ? engine.time.realDeltaTime : dt;
         for (const player of players) player._updateFrame(step);
       });

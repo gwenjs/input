@@ -82,6 +82,35 @@ p1.activateContext('menu')
 // Les contextes de p2 ne sont pas affectés
 ```
 
+## Manettes
+
+Une manette fait bouger un seul joueur :
+
+1. le joueur assigné à son slot avec le type `"gamepad"` ;
+2. sinon le joueur 0, quand il a ce slot.
+
+| Au départ | Type | Slot |
+|---|---|---|
+| Joueur 0 | `"keyboard+mouse"` | 0 |
+| Joueur 1 | `"gamepad"` | 0 |
+| Joueur 2 | `"gamepad"` | 1 |
+| Joueur 3 | `"gamepad"` | 2 |
+
+Avec un seul joueur, la première manette est donc au joueur 0. Avec deux joueurs, elle est au joueur 1, branchée ou non, et le joueur 0 joue au clavier. Pour la donner au joueur 0, écrivez `usePlayer(1).assignDevice('keyboard+mouse')`.
+
+Pour deux personnes avec une manette chacune, `assignDevice()` donne les slots :
+
+```ts
+usePlayer(0).assignDevice('gamepad', 0)
+usePlayer(1).assignDevice('gamepad', 1)
+```
+
+Quand deux joueurs ont le type `"gamepad"` et le même slot, le dernier assigné lit la manette, et l'autre n'en lit aucune. Un build de dev prévient. Quand le dernier quitte le slot, la manette revient à l'autre.
+
+Une manette peut changer de main pendant qu'un bouton est tenu. Ce n'est pas un appui du nouveau joueur tant que le bouton n'a pas été relâché une fois. Les actions de l'ancien joueur se terminent, sans `isJustReleased`, comme à la fermeture d'un contexte. Un `Toggle` est de nouveau éteint. Une manette débranchée reste à son joueur, et se lit comme si rien n'était enfoncé : là, un bouton tenu donne `isJustReleased`.
+
+Le clavier et la souris sont partagés : chaque joueur les lit, quel que soit son type.
+
 ## forPlayers
 
 Utilisez `forPlayers` pour enregistrer un système une fois par joueur sans dupliquer la logique :

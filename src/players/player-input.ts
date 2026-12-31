@@ -848,9 +848,10 @@ export class PlayerInput {
       // Locked at a scene change, or when its context opened: "not pressed" until released once.
       const locked = this._locked;
       if (locked !== undefined && locked.size > 0 && locked.has(entry)) {
-        // A release in this frame ends the lock, even when the key is down again.
-        if (rawPressed && !both) rawPressed = false;
-        else locked.delete(entry);
+        // A release in this frame ends the lock, even when the key is down again. A key that a menu
+        // takes reads at rest here, and keeps its lock: `endHeldLocks` sees when it is up.
+        if (both) locked.delete(entry);
+        else rawPressed = false;
       }
 
       const getState = (id: string): InteractionResult | null =>

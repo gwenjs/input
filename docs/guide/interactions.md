@@ -306,6 +306,10 @@ bind(Look, MouseDelta(), { processors: [Smooth(0.15)] })
 Each binding maintains its own smooth state — multiple bindings on the same source each get their own smoothed value.
 :::
 
+`Smooth` starts from 0 when its context opens, and when a scene that was covered or asleep comes back. A key that the player let go in between leaves nothing: the hero does not walk alone. An axis of a context that stays open keeps its smoothing, unless a context above takes all its keys.
+
+On a button action, a stick that is held when its context opens is no press, even while its smoothed value is still small: the action waits until the stick is released once. With `lockHeldOnSceneChange: false`, a button that is still held when a scene opens its context, or comes back, [goes on](./contexts.md#a-key-held-while-a-context-opens-or-closes).
+
 ---
 
 ### SwizzleXY

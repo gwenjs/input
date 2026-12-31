@@ -11,7 +11,7 @@ import { getCurrentScope } from "@gwenjs/kit";
 import type { GwenScopeState, IGwenScope } from "@gwenjs/schema";
 import type { BindingEntry } from "../contexts/binding.js";
 import type { ButtonStateMachine } from "../devices/button-state-machine.js";
-import { rawPressed } from "./held-lock.js";
+import { onlySmoothed, rawPressed, smoothFromRest } from "./held-lock.js";
 import type { PlayerInput } from "./player-input.js";
 import { updateTaken } from "./taken.js";
 
@@ -30,7 +30,13 @@ export function lockHeldActions(players: readonly PlayerInput[]): void {
     const slot = player._deviceAssignment.slot;
     const locked = (player._locked ??= new Set());
     const lock = (entry: BindingEntry): void => {
-      if (entry.action.type !== "button" || !rawPressed(player, entry, slot)) return;
+      if (entry.action.type !== "button") return;
+      const down = rawPressed(player, entry, slot);
+      // What `Smooth` has left of a stick is no press in the next scene, and no release (#125).
+      if (!down && !onlySmoothed(player, entry, slot)) return;
+      player._processorPipelines.get(entry)?.rest();
+      // What a `Toggle` turned on stays on.
+      if (!down) return player._interactionPipelines.get(entry)?.rest();
       locked.add(entry);
       // Fresh interaction state: no release edge, no Hold or Repeat carried over.
       player._interactionPipelines.delete(entry);
@@ -93,6 +99,8 @@ function refresh(player: PlayerInput, name: string): void {
   if (suspended === (set?.has(name) ?? false)) return;
   if (suspended) (player._suspended = set ?? new Set()).add(name);
   else if (set !== undefined && set.delete(name) && set.size === 0) player._suspended = undefined;
+  // What is held: `lockHeldActions` ends it, or it goes on.
+  if (!suspended) smoothFromRest(player, name, true);
   // A scene is covered, falls asleep, or comes back.
   updateTaken(player, player._entered !== undefined);
 }

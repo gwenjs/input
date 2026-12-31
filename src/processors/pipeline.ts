@@ -5,7 +5,7 @@ import type { ProcessorDescriptor } from "../contexts/binding.js";
 type RawValue1D = number;
 type RawValue2D = { x: number; y: number };
 type RawButton = boolean;
-type RawValue = RawValue1D | RawValue2D | RawButton;
+export type RawValue = RawValue1D | RawValue2D | RawButton;
 
 // ─── Pure processor functions (not exported) ──────────────────────────────────
 
@@ -143,12 +143,21 @@ function applySwizzleXY(value: RawValue): RawValue {
  */
 export class ProcessorPipeline {
   private smoothStates: Map<number, RawValue> = new Map();
+  /** @internal The last smoothed value, after every processor. `undefined` with no `Smooth`. */
+  _smoothed: RawValue | undefined;
+
+  /** `Smooth` starts again from 0. */
+  rest(): void {
+    this.smoothStates.clear();
+    this._smoothed = undefined;
+  }
 
   /**
    * Apply all processors in order to a raw value.
    *
    * @param value - Raw value from device (boolean, number, or {x,y}).
    * @param processors - The processor descriptors from BindingEntry.
+   * @param steady - Skips `Smooth`: the value that a source held like this ends on.
    * @returns Processed value (same type as input).
    *
    * @example
@@ -160,7 +169,7 @@ export class ProcessorPipeline {
    * )
    * ```
    */
-  process(value: RawValue, processors: readonly ProcessorDescriptor[]): RawValue {
+  process(value: RawValue, processors: readonly ProcessorDescriptor[], steady = false): RawValue {
     // Skip processing for button values
     if (typeof value === "boolean") {
       return value;
@@ -193,6 +202,7 @@ export class ProcessorPipeline {
           value = applyNormalize(value);
           break;
         case "smooth": {
+          if (steady) break;
           const factor = p.factor;
           const prev = this.smoothStates.get(i) ?? (typeof value === "number" ? 0 : { x: 0, y: 0 });
           const next = applySmooth(value, prev, factor);
@@ -206,6 +216,7 @@ export class ProcessorPipeline {
       }
     }
 
+    if (this.smoothStates.size > 0) this._smoothed = value;
     return value;
   }
 }

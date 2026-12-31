@@ -302,6 +302,10 @@ bind(Vue, MouseDelta(), { processors: [Smooth(0.15)] })
 Chaque binding maintient son propre état de lissage — plusieurs bindings sur la même source ont chacun leur propre valeur lissée.
 :::
 
+`Smooth` part de 0 quand son contexte s'ouvre, et quand une scène couverte ou endormie revient. Une touche lâchée entre-temps ne laisse rien : le héros ne marche pas tout seul. Un axe d'un contexte qui reste ouvert garde son lissage, sauf si un contexte au-dessus prend toutes ses touches.
+
+Sur une action bouton, un stick tenu à l'ouverture de son contexte n'est pas un appui, même si sa valeur lissée est encore petite : l'action attend que le stick soit relâché une fois. Avec `lockHeldOnSceneChange: false`, un bouton encore tenu quand une scène ouvre son contexte, ou revient, [continue](./contexts.md#une-touche-maintenue-quand-un-contexte-s-ouvre-ou-se-ferme).
+
 ---
 
 ### SwizzleXY

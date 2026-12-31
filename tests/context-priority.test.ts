@@ -39,6 +39,11 @@ const arrows = Composite2D({
   right: Keys.ArrowRight,
 });
 
+const levels = (): Parameters<typeof openLevels>[0] => ({
+  game: [0, [bind(jump, Keys.Enter)]],
+  menu: [10, [bind(ok, Keys.Enter)]],
+});
+
 afterEach(closeLevels);
 
 describe("#98 a context takes what it binds from a lower one", () => {
@@ -57,10 +62,7 @@ describe("#98 a context takes what it binds from a lower one", () => {
   });
 
   it("a press shorter than a frame", async () => {
-    const w = await openLevels({
-      game: [0, [bind(jump, Keys.Enter)]],
-      menu: [10, [bind(ok, Keys.Enter)]],
-    });
+    const w = await openLevels(levels());
     w.down("Enter");
     w.up("Enter");
     expect(await w.frame(jump, ok)).toBe("--- -JR");
@@ -152,20 +154,13 @@ describe("#98 a context takes what it binds from a lower one", () => {
   });
 
   it("not when it is not active", async () => {
-    const w = await openLevels(
-      { game: [0, [bind(jump, Keys.Enter)]], menu: [10, [bind(ok, Keys.Enter)]] },
-      ["game"],
-    );
+    const w = await openLevels(levels(), ["game"]);
     w.down("Enter");
     expect(await w.frame(jump, ok)).toBe("PJ- ---");
   });
 
   it("the highest one of three takes the key, and gives it back to the second", async () => {
-    const w = await openLevels({
-      game: [0, [bind(jump, Keys.Enter)]],
-      menu: [10, [bind(ok, Keys.Enter)]],
-      dialog: [20, [bind(save, Keys.Enter)]],
-    });
+    const w = await openLevels({ ...levels(), dialog: [20, [bind(save, Keys.Enter)]] });
     w.down("Enter");
     expect(await w.frame(jump, ok, save)).toBe("--- --- PJ-");
     w.up("Enter");
@@ -222,11 +217,7 @@ describe("#98 a context takes what it binds from a lower one", () => {
   });
 
   it("for one player only", async () => {
-    const w = await openLevels(
-      { game: [0, [bind(jump, Keys.Enter)]], menu: [10, [bind(ok, Keys.Enter)]] },
-      ["game"],
-      2,
-    );
+    const w = await openLevels(levels(), ["game"], 2);
     w.player.activateContext("menu");
     const other = w.input.player(1);
     w.down("Enter");
@@ -268,11 +259,6 @@ describe("#98 AllOf and ChordedWith are conditions", () => {
 });
 
 describe("#98 a key that is held when a context takes it, or gives it back", () => {
-  const levels = (): Parameters<typeof openLevels>[0] => ({
-    game: [0, [bind(jump, Keys.Enter)]],
-    menu: [10, [bind(ok, Keys.Enter)]],
-  });
-
   it("the menu opens: the game reads its release once, and the menu does not start", async () => {
     const w = await openLevels(levels(), ["game"]);
     w.down("Enter");

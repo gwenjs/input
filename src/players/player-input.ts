@@ -48,6 +48,26 @@ export interface InputLogger {
 
 // ─── Internal state shapes ────────────────────────────────────────────────────
 
+/**
+ * Each action once, after the actions that it needs. A function of its own: a closure in the frame
+ * makes every frame cost more memory.
+ */
+function inOrder(
+  actions: ReadonlyMap<string, ActionRef<ActionType>>,
+  needs: ReadonlyMap<string, ReadonlySet<string>>,
+): Set<ActionRef<ActionType>> {
+  const order = new Set<ActionRef<ActionType>>();
+  const left = new Map(actions);
+  const add = (id: string): void => {
+    const ref = left.get(id);
+    if (ref === undefined || !left.delete(id)) return;
+    needs.get(id)?.forEach(add);
+    order.add(ref);
+  };
+  for (const id of actions.keys()) add(id);
+  return order;
+}
+
 // Used one axis action after the other, and empty between two: a frame makes no new object.
 const PROCESSED = new AxisSum();
 const RAW = new AxisSum();
@@ -130,8 +150,8 @@ export class PlayerInput {
    */
   readonly _chosen: RebindLocks = new Map();
 
-  /** Latest button action results keyed by ActionRef.id. */
-  private readonly _currentStates = new Map<string, InteractionResult>();
+  /** @internal Latest button action results keyed by ActionRef.id. */
+  readonly _currentStates = new Map<string, InteractionResult>();
 
   /** Latest axis1d values keyed by ActionRef.id. */
   private readonly _axis1dStates = new Map<string, Axis1DState>();
@@ -412,6 +432,13 @@ export class PlayerInput {
         this._evaluateAxis2DBindings(ref, bindings);
       }
     };
+
+    const needs = this._taken?.needs;
+    if (needs !== undefined) {
+      for (const ref of inOrder(allActions, needs))
+        evaluateAction(ref, this._getActiveBindings(ref));
+      return;
+    }
 
     // First pass: non-chording actions (safe to evaluate immediately)
     for (const [, ref] of allActions) {

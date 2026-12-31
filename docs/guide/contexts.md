@@ -80,7 +80,7 @@ gameplay (0)         rest     rest      reads      reads
 - An input is a key, a button, one axis of a stick or a gesture. If the menu binds W, `Move` keeps A, S, D and the arrows. If it binds `GamepadStick.LeftX`, the game still reads Y.
 - Two contexts of the same priority both answer, and so do two actions of one context.
 - One action with a key in two contexts answers to both keys.
-- A binding with `AllOf` or `ChordedWith` takes nothing: with Ctrl+S in the menu, S still reaches the game.
+- `AllOf` and `ChordedWith` are conditions: Ctrl+S in the menu takes S while Ctrl is held, and never takes Ctrl. If the player lets Ctrl go first, S counts again in the game once it is released. If the menu takes Ctrl, Ctrl+S of the game does not start.
 - The keys chosen with `rebind()` count, not those that they replace.
 - The action that loses a held key ends as if the player let it go, but a `Tap` or a `Release` does not start. When the menu closes, the key counts again once it is released, or at once when a scene closes the menu with `lockHeldOnSceneChange: false`. What a `Toggle` turned on stays on.
 - A context that is covered by a modal or asleep takes nothing. Raw reads (`usePointer()`, `useKeyboard()`) always see every input.

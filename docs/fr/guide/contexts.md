@@ -80,7 +80,7 @@ gameplay (0)         repos    repos     lit        lit
 - Une entrée est une touche, un bouton, un axe d'un stick ou un geste. Si le menu lie W, `Move` garde A, S, D et les flèches. S'il lie `GamepadStick.LeftX`, le jeu lit encore Y.
 - Deux contextes de même priorité répondent tous les deux, comme deux actions d'un même contexte.
 - Une action qui a une touche dans deux contextes répond aux deux touches.
-- Un binding avec `AllOf` ou `ChordedWith` ne prend rien : avec Ctrl+S dans le menu, S arrive encore au jeu.
+- `AllOf` et `ChordedWith` sont des conditions : Ctrl+S dans le menu prend S tant que Ctrl est tenu, et ne prend jamais Ctrl. Si le joueur lâche Ctrl en premier, S compte de nouveau dans le jeu après son relâchement. Si le menu prend Ctrl, le Ctrl+S du jeu ne démarre pas.
 - Les touches choisies avec `rebind()` comptent, pas celles qu'elles remplacent.
 - L'action qui perd une touche tenue se termine comme si le joueur la lâchait, mais un `Tap` ou un `Release` ne démarre pas. Quand le menu se ferme, la touche compte de nouveau après son relâchement, ou tout de suite si une scène ferme le menu avec `lockHeldOnSceneChange: false`. Ce qu'un `Toggle` a allumé reste allumé.
 - Un contexte couvert par une modale ou endormi ne prend rien. Les lectures brutes (`usePointer()`, `useKeyboard()`) voient toujours toutes les entrées.

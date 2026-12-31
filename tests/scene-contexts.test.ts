@@ -25,12 +25,16 @@ const FRAME = 1 / 60;
 const Jump = defineAction("Jump", { type: "button" });
 const Ok = defineAction("Ok", { type: "button" });
 const Fire = defineAction("Fire", { type: "button" });
-const gameplay = defineInputContext("gameplay", {
-  priority: 0,
-  bindings: [bind(Jump, Keys.Space)],
-});
+const space = bind(Jump, Keys.Space);
+const gameplay = defineInputContext("gameplay", { priority: 0, bindings: [space] });
 const menu = defineInputContext("menu", { priority: 10, bindings: [bind(Ok, Keys.Enter)] });
 const extra = defineInputContext("extra", { priority: 5, bindings: [bind(Fire, Keys.F)] });
+
+/** A pause that jumps too: on a key of its own, and with the binding object of the game. */
+const pause = defineInputContext("pause", {
+  priority: 10,
+  bindings: [bind(Jump, Keys.Enter), space],
+});
 
 const Tag = defineComponent({ name: "SceneContextsTag", schema: { value: Types.f32 } });
 const Prefab = definePrefab([{ def: Tag, defaults: { value: 0 } }]);
@@ -90,7 +94,7 @@ async function world(scenes: readonly SceneFactory[]): Promise<World> {
   for (const plugin of actors.splice(0)) await engine.use(plugin);
   await engine.use(
     InputPlugin({
-      contexts: { gameplay, menu, extra },
+      contexts: { gameplay, menu, extra, pause },
       defaultActiveContexts: [],
       eventTarget: target,
     }),
@@ -316,5 +320,34 @@ describe("a context whose every owner is covered or asleep is suspended", () => 
       a: 0,
       b: 2,
     });
+  });
+});
+
+it("#99 keys chosen in a modal over the game: each one stays on the binding of its context", async () => {
+  const level = owning("gameplay");
+  const over = owning("pause", "factory", { overlay: "modal" });
+  const w = await world([level, over]);
+  /** The keys that press `Jump`. */
+  const jumps = async (): Promise<string[]> => {
+    const seen: string[] = [];
+    for (const code of [Keys.Space, Keys.Enter, Keys.J, Keys.K]) {
+      key(w, "keydown", code);
+      if ((await presses(w, 1)).jump > 0) seen.push(code);
+      key(w, "keyup", code);
+      await presses(w, 1);
+    }
+    return seen;
+  };
+  await w.scenes.push(over.sceneName);
+  w.input.player(0).rebind(Jump, 0, Keys.J);
+  w.input.player(0).rebind(Jump, 1, Keys.K);
+  const open = await jumps();
+  await w.scenes.back();
+  const closed = await jumps();
+  await w.scenes.push(over.sceneName);
+  expect({ open, closed, again: await jumps() }).toEqual({
+    open: [Keys.Space, Keys.K],
+    closed: [Keys.J],
+    again: [Keys.Space, Keys.K],
   });
 });

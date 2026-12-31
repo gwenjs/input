@@ -4,7 +4,7 @@ import { engineEntryAliases } from '@gwenjs/vite'
 // Every project runs on the real core and kit of the stack.
 const conformance = ['tests/conformance-*.test.ts', 'tests/plugin.conformance.test.ts']
 // Projects that define the module flags of the input features, and real app builds.
-const flagged = ['tests/*.flag-off.test.ts', 'tests/*.one-off.test.ts', 'tests/*.build.test.ts']
+const flagged = ['tests/*.dev-off.test.ts', 'tests/*.flag-off.test.ts', 'tests/*.one-off.test.ts', 'tests/*.build.test.ts']
 const flags = ['GAMEPAD', 'TOUCH', 'GYRO', 'VIRTUAL', 'RECORDING']
 const off = (names: string[]) =>
   Object.fromEntries(names.map((name) => [`__GWEN_INPUT_${name}__`, 'false']))
@@ -48,6 +48,17 @@ export default defineConfig({
           environment: 'jsdom',
           globals: false,
           include: ['tests/*.flag-off.test.ts'],
+        },
+      },
+      // A production build: no dev check, no long message.
+      {
+        extends: true,
+        define: { __GWEN_DEV__: 'false' },
+        test: {
+          name: 'dev-off',
+          environment: 'jsdom',
+          globals: false,
+          include: ['tests/*.dev-off.test.ts'],
         },
       },
       // The same tests as `unit`, in a build with no scene code.

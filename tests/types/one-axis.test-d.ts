@@ -2,11 +2,11 @@ import { expectTypeOf, test } from "vitest";
 import { defineAction } from "../../src/actions/define-action.js";
 import { defineInputSchema } from "../../src/actions/define-input-schema.js";
 import { GamepadStick, GyroAxis } from "../../src/constants/gamepad.js";
-import { Keys } from "../../src/constants/keys.js";
-import { bind, type BindingEntry, type BindingSource } from "../../src/contexts/binding.js";
+import { Keys, type KeyCode } from "../../src/constants/keys.js";
+import { bind, type BindingEntry, type BindingSource, type VirtualSource } from "../../src/contexts/binding.js";
 import { Composite, Composite2D } from "../../src/contexts/composite.js";
 import { MouseDelta, MouseWheel } from "../../src/contexts/mouse-sources.js";
-import { TouchGesture, VirtualJoystick } from "../../src/contexts/touch-sources.js";
+import { TouchGesture, VirtualButton, VirtualJoystick } from "../../src/contexts/touch-sources.js";
 import { Scale } from "../../src/processors/scale.js";
 import type { ActionRef, ActionType } from "../../src/types.js";
 
@@ -80,6 +80,54 @@ test("the other sources of a schema keep their types", () => {
   expectTypeOf(actions.Move).toEqualTypeOf<ActionRef<"axis2d">>();
   const variable = { Fire: { type: "axis1d" as const, bindings: ["KeyF", 0] } };
   defineInputSchema("a", { priority: 0, actions: variable });
+});
+
+test("a source with no two axes on an axis2d action is a type error (#65)", () => {
+  // @ts-expect-error one axis of the joystick.
+  bind(Move, VirtualJoystick("stick", { axis: "x" }));
+  // @ts-expect-error one axis of the stick.
+  bind(Move, GamepadStick.LeftX);
+  // @ts-expect-error one axis of the gyroscope.
+  bind(Move, GyroAxis.Roll);
+  // @ts-expect-error two keys have one axis.
+  bind(Move, Composite({ negative: "KeyA", positive: "KeyD" }));
+  // @ts-expect-error the wheel has one axis.
+  bind(Move, MouseWheel());
+  // @ts-expect-error a pinch has one axis.
+  bind(Move, TouchGesture.Pinch());
+  // @ts-expect-error a key has none.
+  bind(Move, Keys.W);
+  // @ts-expect-error an on-screen button has none.
+  bind(Move, VirtualButton("b"));
+  // @ts-expect-error a gamepad button has none.
+  bind(Move, 7);
+  // @ts-expect-error also in a schema.
+  defineInputSchema("a", { priority: 0, actions: { Move: { type: "axis2d", bindings: [GamepadStick.LeftX] } } });
+  // @ts-expect-error also in a source with options.
+  defineInputSchema("a", { priority: 0, actions: { Move: { type: "axis2d", bindings: [{ source: Keys.W }] } } });
+});
+
+test("a helper for some types of action takes any source that fits them all (#65)", () => {
+  const press = <T extends "button">(ref: ActionRef<T>) => bind(ref, Keys.W);
+  const hold = <T extends "button" | "axis1d">(ref: ActionRef<T>, key: KeyCode) => bind(ref, key);
+  const pad = <T extends "button" | "axis1d">(ref: ActionRef<T>) => bind(ref, 7);
+  expectTypeOf(press(Jump)).toEqualTypeOf<BindingEntry>();
+  expectTypeOf(hold(Steer, Keys.A)).toEqualTypeOf<BindingEntry>();
+  expectTypeOf(pad(Steer)).toEqualTypeOf<BindingEntry>();
+});
+
+test("two-axis sources, and sources typed wider, drive an axis2d action", () => {
+  const code: string = "MyKey";
+  const move = (source: BindingSource) => bind(Move, source);
+  const joystick = (source: VirtualSource) => bind(Move, source);
+  const either = (first: boolean) => bind(Move, first ? GamepadStick.Left : GamepadStick.Right);
+  bind(Move, GamepadStick.Right);
+  bind(Move, GyroAxis.RotationRate);
+  bind(Move, MouseDelta());
+  bind(Move, code);
+  expectTypeOf(move).returns.toEqualTypeOf<BindingEntry>();
+  expectTypeOf(joystick).returns.toEqualTypeOf<BindingEntry>();
+  expectTypeOf(either).returns.toEqualTypeOf<BindingEntry>();
 });
 
 test("one-axis sources drive an axis1d action", () => {

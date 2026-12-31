@@ -160,13 +160,25 @@ describe("#125 a context that a scene suspends, then gives back", () => {
     expect((await w.frames(3)).jump).toEqual(["P--", "P--", "P--"]);
   });
 
-  it("with no lock, a stick let go under the overlay is up in the first frame", async () => {
+  it("with no lock, a stick let go under the overlay is up in the first frame, with no release", async () => {
     const w = await pause(false);
     w.push(0);
     await w.frames(1);
     await w.scenes.back();
-    const seen = (await w.frames(3)).jump;
-    expect(seen.filter((read) => read.includes("P"))).toEqual([]);
+    expect((await w.frames(3)).jump).toEqual(rest(3));
+  });
+
+  it("#128 with no lock, a stick let go just before the overlay is up after it, with no release", async () => {
+    const pauseMenu = scene(undefined, { overlay: "modal" });
+    const w = await open([opensGame(), pauseMenu], false);
+    w.push(1);
+    await w.frames(20);
+    w.push(0);
+    const before = (await w.frames(1)).jump;
+    await w.scenes.push(pauseMenu.sceneName);
+    await w.frames(1);
+    await w.scenes.back();
+    expect([before, (await w.frames(3)).jump]).toEqual([["P--"], rest(3)]);
   });
 });
 

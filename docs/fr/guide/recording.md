@@ -92,6 +92,14 @@ playback.speed = 0.5
 playback.play()
 ```
 
+### Appuis et relâchements
+
+`isJustTriggered` et `isJustReleased` sont vrais pendant un seul pas pour chaque appui et chaque relâchement enregistrés, à toute vitesse. Rien de nouveau n'est signalé pendant une pause : un bouton maintenu reste maintenu.
+
+Au-dessus d'une vitesse de 1, la lecture saute des frames enregistrées. Un appui qui commence et finit dans des frames sautées n'est pas vu, et son relâchement non plus.
+
+Après `seek()`, et quand une boucle revient à la frame 0, les boutons prennent leur valeur enregistrée sans appui ni relâchement signalé. Un `load()` pendant une lecture les fait lire relâchés jusqu'à `play()`, et `stop()` rend les entrées en direct.
+
 ## Lecture automatique au démarrage
 
 `recording` n'est pas une option de `input({ ... })`. Sans le module, passez l'enregistrement à `InputPlugin` pour démarrer la lecture immédiatement au démarrage du moteur :

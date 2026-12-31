@@ -46,8 +46,9 @@ export class InputPlayback {
   private _accumulated: Map<number, InputRecordingChangeValue>[] = [];
 
   /**
-   * Per-player, per-actionIndex values from the frame immediately before the
-   * current one — used to synthesise `isJustTriggered` / `isJustReleased`.
+   * Per-player, per-actionIndex values that the last engine step showed: `isJustTriggered` and
+   * `isJustReleased` are what changed since. A step, not a recorded frame: at low speed or in pause,
+   * several steps show the same frame.
    */
   private _prevAccumulated: Map<number, InputRecordingChangeValue>[] = [];
 
@@ -96,15 +97,14 @@ export class InputPlayback {
   // ── Lifecycle ───────────────────────────────────────────────────────────────
 
   /**
-   * Loads a recording and resets the playback head to frame 0.
+   * Loads a recording and resets the playback head to frame 0. The live input stays until `play()`.
+   * During a playback, the buttons read as up until `play()`, and `stop()` gives the live input back.
    *
    * @param rec - The `InputRecording` to load.
    */
   load(rec: InputRecording): void {
     this._stop(false);
     this._recording = rec;
-    this._framePosition = 0;
-    this._resetAccumulated();
     this._state = "paused";
   }
 
@@ -160,9 +160,7 @@ export class InputPlayback {
     }
 
     // No edge effects after seek.
-    for (let pi = 0; pi < this._players.length; pi++) {
-      this._prevAccumulated[pi] = new Map(this._accumulated[pi]);
-    }
+    this._settleEdges();
 
     this._pushPlaybackStates();
   }
@@ -215,7 +213,7 @@ export class InputPlayback {
 
   /**
    * Advances the playback position by `dt` seconds and applies any crossed
-   * frame changes to each player's `_playbackStates`.
+   * frame changes to each player's `_playbackStates`. In pause, only ends the edges.
    *
    * Called by the plugin's `engine:tick` pipeline before player `_updateFrame` calls.
    *
@@ -223,7 +221,17 @@ export class InputPlayback {
    * @param dt - Frame delta time in seconds.
    */
   _tick(dt: number): void {
-    if (this._state !== "playing" || !this._recording) return;
+    if (this._state === "idle" || !this._recording) return;
+
+    // A press or a release lasts one step, whatever the step before showed.
+    this._settleEdges();
+    if (this._state === "paused") {
+      // After `load()` alone, the players still read the live input.
+      if (this._players.some((player) => player._playbackStates !== null)) {
+        this._pushPlaybackStates();
+      }
+      return;
+    }
 
     const rec = this._recording;
     const prevFrameInt = Math.floor(this._framePosition);
@@ -236,9 +244,7 @@ export class InputPlayback {
         this._resetAccumulated();
         this._applyFramesUpTo(0);
         // Suppress edge events on first looped frame (same as seek()).
-        for (let pi = 0; pi < this._players.length; pi++) {
-          this._prevAccumulated[pi] = new Map(this._accumulated[pi]);
-        }
+        this._settleEdges();
         this._notifyFrame(0);
         this._pushPlaybackStates();
       } else {
@@ -257,6 +263,8 @@ export class InputPlayback {
       this._applyFramesInRange(prevFrameInt + 1, newFrameInt);
       this._pushPlaybackStates();
       this._notifyFrame(newFrameInt);
+    } else {
+      this._pushPlaybackStates();
     }
   }
 
@@ -266,6 +274,7 @@ export class InputPlayback {
     const wasPlaying = this._state !== "idle";
     this._state = "idle";
     this._framePosition = 0;
+    this._resetAccumulated();
     if (clearStates) {
       this._clearPlaybackStates();
       if (wasPlaying) this._onStateChanged?.("stopped");
@@ -275,6 +284,13 @@ export class InputPlayback {
   private _resetAccumulated(): void {
     this._accumulated = this._players.map(() => new Map<number, InputRecordingChangeValue>());
     this._prevAccumulated = this._players.map(() => new Map<number, InputRecordingChangeValue>());
+  }
+
+  /** What is shown now is no longer new: no press and no release until a value changes. */
+  private _settleEdges(): void {
+    this._accumulated.forEach((values, player) => {
+      for (const [action, value] of values) this._prevAccumulated[player].set(action, value);
+    });
   }
 
   private _applyFramesInRange(fromInclusive: number, toInclusive: number): void {
@@ -296,14 +312,7 @@ export class InputPlayback {
 
   private _applyFrame(frame: InputRecordingFrame): void {
     for (const change of frame.changes) {
-      const pi = change.player;
-      if (!this._accumulated[pi]) continue;
-      // Save previous value for edge detection before overwriting.
-      this._prevAccumulated[pi].set(
-        change.actionIndex,
-        this._accumulated[pi].get(change.actionIndex) ?? _defaultValue(change.value),
-      );
-      this._accumulated[pi].set(change.actionIndex, change.value);
+      this._accumulated[change.player]?.set(change.actionIndex, change.value);
     }
   }
 
@@ -357,12 +366,6 @@ export class InputPlayback {
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function _defaultValue(sample: InputRecordingChangeValue): InputRecordingChangeValue {
-  if (typeof sample === "boolean") return false;
-  if (typeof sample === "number") return 0;
-  return { x: 0, y: 0 };
-}
 
 function _synthesizeState(
   ref: ActionRef<ActionType>,

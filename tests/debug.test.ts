@@ -11,7 +11,7 @@ import { GyroDevice } from "../src/devices/gyro.js";
 import { InputRecorder } from "../src/recording/recorder.js";
 import { InputPlayback } from "../src/recording/playback.js";
 import { defineAction } from "../src/actions/define-action.js";
-import { bind } from "../src/contexts/binding.js";
+import { bind, type BindingSource } from "../src/contexts/binding.js";
 import { MouseButton } from "../src/contexts/mouse-sources.js";
 import { defineInputContext } from "../src/contexts/define-input-context.js";
 
@@ -467,7 +467,8 @@ describe("getBindingMap - formatSource coverage", () => {
   it("formats mouse:delta source", () => {
     const { debug, player, context } = makeDebugAPI();
     const action = defineAction("aim", { type: "axis2d" });
-    const binding = bind(action, "mouse:delta");
+    const source: BindingSource = "mouse:delta";
+    const binding = bind(action, source);
     const def = defineInputContext("gameplay", { priority: 10, bindings: [binding] });
 
     context.register(def);

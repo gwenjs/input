@@ -14,7 +14,7 @@ const server = (port: number, physicsHz?: string, fixture = "app-jump", mode = "
   timeout: 120_000,
   reuseExistingServer: false,
   // The dev server removes what it wrote in the fixture when it stops.
-  gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
+  gracefulShutdown: { signal: "SIGTERM" as const, timeout: 5_000 },
   ...(physicsHz === undefined ? {} : { env: { FIXTURE_PHYSICS_HZ: physicsHz } }),
 });
 

@@ -1163,7 +1163,7 @@ describe("InputPlayback — onComplete unsubscribe", () => {
     const player = makePlayer();
     const playback = new InputPlayback([player]);
 
-    const recording = {
+    const recording: InputRecording = {
       version: 1,
       frameCount: 1,
       targetFps: 60,
@@ -1191,7 +1191,7 @@ describe("InputPlayback — onComplete unsubscribe", () => {
     const player = makePlayer();
     const playback = new InputPlayback([player]);
 
-    const recording = {
+    const recording: InputRecording = {
       version: 1,
       frameCount: 1,
       targetFps: 60,

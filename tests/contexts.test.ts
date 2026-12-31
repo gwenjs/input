@@ -264,7 +264,7 @@ describe("defineInputContext", () => {
   it("handles multiple bindings", () => {
     const action1 = defineAction("jump", { type: "button" });
     const action2 = defineAction("move", { type: "axis2d" });
-    const bindings = [bind(action1, "Space"), bind(action2, "wasd")];
+    const bindings = [bind(action1, "Space"), bind(action2, "gamepad:stick:left")];
 
     const def = defineInputContext("gameplay", { priority: 5, bindings });
 

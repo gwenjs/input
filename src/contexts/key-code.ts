@@ -77,7 +77,8 @@ export function keyMistakes(binding: BindingEntry): { expected: string; received
   // `brokenParts` names what is no interaction, and a value that is no list. Here they are nothing.
   for (const interaction of Array.isArray(interactions) ? interactions : [])
     if (interaction?._type === "allof" && Array.isArray(interaction.keys))
-      parts.push(...interaction.keys.map((key): [string, unknown] => ["AllOf", key]));
+      // `Array.from` gives a hole of the list too, and `map` skips it.
+      parts.push(...Array.from(interaction.keys, (key): [string, unknown] => ["AllOf", key]));
   return parts.flatMap(([part, key]) => {
     const fix = typeof key === "string" ? fixFor(key) : undefined;
     if (fix === undefined) return [];

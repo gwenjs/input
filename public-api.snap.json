@@ -82,6 +82,7 @@
       "Axis2DActionState",
       "BindingChangedEvent",
       "BindingEntry",
+      "BindingImportIssue",
       "BindingMapEntry",
       "BindingOptions",
       "BindingSource",

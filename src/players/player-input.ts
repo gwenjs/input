@@ -6,7 +6,7 @@ import {
   mouseButtonName,
   mouseButtonSource,
 } from "../contexts/mouse-sources.js";
-import { sourceRefusal } from "../contexts/two-axis.js";
+import { brokenSource, sourceRefusal } from "../contexts/two-axis.js";
 import { AxisSum, isAmount } from "./axis-sum.js";
 import { isRecord } from "../recording/values.js";
 import type { ActionRef, ActionType, ActionState } from "../types.js";
@@ -21,7 +21,7 @@ import {
   type DeviceAssignment,
   type DeviceType,
 } from "./binding-resolver.js";
-import type { BindingsSnapshot } from "./bindings-snapshot.js";
+import type { BindingImportIssue, BindingsSnapshot } from "./bindings-snapshot.js";
 import { endHeldLocks, openAtRest, readContexts } from "./held-lock.js";
 import { endLocks, lockChosen, type RebindLocks } from "./rebind-lock.js";
 import { activateOwned, forgetOwners, opensWithScene, type ContextOwners } from "./scene-input.js";
@@ -604,21 +604,25 @@ export class PlayerInput {
    * drive its action are left out, with a warning: the binding keeps its default, and the rest applies.
    *
    * @param snapshot - The snapshot to restore.
+   * @returns What was left out, in the order of the file: `[]` when all applied. One item with no
+   * action says that the file is refused as a whole, and no key changes.
    * @remarks An override says its action, its context and its place, and changes that binding only.
    */
-  importBindings(snapshot: BindingsSnapshot): void {
+  importBindings(snapshot: BindingsSnapshot): readonly BindingImportIssue[] {
     // Validate snapshot shape to guard against malformed or adversarial data
     // (e.g. from localStorage or network).
-    if (!snapshot || snapshot.version !== 2 || !Array.isArray(snapshot.overrides)) {
-      const version: unknown = snapshot?.version;
-      const why =
-        version === 1
-          ? "version 1 does not say the context of a binding, save the bindings again"
-          : "invalid snapshot structure";
+    const version: unknown = snapshot?.version;
+    if (version !== 2 || !Array.isArray(snapshot.overrides)) {
+      const unsupported = typeof version === "number" && version !== 2;
+      let why = "invalid snapshot structure";
+      if (unsupported) why = `version ${version} is not one that this game reads`;
+      if (version === 1)
+        why = "version 1 does not say the context of a binding, save the bindings again";
       this._log?.warn(`[@gwenjs/input] player ${this.index}: importBindings — ${why}, ignoring`);
-      return;
+      return [{ reason: unsupported ? "unsupported-version" : "not-a-snapshot" }];
     }
 
+    const issues: BindingImportIssue[] = [];
     this._bindingOverrides.clear();
 
     // Build a name→ActionRef lookup from all registered contexts
@@ -632,26 +636,26 @@ export class PlayerInput {
     }
 
     for (const [place, override] of snapshot.overrides.entries()) {
-      const named =
-        typeof override?.actionId === "string" ? ` of action "${override.actionId}"` : "";
-      if (
-        !override ||
-        typeof override.actionId !== "string" ||
-        typeof override.context !== "string" ||
-        typeof override.bindingIndex !== "number"
-      ) {
+      const given: Partial<typeof override> = override ?? {};
+      const actionId = typeof given.actionId === "string" ? given.actionId : undefined;
+      const context = typeof given.context === "string" ? given.context : undefined;
+      const bindingIndex = typeof given.bindingIndex === "number" ? given.bindingIndex : undefined;
+      if (actionId === undefined || context === undefined || bindingIndex === undefined) {
+        const named = actionId === undefined ? "" : ` of action "${actionId}"`;
         this._log?.warn(
           `[@gwenjs/input] player ${this.index}: importBindings — malformed override entry ${place}${named}, skipping`,
         );
+        issues.push({ reason: "incomplete-entry", actionId, context, bindingIndex });
         continue;
       }
 
-      const { actionId, context, bindingIndex, newBinding } = override;
+      const entry = { actionId, context, bindingIndex };
       const actionRef = actionsByName.get(actionId);
       if (!actionRef) {
         this._log?.warn(
           `[@gwenjs/input] player ${this.index}: importBindings — entry ${place}: unknown action "${actionId}" in context "${context}", skipping`,
         );
+        issues.push({ reason: "unknown-action", ...entry });
         continue;
       }
 
@@ -662,16 +666,22 @@ export class PlayerInput {
         this._log?.warn(
           `[@gwenjs/input] player ${this.index}: importBindings — no context "${context}" with a binding ${bindingIndex} of "${actionId}", skipping`,
         );
+        issues.push({ reason: "unknown-binding", ...entry });
         continue;
       }
 
-      const newEntry: BindingEntry = { ...original, source: newBinding };
+      const newEntry: BindingEntry = { ...original, source: override.newBinding };
       const where = `binding ${bindingIndex} of action "${actionId}" in context "${context}"`;
-      if (this._refused(`importBindings — ${where}`, newEntry)) continue;
+      if (this._refused(`importBindings — ${where}`, newEntry)) {
+        const reason = brokenSource(newEntry.source) ? "unreadable-source" : "wrong-axes";
+        issues.push({ reason, ...entry });
+        continue;
+      }
       this._setOverride(actionRef.id, number, newEntry);
     }
 
     this._notifyBindingsChanged();
+    return issues;
   }
 
   // ── Accessibility ───────────────────────────────────────────────────────────

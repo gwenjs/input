@@ -128,4 +128,47 @@ await engine.use(InputPlugin({
 }))
 ```
 
+### Prévenir le joueur de ce qui a été laissé de côté
+
+Un fichier sauvé peut être ancien ou abîmé. `importBindings()` applique ce qu'il peut et rend le reste, pour un écran de réglages. `initialBindings` avertit seulement dans la console : appelez `importBindings()` quand le jeu veut la liste.
+
+```ts
+import type { BindingImportIssue, PlayerInput } from '@gwenjs/input'
+
+function restoreKeys(player: PlayerInput, tell: (text: string) => void): void {
+  const saved = localStorage.getItem('bindings-p0')
+  if (saved === null) return // premier démarrage : rien à restaurer, et rien à dire
+
+  let file
+  try {
+    file = JSON.parse(saved)
+  } catch {
+    // un texte qui n'est pas du JSON : `file` reste undefined, et la raison est 'not-a-snapshot'
+  }
+  for (const issue of player.importBindings(file)) tell(describe(issue))
+}
+
+function describe(issue: BindingImportIssue): string {
+  switch (issue.reason) {
+    // Le fichier est refusé en entier : aucune touche ne change.
+    case 'unsupported-version':
+      return 'Vos touches viennent d’une autre version du jeu. Elles ne sont pas restaurées.'
+    case 'not-a-snapshot':
+      return 'Vos touches sauvées sont illisibles. Elles ne sont pas restaurées.'
+    // Certaines touches seulement : les autres sont restaurées.
+    case 'unknown-action':
+      return `Le jeu n’a plus l’action ${issue.actionId}.`
+    case 'unknown-binding':
+      return `Une touche sauvée de ${issue.actionId} est pour une partie du jeu qui n’existe plus.`
+    case 'incomplete-entry':
+      return `Une touche sauvée de ${issue.actionId ?? 'une action'} est abîmée. Elle revient à sa valeur par défaut.`
+    case 'unreadable-source':
+    case 'wrong-axes':
+      return `Une touche de ${issue.actionId} revient à sa valeur par défaut.`
+  }
+}
+```
+
+Le `switch` n'a pas de `default` : TypeScript montre l'endroit à changer si une raison est ajoutée.
+
 Consultez [`PlayerInput`](/fr/api/player-input) pour l'API complète de rebinding.

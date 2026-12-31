@@ -87,7 +87,9 @@ function brokenField(
 }
 
 /** What is wrong with a source that no frame can read. */
-function brokenSource(source: BindingSource): { expected: string; received: string } | undefined {
+export function brokenSource(
+  source: BindingSource,
+): { expected: string; received: string } | undefined {
   const kind = kindOf(source);
   if (kind === undefined)
     return {

@@ -168,10 +168,10 @@ Here, `bindingIndex` is the place of the binding among those of the action **in 
 ### importBindings
 
 ```ts
-importBindings(snapshot: BindingsSnapshot): void
+importBindings(snapshot: BindingsSnapshot): readonly BindingImportIssue[]
 ```
 
-Restores bindings from a previously exported snapshot.
+Restores bindings from a previously exported snapshot. Returns what it left out, in the order of the file, and `[]` when all applied.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -179,7 +179,21 @@ Restores bindings from a previously exported snapshot.
 
 A source that cannot drive its action is left out, with a warning. That binding keeps its default, and the others are restored: a damaged file of saved keys does not stop the other actions. It is the same for an action, a context or a place that the game does not have any more.
 
-A snapshot of version 1 did not say the context of a binding. It is refused, with a warning: the bindings do not change.
+A snapshot of version 1 did not say the context of a binding. It is refused, with a warning: the bindings do not change. It is the same for a version that this game does not know yet, and for what is no snapshot.
+
+Each item has a `reason`, a stable value to test and to translate:
+
+| `reason` | What happened | Fields |
+|----------|---------------|--------|
+| `"unknown-action"` | The game has no such action. | `actionId`, `context`, `bindingIndex` |
+| `"unknown-binding"` | The action has no binding at this place of this context. | `actionId`, `context`, `bindingIndex` |
+| `"unreadable-source"` | The control is missing or damaged. | `actionId`, `context`, `bindingIndex` |
+| `"wrong-axes"` | The control cannot drive the action, such as a whole stick for one axis. | `actionId`, `context`, `bindingIndex` |
+| `"incomplete-entry"` | The action, the context or the place lacks or has another type. | the same three, `undefined` for the one that cannot be read |
+| `"unsupported-version"` | Another version of the game saved the file. It is refused as a whole. | none |
+| `"not-a-snapshot"` | It is no file of `exportBindings()`. It is refused as a whole. | none |
+
+A file refused as a whole gives one item. A key whose code does not exist, such as `'Q'`, applies and gives no item: see [`rebind()`](#rebind). See [a settings screen that tells the player](/guide/multiplayer#telling-the-player-what-was-left-out).
 
 ## Accessibility
 

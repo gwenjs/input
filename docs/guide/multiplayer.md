@@ -128,4 +128,47 @@ await engine.use(InputPlugin({
 }))
 ```
 
+### Telling the player what was left out
+
+A saved file can be old or damaged. `importBindings()` applies what it can and returns the rest, for a settings screen. `initialBindings` only warns in the console: call `importBindings()` when the game wants the list.
+
+```ts
+import type { BindingImportIssue, PlayerInput } from '@gwenjs/input'
+
+function restoreKeys(player: PlayerInput, tell: (text: string) => void): void {
+  const saved = localStorage.getItem('bindings-p0')
+  if (saved === null) return // first start: nothing to restore, and nothing to tell
+
+  let file
+  try {
+    file = JSON.parse(saved)
+  } catch {
+    // a text that is no JSON: `file` stays undefined, and the reason is 'not-a-snapshot'
+  }
+  for (const issue of player.importBindings(file)) tell(describe(issue))
+}
+
+function describe(issue: BindingImportIssue): string {
+  switch (issue.reason) {
+    // The file is refused as a whole: no key changes.
+    case 'unsupported-version':
+      return 'Your keys come from another version of the game. They are not restored.'
+    case 'not-a-snapshot':
+      return 'Your saved keys cannot be read. They are not restored.'
+    // Some keys only: the others are restored.
+    case 'unknown-action':
+      return `The game has no action ${issue.actionId} any more.`
+    case 'unknown-binding':
+      return `A saved key of ${issue.actionId} is for a part of the game that is gone.`
+    case 'incomplete-entry':
+      return `A saved key of ${issue.actionId ?? 'an action'} is damaged. It is back to its default.`
+    case 'unreadable-source':
+    case 'wrong-axes':
+      return `One key of ${issue.actionId} is back to its default.`
+  }
+}
+```
+
+The `switch` has no `default`: TypeScript shows the place to change if a reason is added.
+
 See [`PlayerInput`](/api/player-input) for the full rebinding API.

@@ -354,7 +354,6 @@ it("#116 each option with a value of its type, or null, is accepted", async () =
     devOverlay: { position: "top-left", opacity: 1, player: 0 },
     recording: none,
     onBindingsChanged: () => {},
-    onGamepadDisconnected: () => {},
     lockHeldOnSceneChange: "all",
     accessibilityProfiles: {},
     initialBindings: [null],

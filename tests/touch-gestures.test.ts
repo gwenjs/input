@@ -431,7 +431,7 @@ describe("a tap, a swipe, a pinch and a rotation are seen by the game (#47)", ()
     try {
       window.dispatchEvent(touchEvent("touchstart", [A], [A]));
       window.dispatchEvent(touchEvent("touchend", [A], []));
-      const source = { _type: "gesture:tap", fingers: 1 };
+      const source = { _type: "gesture:tap", fingers: 1 } as const;
       const before = device.isGestureActive(source);
       device.reset();
       expect([before, device.isGestureActive(source)]).toEqual([true, false]);

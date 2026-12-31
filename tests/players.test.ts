@@ -1667,7 +1667,7 @@ describe("PlayerInput — logger and error paths", () => {
   });
 });
 
-// ─── PlayerInput — _getSourceDisplayName via getRemappableActions ─────────────
+// ─── PlayerInput — displayName of getRemappableActions ────────────────────────
 
 describe("PlayerInput — getRemappableActions display names", () => {
   function makePlayerWithAction(source: BindingSource) {
@@ -1686,10 +1686,10 @@ describe("PlayerInput — getRemappableActions display names", () => {
     expect(action.bindings[0].displayName).toBe("Space");
   });
 
-  it("number source returns 'Button N (Gamepad)'", () => {
+  it("number source returns the name of the gamepad button", () => {
     const player = makePlayerWithAction(3);
     const [action] = player.getRemappableActions();
-    expect(action.bindings[0].displayName).toBe("Button 3 (Gamepad)");
+    expect(action.bindings[0].displayName).toBe("North (Gamepad)");
   });
 
   it("mouse:delta source returns 'Mouse Delta'", () => {
@@ -1704,7 +1704,7 @@ describe("PlayerInput — getRemappableActions display names", () => {
     expect(action.bindings[0].displayName).toBe("Mouse Wheel");
   });
 
-  it("composite2d source returns 'Composite 2D'", () => {
+  it("composite2d source returns the names of its keys", () => {
     const player = makePlayerWithAction({
       _type: "composite2d",
       up: "KeyW",
@@ -1713,17 +1713,17 @@ describe("PlayerInput — getRemappableActions display names", () => {
       right: "KeyD",
     });
     const [action] = player.getRemappableActions();
-    expect(action.bindings[0].displayName).toBe("Composite 2D");
+    expect(action.bindings[0].displayName).toBe("W / S / A / D");
   });
 
-  it("composite1d source returns 'Composite'", () => {
+  it("composite1d source returns the names of its keys", () => {
     const player = makePlayerWithAction({
       _type: "composite1d",
       negative: "KeyA",
       positive: "KeyD",
     });
     const [action] = player.getRemappableActions();
-    expect(action.bindings[0].displayName).toBe("Composite");
+    expect(action.bindings[0].displayName).toBe("A / D");
   });
 
   it("gesture:tap source returns tap label with finger count", () => {
@@ -1786,9 +1786,8 @@ describe("PlayerInput — getRemappableActions display names", () => {
     expect(action.bindings[0].displayName).toBe("Gyro Yaw");
   });
 
-  it("gyro:rotationRate source returns 'Gyro Rotation Rate'", () => {
-    // @ts-expect-error -- a wrong name: the type says `gyro:rotation-rate`, see #114
-    const player = makePlayerWithAction({ _type: "gyro:rotationRate" });
+  it("gyro:rotation-rate source returns 'Gyro Rotation Rate'", () => {
+    const player = makePlayerWithAction({ _type: "gyro:rotation-rate" });
     const [action] = player.getRemappableActions();
     expect(action.bindings[0].displayName).toBe("Gyro Rotation Rate");
   });

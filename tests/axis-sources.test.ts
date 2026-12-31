@@ -232,3 +232,36 @@ describe("each source of the API that can drive an axis", () => {
     expect(both).toEqual(one?.map((n) => n * times));
   });
 });
+
+describe("a source that throws", () => {
+  // The plugin catches the error, and the game goes on.
+  const broken = Scale(1);
+  Object.defineProperty(broken, "_type", {
+    get: () => {
+      throw new Error("a broken processor");
+    },
+  });
+  const leftover = async <T extends "axis1d" | "axis2d">(
+    action: ActionRef<T>,
+    source: BindingSource,
+    unused: BindingSource,
+  ) => {
+    const other = await game([{ action, source: unused, processors: [], interactions: [] }]);
+    const entry = { action, source, processors: [], interactions: [] };
+    const bad = await game([entry, { ...entry, processors: [broken] }]);
+    event("keydown", { code: Keys.D });
+    await frame(bad);
+    await frame(other);
+    event("keyup", { code: Keys.D });
+    return state(other, action);
+  };
+
+  it("leaves nothing to the action of another engine, on axis1d", async () => {
+    expect(await leftover(Run, ad, arrows)).toEqual({ type: "axis1d", value: 0, rawValue: 0 });
+  });
+
+  it("leaves nothing to the action of another engine, on axis2d", async () => {
+    const zero = { x: 0, y: 0 };
+    expect(await leftover(Move, wasd, arrows2D)).toMatchObject({ value: zero, rawValue: zero });
+  });
+});

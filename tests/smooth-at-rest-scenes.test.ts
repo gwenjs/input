@@ -252,14 +252,18 @@ describe("#125 a scene change", () => {
     bind(jump, GamepadStick.Left, { processors: [Smooth(0.2), DeadZone(0.5)], interactions }),
   ];
 
-  it("a held stick keeps its smoothing when only the key of its AllOf is up", async () => {
+  it("a held stick waits for its release when only the key of its AllOf is up (#137)", async () => {
     const next = scene();
     const w = await open([scene(), next], true, true, stick(AllOf(Keys.ShiftLeft)));
     w.push(1);
     await w.frames(20);
     await w.scenes.replace(next.sceneName);
     w.shift();
-    expect((await w.frames(2)).jump).toEqual(["PJ-", "P--"]);
+    const held = (await w.frames(2)).jump;
+    w.push(0);
+    await w.frames(1);
+    w.push(1);
+    expect([held, (await w.frames(6)).jump.includes("PJ-")]).toEqual([rest(2), true]);
   });
 
   it("a Toggle that is on stays on when the stick is let go just before", async () => {

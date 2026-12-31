@@ -129,17 +129,25 @@ describe("an action bound to a mouse button (#64)", () => {
     expect([before, held, read(w, attack)]).toEqual(["PT-", "---", "PT-"]);
   });
 
-  it("a button held at a scene change without the button AllOf asks for is not locked", async () => {
+  it("a button held at a scene change waits too without the button AllOf asks for (#137)", async () => {
     const w = await world(
       bind(attack, MouseButton.Left, { interactions: [AllOf(MouseButton.Right), Press()] }),
     );
     mouse(w, "mousedown", 0);
     await frame(w);
-    const before = read(w, attack);
+    const seen = [read(w, attack)];
     await w.scenes.replace(w.other);
-    mouse(w, "mousedown", 2);
-    await frame(w);
-    expect([before, read(w, attack)]).toEqual(["---", "PT-"]);
+    // The right button, then the left one let go, then pressed again.
+    for (const [type, button] of [
+      ["mousedown", 2],
+      ["mouseup", 0],
+      ["mousedown", 0],
+    ] as const) {
+      mouse(w, type, button);
+      await frame(w);
+      seen.push(read(w, attack));
+    }
+    expect(seen).toEqual(["---", "---", "---", "PT-"]);
   });
 });
 

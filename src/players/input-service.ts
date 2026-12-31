@@ -13,12 +13,6 @@ import type { InputDebugAPI } from "../debug/debug-api.js";
 import type { BindingsSnapshot } from "./bindings-snapshot.js";
 import { InputDeviceDisabledError } from "../errors.js";
 
-/** iOS 13+ DeviceOrientationEvent.requestPermission — absent from standard DOM types. */
-interface IOSDeviceOrientationEventConstructor {
-  new (...args: unknown[]): DeviceOrientationEvent;
-  requestPermission(): Promise<"granted" | "denied">;
-}
-
 export interface InputServiceDevices {
   keyboard: KeyboardDevice;
   mouse: MouseDevice;
@@ -212,16 +206,11 @@ export class InputService {
     // The build cut the gyroscope: nothing to grant.
     const gyro = this._devices.gyro;
     if (gyro === undefined) return "unavailable";
-    // DeviceOrientationEvent.requestPermission is iOS 13+ only and absent from DOM types.
-    const doe =
-      typeof window !== "undefined"
-        ? (window.DeviceOrientationEvent as unknown as
-            | IOSDeviceOrientationEventConstructor
-            | undefined)
-        : undefined;
-    if (typeof doe?.requestPermission === "function") {
+    // `requestPermission` is iOS 13+ only and absent from the DOM types.
+    const doe = typeof window !== "undefined" ? window.DeviceOrientationEvent : undefined;
+    if (doe && "requestPermission" in doe && typeof doe.requestPermission === "function") {
       try {
-        const result = await doe.requestPermission();
+        const result: unknown = await doe.requestPermission();
         if (result === "granted") {
           gyro.attach(window);
           this._log?.info("[@gwenjs/input] motion permission granted (iOS)");

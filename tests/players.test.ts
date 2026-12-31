@@ -1298,13 +1298,15 @@ describe("PlayerInput - advanced branch coverage", () => {
     const { player, context } = makePlayer();
     const action = defineAction("throttle", { type: "axis1d" });
     // binding a composite2d source to axis1d → rawValue will be {x,y}, neither number nor boolean
-    const source: BindingSource = {
+    // `bind()` refuses it when it knows the source: here, it only knows that it is one.
+    const known = (source: BindingSource): BindingSource => source;
+    const source = known({
       _type: "composite2d",
       up: "KeyW",
       down: "KeyS",
       left: "KeyA",
       right: "KeyD",
-    };
+    });
     const binding = bind(action, source);
     const def = defineInputContext("gameplay", { priority: 10, bindings: [binding] });
 

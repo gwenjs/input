@@ -5,8 +5,9 @@
  */
 import { conditionInputs, inputsOf } from "../contexts/inputs.js";
 import type { BindingEntry } from "../contexts/binding.js";
-import { readContexts, sourceDown } from "./held-lock.js";
+import { sourceDown } from "./held-lock.js";
 import type { PlayerInput } from "./player-input.js";
+import { readContexts } from "./read-contexts.js";
 
 // Set by `gwen()`. No define means on.
 const DEV = typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true;
@@ -50,7 +51,7 @@ function give(player: PlayerInput, slot: number): void {
     // `Toggle` is off again, and `Smooth` starts from 0.
     player._interactionPipelines.delete(entry);
     player._processorPipelines.delete(entry);
-    if (entry.action.type === "button" && sourceDown(player, entry, slot))
+    if (entry.action.type === "button" && sourceDown(player, entry))
       (player._locked ??= new Set()).add(entry);
   }
 }

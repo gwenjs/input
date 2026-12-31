@@ -105,9 +105,11 @@ describe("a key bound by its name (#65)", () => {
     }
   });
 
-  it("an object with no _type, or one that is no string, is not read as a composite", async () => {
+  it("an object with no _type, or one that is no string, is refused, and not read as a composite", async () => {
     for (const text of ["{}", '{ "_type": 5 }'])
-      expect(await refusal(bind(left, JSON.parse(text)))).toBe("registered");
+      expect(await refusal(bind(left, JSON.parse(text)))).toContain(
+        "expected a source, such as Keys.Space, received object",
+      );
   });
 
   it("A6 a valid code that Keys does not list is accepted, and its key starts the action", async () => {

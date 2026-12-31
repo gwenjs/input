@@ -13,6 +13,12 @@ const snapshots = import.meta.glob<string>("../public-api.snap.json", {
   eager: true,
 });
 
+/** What can take a file away from oxfmt or oxlint. */
+const ignores = import.meta.glob<string>(
+  ["../.oxfmtrc*", "../.oxlintrc*", "../oxlint.json", "../.prettierignore", "../.eslintignore"],
+  { query: "?raw", import: "default", eager: true },
+);
+
 const WORKFLOW =
   /uses: gwenjs\/gwen\/\.github\/workflows\/plugin-conformance\.yml@[0-9a-f]{40}\s*$/m;
 
@@ -56,11 +62,22 @@ describe("the gates read the whole tests folder", () => {
     ]);
   });
 
+  it("no configuration takes a file away from oxfmt or oxlint", () => {
+    const taken = Object.entries(ignores).filter(
+      ([file, text]) => file.endsWith("ignore") || text.includes("ignorePatterns"),
+    );
+    expect(Object.keys(ignores)).toContain("../oxlint.json");
+    expect(taken.map(([file]) => file)).toEqual([]);
+  });
+
   it("typecheck reads the folder, and src alone without the types of Node", () => {
     expect(manifest.scripts.typecheck).toBe("tsc --noEmit && tsc -p tsconfig.test.json");
     expect(tsconfigTest.include).toEqual(["src", "tests"]);
-    expect(tsconfigTest).not.toHaveProperty("exclude");
-    expect(tsconfigTest).not.toHaveProperty("files");
+    // The second inherits the lists of the first.
+    for (const config of [tsconfig, tsconfigTest]) {
+      expect(config).not.toHaveProperty("exclude");
+      expect(config).not.toHaveProperty("files");
+    }
     expect(tsconfig.include).toEqual(["src"]);
     expect(tsconfig.compilerOptions.types).not.toContain("node");
   });

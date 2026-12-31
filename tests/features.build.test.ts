@@ -180,6 +180,42 @@ describe("input module features in a real gwen() build", { timeout: TIMEOUT }, (
     expect([game.error, game.flags.inputVirtual]).toEqual([undefined, true]);
   });
 
+  it("touch.enabled and gyro.enabled false in gwen.config.ts: the options do not keep the device (#122)", async () => {
+    const action = `{ id: "Up", name: "Up", type: "button" }`;
+    const bindings = ["gesture:tap", "gyro:roll", "virtual:button"].map(
+      (kind) =>
+        `{ action: ${action}, source: ${kind === "gyro:roll" ? `"${kind}"` : `{ _type: "${kind}", id: "a" }`}, processors: [], interactions: [] }`,
+    );
+    const contexts = `{ kit: { name: "kit", priority: 0, bindings: [${bindings.join(", ")}] } }`;
+    const pad = `{ id: "a", label: "A", position: { x: 10, y: 10 } }`;
+    const options = (enabled: boolean) =>
+      `{ contexts: ${contexts}, gyro: { enabled: ${enabled} }, touch: { enabled: ${enabled}, virtualButtons: [${pad}] } }`;
+    const [on, off] = await Promise.all(
+      [true, false].map((enabled) =>
+        buildGame(writeGame(`enabled-${enabled}`, KBM, KBM_BODY, "", {}, options(enabled))),
+      ),
+    );
+    const device = { ...all(false), inputTouch: true, inputGyro: true, inputVirtual: true };
+    expect([on?.error, off?.error]).toEqual([undefined, undefined]);
+    expect([on?.flags, off?.flags]).toEqual([device, all(false)]);
+    console.info(`MEASURE enabled: ${on?.gzip}, not enabled: ${off?.gzip}`);
+  });
+
+  it("each option that JSON keeps reaches the game, and a recording keeps its feature (#122)", async () => {
+    const recording = `{ version: 1, frameCount: 7919, targetFps: 60, playerCount: 1, actionNames: [], frames: [] }`;
+    const saved = `{ version: 2, player: 0, overrides: [] }`;
+    const options = `{ lockHeldOnSceneChange: "all", recording: ${recording}, accessibilityProfiles: { "one-hand": ${saved} }, initialBindings: [null, ${saved}] }`;
+    const game = await buildGame(writeGame("json", KBM, KBM_BODY, "", {}, options));
+    expect([game.error, game.flags]).toEqual([undefined, { ...all(false), inputRecording: true }]);
+    for (const text of [
+      /lockHeldOnSceneChange["']?:\s*["'`]all/,
+      /frameCount["']?:\s*7919/,
+      /one-hand/,
+      /initialBindings["']?:\s*\[null/,
+    ])
+      expect(game.code).toMatch(text);
+  });
+
   it("unhappy: features.inputGamepad false and a useGamepad() call fail with VITE:FEATURE_OFF at the file and line", async () => {
     const dir = writeGame(
       "forced-off",

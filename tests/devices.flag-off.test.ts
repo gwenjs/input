@@ -53,6 +53,7 @@ const virtual: InputPluginConfig["touch"] = {
 
 const opened: RealEngineHandle[] = [];
 afterEach(async () => {
+  Reflect.deleteProperty(navigator, "maxTouchPoints");
   vi.restoreAllMocks();
   Object.defineProperty(navigator, "getGamepads", { value: () => [], configurable: true });
   for (const handle of opened.splice(0).reverse()) await handle.dispose();
@@ -127,6 +128,12 @@ describe("input with every feature flag false", () => {
       useInputRecorder: cut("recording", "__GWEN_INPUT_RECORDING__"),
       useInputPlayback: cut("recording", "__GWEN_INPUT_RECORDING__"),
     });
+  });
+
+  it("the debug API gives no touch on a touch screen when the build cut it (#122)", async () => {
+    Object.defineProperty(navigator, "maxTouchPoints", { value: 5, configurable: true });
+    const { input } = await boot();
+    expect(input.debug?.getSnapshot().devices.touch).toBe(false);
   });
 
   it("a recording plugin option rejects engine.use with INPUT:DEVICE_DISABLED", async () => {

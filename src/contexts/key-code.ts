@@ -75,9 +75,9 @@ export function keyMistakes(binding: BindingEntry): { expected: string; received
         ? Object.entries(source)
         : [];
   // An entry of `gwen.config.ts` can be plain data, with no list.
-  for (const { _type, keys } of interactions ?? [])
-    if (_type === "allof" && Array.isArray(keys))
-      parts.push(...keys.map((key): [string, unknown] => ["AllOf", key]));
+  for (const interaction of interactions ?? [])
+    if (interaction._type === "allof" && Array.isArray(interaction.keys))
+      parts.push(...interaction.keys.map((key): [string, unknown] => ["AllOf", key]));
   return parts.flatMap(([part, key]) => {
     const fix = typeof key === "string" ? fixFor(key) : undefined;
     if (fix === undefined) return [];

@@ -450,15 +450,13 @@ describe("AllOf interaction", () => {
   it("descriptor is created correctly", () => {
     const desc = AllOf("Space", "KeyW", "ControlLeft");
 
-    expect(desc._type).toBe("allof");
-    expect(desc.keys).toEqual(["Space", "KeyW", "ControlLeft"]);
+    expect(desc).toEqual({ _type: "allof", keys: ["Space", "KeyW", "ControlLeft"] });
   });
 
   it("handles empty keys array", () => {
     const desc = AllOf();
 
-    expect(desc._type).toBe("allof");
-    expect(desc.keys).toEqual([]);
+    expect(desc).toEqual({ _type: "allof", keys: [] });
   });
 });
 

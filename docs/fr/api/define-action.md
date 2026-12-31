@@ -84,7 +84,7 @@ bind(Fire, Keys.F,          { interactions: [Repeat({ interval: 0.1 })] })
 | `Invert()` | Inverse la valeur. |
 | `Clamp(min, max)` | Plafonne à `[min, max]`. |
 | `Normalize()` | Ramène la magnitude à `[0, 1]` pour les vecteurs 2D. |
-| `Smooth(speed)` | Interpole linéairement vers la cible chaque frame. `speed` dans `[0, 1]`. |
+| `Smooth(factor)` | Interpole linéairement vers la cible chaque frame. `factor` dans `[0, 1]`. |
 | `Swizzle(x, y)` | Réordonne ou inverse les axes d'une valeur 2D. |
 
 ### Interactions intégrées
@@ -92,13 +92,13 @@ bind(Fire, Keys.F,          { interactions: [Repeat({ interval: 0.1 })] })
 | Interaction | Description |
 |-------------|-------------|
 | `Hold({ holdTime })` | Se déclenche uniquement après que la source soit maintenue `holdTime` secondes. |
-| `Tap({ tapTime })` | Se déclenche uniquement sur les appuis rapides (relâché dans `tapTime` secondes). |
-| `DoubleTap({ maxInterval })` | Se déclenche sur deux appuis rapides consécutifs dans `maxInterval`. |
+| `Tap({ maxDuration })` | Se déclenche uniquement sur les appuis rapides (relâché dans `maxDuration` secondes). |
+| `DoubleTap({ maxGap })` | Se déclenche sur deux appuis rapides consécutifs dans `maxGap`. |
 | `Toggle()` | Alterne `isPressed` entre `true` et `false` à chaque appui. |
 | `Repeat({ interval })` | Se redéclenche toutes les `interval` secondes tant que maintenu. |
 | `Press()` | Défaut : se déclenche à l'appui (isJustTriggered sur front montant). |
 | `Release()` | Se déclenche au relâchement plutôt qu'à l'appui. |
-| `ChordedWith(otherSource)` | Se déclenche uniquement quand `otherSource` est aussi maintenu. |
+| `ChordedWith(action, condition)` | Se déclenche uniquement pendant que `action` est enfoncée (`"isPressed"`), ou à la frame où elle se déclenche (`"isJustTriggered"`). |
 
 ## defineInputContext
 

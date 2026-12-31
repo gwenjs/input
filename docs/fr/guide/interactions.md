@@ -50,18 +50,18 @@ bind(Confirmer, Keys.Enter, { interactions: [Release()] })
 
 ### Tap
 
-Déclenche `isJustTriggered` si le bouton est relâché en moins de `tapTime` secondes.  
+Déclenche `isJustTriggered` si le bouton est relâché en moins de `maxDuration` secondes.  
 Les appuis longs sont ignorés.
 
 ```typescript
 import { Tap } from '@gwenjs/input'
 
-bind(Dash, GamepadButton.South, { interactions: [Tap({ tapTime: 0.2 })] })
+bind(Dash, GamepadButton.South, { interactions: [Tap({ maxDuration: 0.2 })] })
 ```
 
 | Option | Type | Défaut | Description |
 |--------|------|--------|-------------|
-| `tapTime` | `number` | `0.2` | Durée max d'appui (secondes) pour qu'un tap soit détecté. |
+| `maxDuration` | `number` | `0.3` | Durée max d'appui (secondes) pour qu'un tap soit détecté. |
 
 ---
 

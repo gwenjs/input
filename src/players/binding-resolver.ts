@@ -100,9 +100,8 @@ export function chordHeld(
   devices: DeviceSet,
   slot: number,
 ): boolean {
-  const keys: unknown = interaction.keys;
-  if (interaction._type !== "allof" || !Array.isArray(keys)) return true;
-  const chord: readonly unknown[] = keys;
+  if (interaction._type !== "allof" || !Array.isArray(interaction.keys)) return true;
+  const chord: readonly unknown[] = interaction.keys;
   return chord.every(
     (key) =>
       (typeof key === "number" || typeof key === "string") &&

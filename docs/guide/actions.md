@@ -121,7 +121,7 @@ bind(LookUp, MotionGesture.Tilt({ axis: 'pitch', degrees: 20 })) // the top of t
 | Option | Type | Description |
 |--------|------|-------------|
 | `processors` | `ProcessorDescriptor[]` | Transform the raw value before it reaches the action state. E.g. `DeadZone(0.15)`, `Smooth(0.1)`, `Invert()`, `Scale(2)`, `Clamp(-1, 1)`, `Normalize()`. |
-| `interactions` | `InteractionDescriptor[]` | Control when `isJustTriggered`/`isJustReleased` fire. E.g. `Hold({ holdTime: 0.3 })`, `Tap({ tapTime: 0.2 })`, `DoubleTap()`, `Toggle()`, `Repeat({ interval: 0.1 })`. |
+| `interactions` | `InteractionDescriptor[]` | Control when `isJustTriggered`/`isJustReleased` fire. E.g. `Hold({ holdTime: 0.3 })`, `Tap({ maxDuration: 0.2 })`, `DoubleTap()`, `Toggle()`, `Repeat({ interval: 0.1 })`. |
 
 ## defineInputSchema (recommended)
 

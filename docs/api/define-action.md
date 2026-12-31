@@ -73,19 +73,21 @@ bind(Fire, Keys.F,          { interactions: [Repeat({ interval: 0.1 })] })
 | Field | Type | Description |
 |-------|------|-------------|
 | `processors` | `ProcessorDescriptor[]` | Value transformers applied in order before the action state is written. |
-| `interactions` | `InteractionDescriptor[]` | Gate the trigger semantics. Only one interaction can be active per binding at a time. |
+| `interactions` | `InteractionDescriptor[]` | Say when the action triggers. With several, one that triggers is enough. `AllOf` and `ChordedWith` are conditions: the others wait for them. |
 
 ### Built-in processors
 
 | Processor | Description |
 |-----------|-------------|
-| `DeadZone(threshold)` | Returns 0 when `|value| ≤ threshold`. Default: `0.15`. |
+| `DeadZone(threshold)` | Returns 0 when the absolute value, or the length of the 2D vector, is under `threshold`. |
 | `Scale(factor)` | Multiplies the value by `factor`. |
-| `Invert()` | Negates the value. |
+| `Invert()` | Negates the value, on both axes of a 2D value. |
+| `InvertX()` | Negates `x` of a 2D value. |
+| `InvertY()` | Negates `y` of a 2D value. |
 | `Clamp(min, max)` | Clamps to `[min, max]`. |
 | `Normalize()` | Maps magnitude to `[0, 1]` for 2D vectors. |
 | `Smooth(factor)` | Lerps towards the target each frame. `factor` in `[0, 1]`. |
-| `Swizzle(x, y)` | Reorders or mirrors axes of a 2D value. |
+| `SwizzleXY()` | Swaps `x` and `y` of a 2D value. |
 
 ### Built-in interactions
 
@@ -93,12 +95,13 @@ bind(Fire, Keys.F,          { interactions: [Repeat({ interval: 0.1 })] })
 |-------------|-------------|
 | `Hold({ holdTime })` | Triggers only after the source has been held for `holdTime` seconds. |
 | `Tap({ maxDuration })` | Triggers only on quick taps (released within `maxDuration` seconds). |
-| `DoubleTap({ maxGap })` | Triggers on two rapid presses within `maxGap`. |
+| `DoubleTap({ maxGap })` | Triggers on two rapid presses within `maxGap` seconds. |
 | `Toggle()` | Alternates `isPressed` between `true` and `false` on each press. |
-| `Repeat({ interval })` | Re-triggers at `interval` seconds while held. |
+| `Repeat({ interval, delay })` | Triggers on press, then every `interval` seconds while held. The first repeat comes `delay` + `interval` seconds after the press; `delay` is `interval` by default. |
 | `Press()` | Default: triggers on press (isJustTriggered on rising edge). |
 | `Release()` | Triggers on release instead of press. |
 | `ChordedWith(action, condition)` | Only triggers while `action` is pressed (`"isPressed"`), or on the frame it triggers (`"isJustTriggered"`). |
+| `AllOf(...keys)` | Only triggers while all these keys and mouse buttons are down. |
 
 ## defineInputContext
 

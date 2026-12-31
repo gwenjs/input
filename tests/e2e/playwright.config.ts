@@ -36,6 +36,8 @@ export default defineConfig({
     server(4195, undefined, "app-devices", "dev"),
     // Two games on elements of one page: game-point.pw.ts.
     server(4196, undefined, "app-point"),
+    // The first game with `touch.enabled: false`: touch-off.pw.ts.
+    { ...server(4197), env: { FIXTURE_TOUCH: "false" } },
   ],
   projects: [{ name: "chromium", use: { ...desktopChrome } }],
 });

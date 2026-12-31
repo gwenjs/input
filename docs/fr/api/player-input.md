@@ -86,7 +86,7 @@ onUpdate(() => {
 ### rebind
 
 ```ts
-rebind(action: ActionRef<ActionType>, bindingIndex: number, newSource: BindingSource): void
+rebind(action: ActionRef<ActionType>, bindingIndex: number, newSource: BindingSource): boolean
 ```
 
 Remplace un binding spécifique pour ce joueur. N'affecte pas les autres joueurs.
@@ -101,6 +101,8 @@ Remplace un binding spécifique pour ce joueur. N'affecte pas les autres joueurs
 // Remapper le binding 0 de Jump de Space à KeyZ pour ce joueur
 player.rebind(Jump, 0, Keys.Z)
 ```
+
+Retourne `true` quand le binding a changé. Sinon, retourne `false`, avec la raison dans un avertissement : ce binding n'existe pas, ou la source ne peut pas piloter l'action. Un stick entier sur une action `axis1d` en est un exemple : liez `GamepadStick.LeftX`.
 
 Si la touche ou le bouton de `newSource` est enfoncé, l'action ne le lit pas avant qu'il soit relâché une fois. L'appui qui choisit une commande dans un menu n'est pas un appui de l'action, même si le menu appelle `rebind()` quelques frames plus tard. Cela vaut pour les touches, les boutons de souris, les boutons de manette et les boutons virtuels, dans un jeu avec ou sans scènes. Un composite vaut 0 tant qu'une de ses touches est enfoncée. Prenez la source avec `captureNextInput()` : votre propre écouteur DOM peut passer avant que le plugin d'entrée connaisse la touche.
 
@@ -152,6 +154,8 @@ Restaure les bindings depuis un snapshot précédemment exporté.
 | Paramètre | Type | Description |
 |-----------|------|-------------|
 | `snapshot` | `BindingsSnapshot` | Snapshot issu de `exportBindings()`. |
+
+Une source qui ne peut pas piloter son action est laissée de côté, avec un avertissement. Ce binding garde sa valeur par défaut, et les autres sont restaurés.
 
 ### getBinding
 

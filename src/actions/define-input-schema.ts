@@ -4,23 +4,21 @@ import type { SourceFor } from "../contexts/two-axis.js";
 import { defineInputContext, type InputContextDef } from "../contexts/define-input-context.js";
 import { defineAction } from "./define-action.js";
 
-/** Checks each binding of a schema: its option names, and as `bind()` does, an `axis1d` source. */
+/** Checks each binding of a schema: its option names, and as `bind()` does, the axes of its source. */
 type Checked<S extends ActionSchemaMap> = {
   [K in keyof S]: {
-    bindings: { [I in keyof S[K]["bindings"]]: CheckedBinding<S[K]["type"], S[K]["bindings"][I]> };
+    bindings: CheckedList<S[K]["type"], S[K]["bindings"]>;
   };
 };
+/** A type of its own: a mapped type keeps a list a list only for a type parameter. */
+type CheckedList<T extends ActionType, List> = { [I in keyof List]: CheckedBinding<T, List[I]> };
 type CheckedBinding<T extends ActionType, Binding> = Binding extends { _type: string }
-  ? CheckedSource<T, Binding>
+  ? SourceFor<T, Binding>
   : Binding extends { source: infer Source }
-    ? { source: CheckedSource<T, Source> } & {
+    ? { source: SourceFor<T, Source> } & {
         [Option in Exclude<keyof Binding, "source" | keyof BindingOptions>]: never;
       }
-    : CheckedSource<T, Binding>;
-/** The sentence of `SourceFor` in an object: a string beside another one would read `never`. */
-type CheckedSource<T extends ActionType, Source> = [Source] extends [SourceFor<T, Source>]
-  ? unknown
-  : { error: SourceFor<T, Source> };
+    : SourceFor<T, Binding>;
 
 /** The return type of `defineInputSchema`. */
 export interface InputSchemaResult<S extends ActionSchemaMap, Name extends string = string> {

@@ -17,6 +17,7 @@ import {
   Hold,
   Keys,
   MouseButton,
+  MouseDelta,
   Release,
   Smooth,
   Tap,
@@ -389,6 +390,43 @@ describe("#98 a key that is held when a context takes it, or gives it back", () 
     w.player.deactivateContext("shop");
     w.down("KeyD");
     expect(await w.frame(jump)).toBe("PJ-");
+  });
+
+  it.each([0, 1])(
+    "the menu closes while the mouse moves: no press in the game (axis %s)",
+    async (axis) => {
+      const by = [axis === 0 ? 5 : 0, axis === 1 ? 5 : 0] as const;
+      const w = await openLevels({
+        game: [0, [bind(jump, MouseDelta())]],
+        menu: [10, [bind(look, MouseDelta())]],
+      });
+      w.moveMouse(...by);
+      await w.frame();
+      w.player.deactivateContext("menu");
+      w.moveMouse(...by);
+      expect(await w.frame(jump)).toBe("---");
+    },
+  );
+
+  it("the menu closes on two opposite keys: the one left is no press in the game", async () => {
+    const w = await openLevels({ game: [0, [bind(jump, wasd)]], menu: [10, [bind(look, wasd)]] });
+    w.down("KeyA", "KeyD");
+    await w.frame();
+    w.player.deactivateContext("menu");
+    await w.frame();
+    w.up("KeyA");
+    expect(await w.frame(jump)).toBe("---");
+  });
+
+  it("the menu closes on S, then Ctrl goes down: Ctrl+S of the game waits for S", async () => {
+    const shortcut = bind(save, Keys.S, { interactions: [AllOf(Keys.ControlLeft)] });
+    const w = await openLevels({ game: [0, [shortcut]], menu: [10, [bind(ok, Keys.S)]] });
+    w.down("KeyS");
+    await w.frame();
+    w.player.deactivateContext("menu");
+    await w.frame();
+    w.down("ControlLeft");
+    expect(await w.frame(save)).toBe("---");
   });
 
   it("the menu closes: no press in the game before the release", async () => {

@@ -241,4 +241,4 @@ Retourne la liste de toutes les actions remappables avec leurs bindings effectif
 Chaque `RemappableAction` contient :
 - `name: string` — nom lisible de l'action
 - `type: ActionType` — `'button'` | `'axis1d'` | `'axis2d'`
-- `bindings: Array<{ index, context, source, displayName, isOverridden }>`
+- `bindings: Array<{ index, context, source, displayName, isOverridden }>` : `displayName` est le nom à montrer au joueur, voir [les noms dans un menu de contrôles](/fr/guide/multiplayer#les-noms-dans-un-menu-de-controles)

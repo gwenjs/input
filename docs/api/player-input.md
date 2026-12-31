@@ -241,4 +241,4 @@ Returns a list of all remappable actions with their current effective bindings, 
 Each `RemappableAction` has:
 - `name: string` — human-readable action name
 - `type: ActionType` — `'button'` | `'axis1d'` | `'axis2d'`
-- `bindings: Array<{ index, context, source, displayName, isOverridden }>`
+- `bindings: Array<{ index, context, source, displayName, isOverridden }>`: `displayName` is the name to show to the player, see [the names in a controls menu](/guide/multiplayer#the-names-in-a-controls-menu)

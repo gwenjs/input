@@ -61,19 +61,21 @@ function kindOf(source: BindingSource): string | number | undefined {
 const axisOf = (source: BindingSource): unknown =>
   typeof source === "object" && source !== null && "axis" in source ? source.axis : undefined;
 
+const typeName = (value: unknown): string => (value === null ? "null" : typeof value);
+
 /** What is wrong with a source that no frame can read. */
 function brokenSource(source: BindingSource): { expected: string; received: string } | undefined {
   const kind = kindOf(source);
   if (kind === undefined)
     return {
       expected: "a source, such as Keys.Space",
-      received: source === null ? "null" : typeof source,
+      received: typeName(source),
     };
   const axis = kind === "virtual:joystick" ? axisOf(source) : undefined;
   if (axis === undefined || axis === "x" || axis === "y") return undefined;
   return {
     expected: 'an axis "x" or "y" for VirtualJoystick()',
-    received: typeof axis === "string" ? JSON.stringify(axis) : typeof axis,
+    received: typeof axis === "string" ? JSON.stringify(axis) : typeName(axis),
   };
 }
 

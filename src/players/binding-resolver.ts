@@ -88,9 +88,14 @@ function tellCut(source: MotionGestureSource, feature: "gyro" | "motion"): void 
   console.warn(new InputDeviceDisabledError(feature, "MotionGesture").message);
 }
 
+/** A composite in a composite is never "down". Not read: from JavaScript, it can hold itself. */
+const isComposite = (source: BindingSource): boolean =>
+  typeof source === "object" &&
+  (source?._type === "composite1d" || source?._type === "composite2d");
+
 /** One key or button of a composite: 1 when it is down. */
-const part = (source: string, devices: DeviceSet, slot: number): number =>
-  resolveSource(source, devices, slot) === true ? 1 : 0;
+const part = (source: BindingSource, devices: DeviceSet, slot: number): number =>
+  !isComposite(source) && resolveSource(source, devices, slot) === true ? 1 : 0;
 
 /** `true` when every key and button of an `AllOf` is down, and for any other interaction. */
 export function chordHeld(

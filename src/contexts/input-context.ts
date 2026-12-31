@@ -2,6 +2,14 @@ import type { InputContextDef } from "./define-input-context.js";
 import type { BindingEntry } from "./binding.js";
 import type { ActionRef, ActionType } from "../types.js";
 
+/** A binding of an action, and where the game declares it. */
+export interface DeclaredBinding {
+  readonly context: string;
+  /** Its place among the bindings of the action in this context. */
+  readonly place: number;
+  readonly entry: BindingEntry;
+}
+
 /**
  * Runtime context manager for a single player.
  *
@@ -14,15 +22,21 @@ import type { ActionRef, ActionType } from "../types.js";
 export class InputContext {
   private readonly registered = new Map<string, InputContextDef>();
   private readonly active: InputContextDef[] = [];
+  /** How many bindings each action has in the contexts declared so far, by `ActionRef.id`. */
+  private readonly _counts = new Map<string, number>();
+  /** The same, just before each context: the number of its first binding of an action. */
+  private readonly _firstNumbers = new Map<string, ReadonlyMap<string, number>>();
 
   /**
    * Registers a context definition. Must be called before `activate()`.
    * Idempotent — registering the same context twice is a no-op.
    */
   register(def: InputContextDef): void {
-    if (!this.registered.has(def.name)) {
-      this.registered.set(def.name, def);
-    }
+    if (this.registered.has(def.name)) return;
+    this.registered.set(def.name, def);
+    this._firstNumbers.set(def.name, new Map(this._counts));
+    for (const { action } of def.bindings)
+      this._counts.set(action.id, (this._counts.get(action.id) ?? 0) + 1);
   }
 
   /**
@@ -70,14 +84,37 @@ export class InputContext {
    *
    * Bindings from higher-priority contexts appear first. The plugin evaluates
    * them in order and uses the first matching source that produces a non-zero value.
+   *
+   * @param overrides - What replaces a binding, by its number in `getDeclaredBindings()`.
+   * @param suspended - The names of the contexts to leave out.
    */
-  getBindingsForAction<T extends ActionType>(ref: ActionRef<T>): BindingEntry[] {
+  getBindingsForAction<T extends ActionType>(
+    ref: ActionRef<T>,
+    overrides?: ReadonlyMap<number, BindingEntry>,
+    suspended?: ReadonlySet<string>,
+  ): BindingEntry[] {
     const result: BindingEntry[] = [];
     for (const ctx of this.active) {
+      if (suspended?.has(ctx.name)) continue;
+      let number = overrides ? (this._firstNumbers.get(ctx.name)?.get(ref.id) ?? 0) : 0;
       for (const entry of ctx.bindings) {
-        if (entry.action.id === ref.id) {
-          result.push(entry);
-        }
+        if (entry.action.id !== ref.id) continue;
+        result.push(overrides === undefined ? entry : (overrides.get(number++) ?? entry));
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Returns every binding of the action, in the order of the declared contexts, active or not.
+   * The index in this list is the number of the binding: no context that opens or closes moves it.
+   */
+  getDeclaredBindings(ref: ActionRef<ActionType>): DeclaredBinding[] {
+    const result: DeclaredBinding[] = [];
+    for (const ctx of this.registered.values()) {
+      let place = 0;
+      for (const entry of ctx.bindings) {
+        if (entry.action.id === ref.id) result.push({ context: ctx.name, place: place++, entry });
       }
     }
     return result;

@@ -305,19 +305,26 @@ describe("a source that cannot drive the action, given at run time (#65)", () =>
     const { player, sources, logged } = await game();
     const { index } = player;
     player.importBindings({
-      version: 1,
+      version: 2,
       player: index,
       overrides: [
-        { actionId: move.name, bindingIndex: 0, newBinding: GamepadStick.LeftX },
-        { actionId: move.name, bindingIndex: 0, newBinding: JSON.parse('{"toString":1}') },
-        { actionId: steer.name, bindingIndex: 0, newBinding: Keys.D },
+        { actionId: move.name, context: "rt", bindingIndex: 0, newBinding: GamepadStick.LeftX },
+        {
+          actionId: move.name,
+          context: "rt",
+          bindingIndex: 0,
+          newBinding: JSON.parse('{"toString":1}'),
+        },
+        { actionId: steer.name, context: "rt", bindingIndex: 0, newBinding: Keys.D },
       ],
     });
     const kept = sources();
     player.importBindings({
-      version: 1,
+      version: 2,
       player: index,
-      overrides: [{ actionId: steer.name, bindingIndex: 0, newBinding: GamepadStick.Left }],
+      overrides: [
+        { actionId: steer.name, context: "rt", bindingIndex: 0, newBinding: GamepadStick.Left },
+      ],
     });
     expect([kept, sources()]).toEqual([
       [Keys.D, GamepadStick.Left],
@@ -329,11 +336,11 @@ describe("a source that cannot drive the action, given at run time (#65)", () =>
 
   it("initialBindings and an accessibility profile leave it out too", async () => {
     const bad = (newBinding: BindingSource, bindingIndex: number) => ({
-      version: 1 as const,
+      version: 2 as const,
       player: 0,
       overrides: [
-        { actionId: steer.name, bindingIndex: 0, newBinding },
-        { actionId: steer.name, bindingIndex, newBinding: Keys.D },
+        { actionId: steer.name, context: "rt", bindingIndex: 0, newBinding },
+        { actionId: steer.name, context: "rt", bindingIndex, newBinding: Keys.D },
       ],
     });
     vi.spyOn(console, "warn").mockImplementation(() => {});

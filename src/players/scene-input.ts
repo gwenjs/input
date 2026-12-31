@@ -11,7 +11,6 @@ import { getCurrentScope } from "@gwenjs/kit";
 import type { GwenScopeState, IGwenScope } from "@gwenjs/schema";
 import type { BindingEntry } from "../contexts/binding.js";
 import type { ButtonStateMachine } from "../devices/button-state-machine.js";
-import type { ActionRef, ActionType } from "../types.js";
 import { chordHeld, resolveSource } from "./binding-resolver.js";
 import type { PlayerInput } from "./player-input.js";
 
@@ -162,23 +161,4 @@ export function forgetOwners(player: PlayerInput, name: string): void {
   for (const stop of own.scopes.values()) stop();
   player._owners?.delete(name);
   if (SCENE_STACK || SCENE_KEEPALIVE) refresh(player, name);
-}
-
-/** The bindings of `ref` with overrides applied, without those of the suspended contexts. */
-export function liveBindings(
-  player: PlayerInput,
-  ref: ActionRef<ActionType>,
-  suspended: ReadonlySet<string>,
-): BindingEntry[] {
-  const dead = new Set<BindingEntry>();
-  for (const ctx of player._context.getAllRegistered()) {
-    if (suspended.has(ctx.name)) for (const entry of ctx.bindings) dead.add(entry);
-  }
-  // An override is keyed by the index among the bindings of every active context.
-  const overrides = player._bindingOverrides.get(ref.id);
-  const live: BindingEntry[] = [];
-  player._context.getBindingsForAction(ref).forEach((entry, idx) => {
-    if (!dead.has(entry)) live.push(overrides?.get(idx) ?? entry);
-  });
-  return live;
 }

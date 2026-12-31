@@ -234,9 +234,9 @@ describe("forPlayers helper", () => {
 
 describe("accessibility integration", () => {
   it("builtInProfiles exist and are valid snapshots", () => {
-    expect(builtInProfiles.oneHandedLeft.version).toBe(1);
+    expect(builtInProfiles.oneHandedLeft.version).toBe(2);
     expect(Array.isArray(builtInProfiles.oneHandedLeft.overrides)).toBe(true);
-    expect(builtInProfiles.oneHandedRight.version).toBe(1);
+    expect(builtInProfiles.oneHandedRight.version).toBe(2);
   });
 
   it("activateAccessibilityProfile throws for unknown profile", () => {
@@ -254,9 +254,9 @@ describe("accessibility integration", () => {
     player.activateContext("play");
 
     const profile = {
-      version: 1 as const,
+      version: 2 as const,
       player: 0,
-      overrides: [{ actionId: "Jump", bindingIndex: 0, newBinding: "Enter" }],
+      overrides: [{ actionId: "Jump", context: "play", bindingIndex: 0, newBinding: "Enter" }],
     };
     player._accessibilityProfiles = { myProfile: profile };
     player.activateAccessibilityProfile("myProfile");
@@ -299,7 +299,7 @@ describe("accessibility integration", () => {
     const { service } = makeService();
     service._accessibilityProfiles = {
       "one-handed-left": builtInProfiles.oneHandedLeft,
-      custom: { version: 1, player: 0, overrides: [] },
+      custom: { version: 2, player: 0, overrides: [] },
     };
     const profiles = service.getAccessibilityProfiles();
     expect(profiles).toContain("one-handed-left");

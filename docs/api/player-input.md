@@ -94,7 +94,7 @@ Replaces a specific binding for this player. Does not affect other players.
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `action` | `ActionRef<ActionType>` | The action to rebind. |
-| `bindingIndex` | `number` | Zero-based index into the binding list for this action. |
+| `bindingIndex` | `number` | The place of the binding among all those of the action, from 0, in the order of the declared contexts. A context that opens or closes does not move it. `getRemappableActions()` gives it as `index`. |
 | `newSource` | `BindingSource` | The new input source. |
 
 ```ts
@@ -107,6 +107,14 @@ Returns `true` when the binding changed. Returns `false` when it did not, with t
 `rebind()` and `importBindings()` do not check the code of a key: `'Q'` passes with no message and never answers, the code is `Keys.Q`. For a key, `captureNextInput()` gives its code.
 
 When the key or the button of `newSource` is down, the action does not read it until it is released once. The press that chooses a control in a menu is not a press of the action, even when the menu calls `rebind()` some frames later. This applies to keys, mouse buttons, gamepad buttons and virtual buttons, in a game with or without scenes. A composite reads 0 until none of its keys is down. Get the source from `captureNextInput()`: a DOM listener of your own can run before the input plugin knows the key.
+
+### resetBinding
+
+```ts
+resetBinding(action: ActionRef<ActionType>, bindingIndex: number): void
+```
+
+Restores the default source of one binding. The number is the one of `rebind()`.
 
 ### resetBindings
 
@@ -147,6 +155,16 @@ exportBindings(): BindingsSnapshot
 
 Returns a serializable snapshot of all per-player binding overrides.
 
+```ts
+player.rebind(Jump, 0, Keys.J)
+player.exportBindings()
+// { version: 2, player: 0, overrides: [
+//   { actionId: 'Jump', context: 'gameplay', bindingIndex: 0, newBinding: 'KeyJ' }
+// ] }
+```
+
+Here, `bindingIndex` is the place of the binding among those of the action **in its context**. An update of the game can add a context, or a binding of another action: the keys of the players stay in place. If you rename a context, or add, remove or move a binding of the same action in its context, a saved key can lose its binding, or find another one. Add a new binding after the others.
+
 ### importBindings
 
 ```ts
@@ -159,20 +177,9 @@ Restores bindings from a previously exported snapshot.
 |-----------|------|-------------|
 | `snapshot` | `BindingsSnapshot` | Snapshot from `exportBindings()`. |
 
-A source that cannot drive its action is left out, with a warning. That binding keeps its default, and the others are restored.
+A source that cannot drive its action is left out, with a warning. That binding keeps its default, and the others are restored. It is the same for an action, a context or a place that the game does not have any more.
 
-### getBinding
-
-```ts
-getBinding(action: ActionRef<ActionType>, bindingIndex: number): BindingSource
-```
-
-Returns the effective source for a given binding (override or default).
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `action` | `ActionRef<ActionType>` | The action to inspect. |
-| `bindingIndex` | `number` | Zero-based binding index. |
+A snapshot of version 1 did not say the context of a binding. It is refused, with a warning: the bindings do not change.
 
 ## Accessibility
 
@@ -194,9 +201,9 @@ Applies a named accessibility profile (a `BindingsSnapshot` preset registered vi
 getRemappableActions(): RemappableAction[]
 ```
 
-Returns a list of all remappable actions with their current effective bindings. Useful for building a rebinding UI.
+Returns a list of all remappable actions with their current effective bindings, of every declared context, active or not. Useful for building a rebinding UI: group the bindings by `context`.
 
 Each `RemappableAction` has:
 - `name: string` — human-readable action name
 - `type: ActionType` — `'button'` | `'axis1d'` | `'axis2d'`
-- `bindings: Array<{ index, source, displayName, isOverridden }>`
+- `bindings: Array<{ index, context, source, displayName, isOverridden }>`

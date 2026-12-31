@@ -21,15 +21,17 @@ it("rebind() and importBindings() keep the key, and the warning has no fix", asy
   const changed = player.rebind(steer, 0, GamepadStick.Left);
   const newBinding = GamepadStick.Left;
   player.importBindings({
-    version: 1,
+    version: 2,
     player: 0,
-    overrides: [{ actionId: steer.name, bindingIndex: 0, newBinding }],
+    overrides: [{ actionId: steer.name, context: "do", bindingIndex: 0, newBinding }],
   });
   const logged = warn.mock.calls.map((call) => call.map(String).join(" "));
   expect([changed, player.getRemappableActions()[0]?.bindings[0]?.source]).toEqual([false, Keys.A]);
   expect(logged.length).toBe(2);
   for (const line of logged) {
-    expect(line).toContain('"DoSteer" not changed: the source does not have the axes');
+    expect(line).toMatch(
+      /"DoSteer"( in context "do")? not changed: the source does not have the axes/,
+    );
     expect(line).not.toContain("GamepadStick");
   }
 });

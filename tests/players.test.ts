@@ -208,7 +208,7 @@ describe("PlayerInput", () => {
 
     const snapshot = player.exportBindings();
 
-    expect(snapshot.version).toBe(1);
+    expect(snapshot.version).toBe(2);
     expect(Array.isArray(snapshot.overrides)).toBe(true);
   });
 
@@ -1576,8 +1576,8 @@ describe("InputService — extended coverage", () => {
   it("getAccessibilityProfiles returns registered profile names", () => {
     const { service } = makeService();
     service._accessibilityProfiles = {
-      "one-handed-left": { version: 1, player: 0, overrides: [] },
-      "one-handed-right": { version: 1, player: 0, overrides: [] },
+      "one-handed-left": { version: 2, player: 0, overrides: [] },
+      "one-handed-right": { version: 2, player: 0, overrides: [] },
     };
     expect(service.getAccessibilityProfiles()).toEqual(
       expect.arrayContaining(["one-handed-left", "one-handed-right"]),
@@ -1733,9 +1733,11 @@ describe("PlayerInput — logger and error paths", () => {
     player._log = log;
 
     player.importBindings({
-      version: 1,
+      version: 2,
       player: 0,
-      overrides: [{ actionId: "ghost_action", bindingIndex: 0, newBinding: "Space" }],
+      overrides: [
+        { actionId: "ghost_action", context: "game", bindingIndex: 0, newBinding: "Space" },
+      ],
     });
 
     expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("unknown action"));
@@ -1927,22 +1929,22 @@ describe("PlayerInput.importBindings — snapshot validation", () => {
 
   it("silently ignores and warns when version is wrong", () => {
     const { player, log } = makeValidatedPlayer();
-    player.importBindings({ version: 2, player: 0, overrides: [] } as any);
+    player.importBindings({ version: 3, player: 0, overrides: [] } as any);
     expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("invalid snapshot"));
   });
 
   it("silently ignores and warns when overrides is not an array", () => {
     const { player, log } = makeValidatedPlayer();
-    player.importBindings({ version: 1, player: 0, overrides: "bad" } as any);
+    player.importBindings({ version: 2, player: 0, overrides: "bad" } as any);
     expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("invalid snapshot"));
   });
 
   it("skips and warns on malformed override entries", () => {
     const { player, log } = makeValidatedPlayer();
     player.importBindings({
-      version: 1,
+      version: 2,
       player: 0,
-      overrides: [{ actionId: 123, bindingIndex: 0, newBinding: "Space" }] as any,
+      overrides: [{ actionId: 123, context: "game", bindingIndex: 0, newBinding: "Space" }] as any,
     });
     expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("malformed override"));
   });
@@ -1950,9 +1952,9 @@ describe("PlayerInput.importBindings — snapshot validation", () => {
   it("skips override with null newBinding", () => {
     const { player, log } = makeValidatedPlayer();
     player.importBindings({
-      version: 1,
+      version: 2,
       player: 0,
-      overrides: [{ actionId: "Jump", bindingIndex: 0, newBinding: null }] as any,
+      overrides: [{ actionId: "Jump", context: "game", bindingIndex: 0, newBinding: null }] as any,
     });
     expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("malformed override"));
   });
@@ -1960,9 +1962,9 @@ describe("PlayerInput.importBindings — snapshot validation", () => {
   it("applies valid overrides normally", () => {
     const { player } = makeValidatedPlayer();
     player.importBindings({
-      version: 1,
+      version: 2,
       player: 0,
-      overrides: [{ actionId: "Jump", bindingIndex: 0, newBinding: "KeyZ" }],
+      overrides: [{ actionId: "Jump", context: "game", bindingIndex: 0, newBinding: "KeyZ" }],
     });
     const remappable = player.getRemappableActions();
     const jumpAction = remappable.find((a) => a.name === "Jump");

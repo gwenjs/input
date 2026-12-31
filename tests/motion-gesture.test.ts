@@ -473,12 +473,15 @@ describe("a saved binding that is no source (#65)", () => {
     });
     const saved: BindingsSnapshot = JSON.parse(
       JSON.stringify({
-        version: 1,
+        version: 2,
         player: 0,
-        overrides: [{ actionId: Act.name, bindingIndex: 0, newBinding: raw }],
+        overrides: [
+          { actionId: Act.name, context: "motion-game", bindingIndex: 0, newBinding: raw },
+        ],
       }),
     );
     input.player(0).importBindings(saved);
+    expect(input.player(0).exportBindings().overrides).toHaveLength(1);
     window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space" }));
     expect([await step(), input.player(0).action(Other).isPressed]).toEqual(["idle", true]);
   });

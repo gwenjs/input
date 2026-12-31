@@ -143,7 +143,7 @@ bind(SelectionSuivante, Keys.ArrowDown, {
 
 ---
 
-### AllOf — Raccourcis clavier
+### AllOf — Raccourcis clavier {#allof}
 
 Déclenche uniquement lorsque **toutes les touches spécifiées** sont maintenues simultanément.  
 Conçu pour les raccourcis clavier comme <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>.
@@ -160,6 +160,19 @@ bind(ToutSelectionner, Keys.A, {
 ```
 
 La touche du binding (`Keys.Z`) est le déclencheur principal ; les touches passées à `AllOf` sont les modificateurs requis. Un bouton de souris marche aussi : `[AllOf(MouseButton.Right)]`.
+
+Le déclencheur principal attend, pas les modificateurs. Une touche, un bouton ou un stick déjà tenu ne démarre rien avant d'être relâché une fois, même si les modificateurs sont enfoncés ensuite. Cela vaut :
+
+- quand son contexte s'ouvre ;
+- quand les liaisons sont réinitialisées ou importées, et que l'action reçoit cette source ;
+- quand [`assignDevice()`](./multiplayer.md#manettes) donne une manette à un autre joueur, pour une liaison qui lit cette manette ;
+- [lors d'un changement de scène](./actions.md#boutons-maintenus-pendant-un-changement-de-scene), sauf si `lockHeldOnSceneChange` vaut `false`.
+
+Un modificateur tenu à ce moment compte tout de suite. Une exception : à un changement de scène avec `lockHeldOnSceneChange: 'all'`, toute touche et tout bouton de souris tenus attendent, les modificateurs aussi.
+
+Pour une course, liez donc la touche que le joueur enfonce en dernier. Avec `bind(Sprint, Keys.W, { interactions: [AllOf(Keys.ShiftLeft)] })`, un joueur qui passe une porte en tenant W doit relâcher W avant que Shift marche de nouveau. Avec `bind(Sprint, Keys.ShiftLeft, { interactions: [AllOf(Keys.W)] })`, il lui suffit d'appuyer sur Shift (avec `'all'`, W attend aussi).
+
+Une source qui ne vaut jamais 0, comme un axe du gyroscope dans une main, n'est jamais relâchée : donnez-lui un [`DeadZone`](#deadzone). Pour le gyroscope, son seuil est en degrés : `DeadZone(10)`.
 
 Seul, `AllOf` démarre une action `button` comme `Press()`. Ajoutez une autre interaction, comme `Repeat()`, pour changer cela.
 

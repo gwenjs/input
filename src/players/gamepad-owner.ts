@@ -5,7 +5,7 @@
  */
 import { conditionInputs, inputsOf } from "../contexts/inputs.js";
 import type { BindingEntry } from "../contexts/binding.js";
-import { rawPressed, readContexts } from "./held-lock.js";
+import { readContexts, sourceDown } from "./held-lock.js";
 import type { PlayerInput } from "./player-input.js";
 
 // Set by `gwen()`. No define means on.
@@ -50,7 +50,7 @@ function give(player: PlayerInput, slot: number): void {
     // `Toggle` is off again, and `Smooth` starts from 0.
     player._interactionPipelines.delete(entry);
     player._processorPipelines.delete(entry);
-    if (entry.action.type === "button" && rawPressed(player, entry, slot))
+    if (entry.action.type === "button" && sourceDown(player, entry, slot))
       (player._locked ??= new Set()).add(entry);
   }
 }

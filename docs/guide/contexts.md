@@ -59,7 +59,7 @@ player.deactivateContext('menu')
 
 The key that opens or closes a menu acts once. The player can hold it: it does nothing in the next context.
 
-- When a context opens, a key or a button that is already down is not a press of its button actions. They read rest, with no edge, until it is released once. So Enter that closes the menu does not make the hero jump. A `ChordedWith` on such an action waits for the new press too; `AllOf` reads the key itself.
+- When a context opens, a key or a button that is already down is not a press of its button actions. They read rest, with no edge, until it is released once. So Enter that closes the menu does not make the hero jump. A `ChordedWith` on such an action waits for the new press too; `AllOf` reads the key itself. A key, a button or a stick waits also when its `AllOf` is not met yet: see [AllOf](./interactions.md#allof).
 - When a context closes, its actions end. A key released later gives no `isJustReleased` when the context opens again. What a `Toggle` turned on stays on.
 - An axis action reads its value at once: a player who still holds D when the menu closes walks again. With [`Smooth`](./interactions.md#smooth), it starts again from 0.
 

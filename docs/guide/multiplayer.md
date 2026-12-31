@@ -107,7 +107,7 @@ usePlayer(1).assignDevice('gamepad', 1)
 
 When two players have the type `"gamepad"` and the same slot, the last one assigned reads the gamepad, and the other one reads none. A dev build warns about it. When the last one leaves the slot, the gamepad belongs to the other one again.
 
-A gamepad can change hands while a button is held. For the new player, it counts as a press only after it was released once. The actions of the old player end, with no `isJustReleased`, as when a context closes. A `Toggle` is off again. An unplugged gamepad still belongs to its player, and reads as if nothing is pressed: there, a held button gives `isJustReleased`.
+A gamepad can change hands while a button is held. For the new player, it counts as a press only after it was released once. A button in an [`AllOf`](./interactions.md#allof) counts at once: there, the source of the binding waits. The actions of the old player end, with no `isJustReleased`, as when a context closes. A `Toggle` is off again. An unplugged gamepad still belongs to its player, and reads as if nothing is pressed: there, a held button gives `isJustReleased`.
 
 ## Two players on one keyboard
 

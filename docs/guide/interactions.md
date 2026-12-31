@@ -143,7 +143,7 @@ bind(SelectNext, Keys.ArrowDown, {
 
 ---
 
-### AllOf — Key Chords
+### AllOf — Key Chords {#allof}
 
 Fires only when **all specified keys** are simultaneously held.  
 Designed for keyboard shortcuts like <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>.
@@ -160,6 +160,19 @@ bind(SelectAll, Keys.A, {
 ```
 
 The bound key (`Keys.Z`) is the main trigger; the keys passed to `AllOf` are the required modifiers. A mouse button works too: `[AllOf(MouseButton.Right)]`.
+
+The main trigger waits, the modifiers do not. A key, a button or a stick that is held already starts nothing until it is released once, even if the modifiers are pressed later. This applies:
+
+- when its context opens;
+- when the bindings are reset or imported, and the action gets this source;
+- when [`assignDevice()`](./multiplayer.md#gamepads) gives a gamepad to another player, for a binding that reads this gamepad;
+- [at a scene change](./actions.md#buttons-held-across-a-scene-change), unless `lockHeldOnSceneChange` is `false`.
+
+A modifier that is held at that moment counts at once. One exception: at a scene change with `lockHeldOnSceneChange: 'all'`, every held key and mouse button waits, the modifiers too.
+
+So for a sprint, bind the key that the player presses last. With `bind(Sprint, Keys.W, { interactions: [AllOf(Keys.ShiftLeft)] })`, a player who holds W through a door has to release W before Shift works again. With `bind(Sprint, Keys.ShiftLeft, { interactions: [AllOf(Keys.W)] })`, they only press Shift (with `'all'`, W waits too).
+
+A source that never reads 0, such as a gyroscope axis in a hand, is never released: give it a [`DeadZone`](#deadzone). For the gyroscope its threshold is in degrees: `DeadZone(10)`.
 
 Alone, `AllOf` starts a `button` action as `Press()` does. Add another interaction, such as `Repeat()`, to change this.
 

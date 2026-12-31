@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { DevOverlay } from "../src/debug/dev-overlay.js";
 import type { InputDebugAPI, InputDebugSnapshot } from "../src/debug/debug-api.js";
 import type { NormalizedDevOverlayConfig } from "../src/plugin/config.js";
@@ -73,33 +73,38 @@ function makeSnapshot(overrides: Partial<InputDebugSnapshot> = {}): InputDebugSn
   };
 }
 
-function makeDebugAPI(
-  onFrameImpl?: (cb: (snap: InputDebugSnapshot) => void) => () => void,
-): InputDebugAPI {
-  let frameCallback: ((snap: InputDebugSnapshot) => void) | null = null;
-  return {
-    getSnapshot: vi.fn(),
-    getActionHistory: vi.fn().mockReturnValue([]),
-    getBindingMap: vi.fn().mockReturnValue([]),
-    onActionTriggered: vi.fn().mockReturnValue(() => {}),
-    onContextChanged: vi.fn().mockReturnValue(() => {}),
-    onBindingChanged: vi.fn().mockReturnValue(() => {}),
-    onDeviceChanged: vi.fn().mockReturnValue(() => {}),
-    onRecordingStateChanged: vi.fn().mockReturnValue(() => {}),
-    onFrame: vi.fn().mockImplementation(
-      onFrameImpl ??
-        ((cb) => {
-          frameCallback = cb;
-          return () => {
-            frameCallback = null;
-          };
-        }),
-    ),
-    // Expose for testing
-    _triggerFrame: (snap: InputDebugSnapshot) => {
-      frameCallback?.(snap);
+/** A debug API of which the test sends the frames. The overlay reads `onFrame()` only. */
+function makeDebugAPI() {
+  const listeners = new Set<(snap: InputDebugSnapshot) => void>();
+  const refused = (): never => {
+    throw new Error("the overlay reads onFrame() only");
+  };
+  const api: InputDebugAPI = {
+    getSnapshot: refused,
+    getActionHistory: refused,
+    getBindingMap: refused,
+    onActionTriggered: refused,
+    onContextChanged: refused,
+    onBindingChanged: refused,
+    onDeviceChanged: refused,
+    onRecordingStateChanged: refused,
+    onFrame: (listener) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
     },
-  } as unknown as InputDebugAPI;
+  };
+  const send = (snap: InputDebugSnapshot): void => {
+    expect(listeners.size, "the overlay listens to the frames").toBe(1);
+    for (const listener of listeners) listener(snap);
+  };
+  return { api, listeners, send };
+}
+
+/** The panel that `attach()` adds to the page. */
+function panel(): HTMLElement {
+  const el = document.getElementById("gwen-input-debug");
+  if (el === null) throw new Error("the overlay is not in the page");
+  return el;
 }
 
 describe("DevOverlay", () => {
@@ -109,7 +114,7 @@ describe("DevOverlay", () => {
   });
 
   it("attaches to document.body", () => {
-    const api = makeDebugAPI();
+    const { api } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig());
 
     overlay.attach();
@@ -118,7 +123,7 @@ describe("DevOverlay", () => {
   });
 
   it("detaches from document.body", () => {
-    const api = makeDebugAPI();
+    const { api } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig());
 
     overlay.attach();
@@ -128,7 +133,7 @@ describe("DevOverlay", () => {
   });
 
   it("is safe to detach multiple times", () => {
-    const api = makeDebugAPI();
+    const { api } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig());
 
     overlay.attach();
@@ -136,114 +141,109 @@ describe("DevOverlay", () => {
     overlay.detach(); // should not throw
   });
 
-  it("subscribes to onFrame when attached", () => {
-    const api = makeDebugAPI();
+  it("subscribes to onFrame when attached, until it is detached", () => {
+    const { api, listeners } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig());
 
     overlay.attach();
+    expect(listeners.size).toBe(1);
 
-    expect((api.onFrame as ReturnType<typeof vi.fn>).mock.calls.length).toBe(1);
+    overlay.detach();
+    expect(listeners.size).toBe(0);
   });
 
   it("renders snapshot on frame", () => {
-    const api = makeDebugAPI();
+    const { api, send } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig());
 
     overlay.attach();
 
-    const el = document.getElementById("gwen-input-debug")!;
+    const el = panel();
     const snap = makeSnapshot();
 
     // Trigger frame callback
-    const onFrameCb = (api.onFrame as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    onFrameCb(snap);
+    send(snap);
 
     expect(el.innerHTML).toContain("jump");
   });
 
   it("renders frame number", () => {
-    const api = makeDebugAPI();
+    const { api, send } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig());
 
     overlay.attach();
 
     const snap = makeSnapshot({ frame: 42 });
-    const onFrameCb = (api.onFrame as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    onFrameCb(snap);
+    send(snap);
 
-    const el = document.getElementById("gwen-input-debug")!;
+    const el = panel();
     expect(el.innerHTML).toContain("42");
   });
 
   it("shows device status when showDevices=true", () => {
-    const api = makeDebugAPI();
+    const { api, send } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig({ showDevices: true }));
 
     overlay.attach();
     const snap = makeSnapshot();
-    const onFrameCb = (api.onFrame as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    onFrameCb(snap);
+    send(snap);
 
-    const el = document.getElementById("gwen-input-debug")!;
+    const el = panel();
     expect(el.innerHTML).toContain("kbd");
   });
 
   it("hides device status when showDevices=false", () => {
-    const api = makeDebugAPI();
+    const { api, send } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig({ showDevices: false }));
 
     overlay.attach();
     const snap = makeSnapshot();
-    const onFrameCb = (api.onFrame as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    onFrameCb(snap);
+    send(snap);
 
-    const el = document.getElementById("gwen-input-debug")!;
+    const el = panel();
     expect(el.innerHTML).not.toContain("kbd");
   });
 
   it("shows active contexts when showContexts=true", () => {
-    const api = makeDebugAPI();
+    const { api, send } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig({ showContexts: true }));
 
     overlay.attach();
     const snap = makeSnapshot();
-    const onFrameCb = (api.onFrame as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    onFrameCb(snap);
+    send(snap);
 
-    const el = document.getElementById("gwen-input-debug")!;
+    const el = panel();
     expect(el.innerHTML).toContain("gameplay");
   });
 
   it("shows (none) when no active contexts", () => {
-    const api = makeDebugAPI();
+    const { api, send } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig({ showContexts: true }));
 
     overlay.attach();
     const snap = makeSnapshot();
     snap.players[0].activeContexts = [];
-    const onFrameCb = (api.onFrame as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    onFrameCb(snap);
+    send(snap);
 
-    const el = document.getElementById("gwen-input-debug")!;
+    const el = panel();
     expect(el.innerHTML).toContain("(none)");
   });
 
   it("shows active actions when showActions=true", () => {
-    const api = makeDebugAPI();
+    const { api, send } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig({ showActions: true }));
 
     overlay.attach();
     const snap = makeSnapshot();
-    const onFrameCb = (api.onFrame as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    onFrameCb(snap);
+    send(snap);
 
-    const el = document.getElementById("gwen-input-debug")!;
+    const el = panel();
     expect(el.innerHTML).toContain("jump");
     expect(el.innerHTML).toContain("move");
   });
 
   it("shows (none active) when no active actions", () => {
-    const api = makeDebugAPI();
+    const { api, send } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig({ showActions: true }));
 
     overlay.attach();
@@ -258,58 +258,54 @@ describe("DevOverlay", () => {
         holdTime: 0,
       },
     ];
-    const onFrameCb = (api.onFrame as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    onFrameCb(snap);
+    send(snap);
 
-    const el = document.getElementById("gwen-input-debug")!;
+    const el = panel();
     expect(el.innerHTML).toContain("(none active)");
   });
 
   it("shows recording state when showRecording=true", () => {
-    const api = makeDebugAPI();
+    const { api, send } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig({ showRecording: true }));
 
     overlay.attach();
     const snap = makeSnapshot();
     snap.players[0].recording = { state: "recording", frame: 5, totalFrames: 10 };
-    const onFrameCb = (api.onFrame as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    onFrameCb(snap);
+    send(snap);
 
-    const el = document.getElementById("gwen-input-debug")!;
+    const el = panel();
     expect(el.innerHTML).toContain("recording");
   });
 
   it("shows playing state in recording section", () => {
-    const api = makeDebugAPI();
+    const { api, send } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig({ showRecording: true }));
 
     overlay.attach();
     const snap = makeSnapshot();
     snap.players[0].recording = { state: "playing", frame: 3, totalFrames: 20 };
-    const onFrameCb = (api.onFrame as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    onFrameCb(snap);
+    send(snap);
 
-    const el = document.getElementById("gwen-input-debug")!;
+    const el = panel();
     expect(el.innerHTML).toContain("playing");
   });
 
   it("shows isJustTriggered indicator", () => {
-    const api = makeDebugAPI();
+    const { api, send } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig());
 
     overlay.attach();
     const snap = makeSnapshot();
     // jump is isJustTriggered=true
-    const onFrameCb = (api.onFrame as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    onFrameCb(snap);
+    send(snap);
 
-    const el = document.getElementById("gwen-input-debug")!;
+    const el = panel();
     // Should show ▲ for triggered
     expect(el.innerHTML).toContain("▲");
   });
 
   it("shows isJustReleased indicator", () => {
-    const api = makeDebugAPI();
+    const { api, send } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig());
 
     overlay.attach();
@@ -322,60 +318,58 @@ describe("DevOverlay", () => {
       isJustReleased: true,
       holdTime: 100,
     };
-    const onFrameCb = (api.onFrame as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    onFrameCb(snap);
+    send(snap);
 
-    const el = document.getElementById("gwen-input-debug")!;
+    const el = panel();
     expect(el.innerHTML).toContain("▼");
   });
 
   it("handles player out of snapshot range", () => {
-    const api = makeDebugAPI();
+    const { api, send } = makeDebugAPI();
     // Player index 99 doesn't exist in snapshot
     const overlay = new DevOverlay(api, makeConfig({ player: 99 }));
 
     overlay.attach();
     const snap = makeSnapshot();
-    const onFrameCb = (api.onFrame as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    onFrameCb(snap); // should not throw, playerSnap is undefined
+    send(snap); // should not throw, playerSnap is undefined
 
-    const el = document.getElementById("gwen-input-debug")!;
+    const el = panel();
     expect(el.innerHTML).toContain("frame");
   });
 
   it("uses top-right position when configured", () => {
-    const api = makeDebugAPI();
+    const { api } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig({ position: "top-right" }));
 
     overlay.attach();
 
-    const el = document.getElementById("gwen-input-debug")!;
+    const el = panel();
     expect(el.getAttribute("style")).toContain("right:8px");
   });
 
   it("uses bottom-left position when configured", () => {
-    const api = makeDebugAPI();
+    const { api } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig({ position: "bottom-left" }));
 
     overlay.attach();
 
-    const el = document.getElementById("gwen-input-debug")!;
+    const el = panel();
     expect(el.getAttribute("style")).toContain("bottom:8px");
   });
 
   it("uses bottom-right position when configured", () => {
-    const api = makeDebugAPI();
+    const { api } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig({ position: "bottom-right" }));
 
     overlay.attach();
 
-    const el = document.getElementById("gwen-input-debug")!;
+    const el = panel();
     expect(el.getAttribute("style")).toContain("bottom:8px");
     expect(el.getAttribute("style")).toContain("right:8px");
   });
 
   it("filters axis2d actions with x=0 and y!=0 (OR short-circuit)", () => {
-    const api = makeDebugAPI();
+    const { api, send } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig());
 
     overlay.attach();
@@ -399,43 +393,40 @@ describe("DevOverlay", () => {
         },
       ],
     });
-    const onFrameCb = (api.onFrame as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    onFrameCb(snap);
+    send(snap);
 
-    const el = document.getElementById("gwen-input-debug")!;
+    const el = panel();
     expect(el.innerHTML).toContain("move");
   });
 
   it("skips action section when showActions is false", () => {
-    const api = makeDebugAPI();
+    const { api, send } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig({ showActions: false }));
 
     overlay.attach();
     const snap = makeSnapshot();
-    const onFrameCb = (api.onFrame as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    onFrameCb(snap);
+    send(snap);
 
-    const el = document.getElementById("gwen-input-debug")!;
+    const el = panel();
     // The "─ P0 actions ─" section should not be present
     expect(el.innerHTML).not.toContain("actions");
   });
 
   it("skips recording section when showRecording is false", () => {
-    const api = makeDebugAPI();
+    const { api, send } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig({ showRecording: false }));
 
     overlay.attach();
     const snap = makeSnapshot();
-    const onFrameCb = (api.onFrame as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    onFrameCb(snap);
+    send(snap);
 
-    const el = document.getElementById("gwen-input-debug")!;
+    const el = panel();
     // The "─ recording ─" section should not be present
     expect(el.innerHTML).not.toContain("recording");
   });
 
   it("shows connected gamepad in device display (covers GP✓ branch)", () => {
-    const api = makeDebugAPI();
+    const { api, send } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig());
 
     overlay.attach();
@@ -448,16 +439,15 @@ describe("DevOverlay", () => {
         gyro: true,
       },
     });
-    const onFrameCb = (api.onFrame as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    onFrameCb(snap);
+    send(snap);
 
-    const el = document.getElementById("gwen-input-debug")!;
+    const el = panel();
     expect(el.innerHTML).toContain("GP0✓");
     expect(el.innerHTML).toContain("✗"); // keyboard or mouse not connected
   });
 
   it("shows contexts as (none) when no active contexts", () => {
-    const api = makeDebugAPI();
+    const { api, send } = makeDebugAPI();
     const overlay = new DevOverlay(api, makeConfig());
 
     overlay.attach();
@@ -472,10 +462,9 @@ describe("DevOverlay", () => {
         },
       ],
     });
-    const onFrameCb = (api.onFrame as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    onFrameCb(snap);
+    send(snap);
 
-    const el = document.getElementById("gwen-input-debug")!;
+    const el = panel();
     expect(el.innerHTML).toContain("(none)");
   });
 });

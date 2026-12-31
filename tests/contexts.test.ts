@@ -26,7 +26,7 @@ describe("bind", () => {
 
   it("creates binding with interactions", () => {
     const action = defineAction("fire", { type: "button" });
-    const interactions = [{ _type: "hold" as const, duration: 500 }];
+    const interactions = [{ _type: "hold" as const, holdTime: 0.5 }];
     const binding = bind(action, "Space", { interactions });
 
     expect(binding.interactions).toEqual(interactions);

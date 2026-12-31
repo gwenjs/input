@@ -172,10 +172,10 @@ export class ProcessorPipeline {
 
       switch (p._type) {
         case "deadzone":
-          value = applyDeadzone(value, p.threshold as number);
+          value = applyDeadzone(value, p.threshold);
           break;
         case "scale":
-          value = applyScale(value, p.factor as number);
+          value = applyScale(value, p.factor);
           break;
         case "invert":
           value = applyInvert(value);
@@ -187,13 +187,13 @@ export class ProcessorPipeline {
           value = applyInvertY(value);
           break;
         case "clamp":
-          value = applyClamp(value, p.min as number, p.max as number);
+          value = applyClamp(value, p.min, p.max);
           break;
         case "normalize":
           value = applyNormalize(value);
           break;
         case "smooth": {
-          const factor = p.factor as number;
+          const factor = p.factor;
           const prev = this.smoothStates.get(i) ?? (typeof value === "number" ? 0 : { x: 0, y: 0 });
           const next = applySmooth(value, prev, factor);
           this.smoothStates.set(i, next);

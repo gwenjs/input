@@ -42,12 +42,10 @@
       "files": [
         "src/actions/define-input-schema.ts",
         "src/debug/debug-api.ts",
-        "src/interactions/pipeline.ts",
         "src/players/binding-resolver.ts",
         "src/players/input-service.ts",
         "src/players/player-input.ts",
         "src/plugin/index.ts",
-        "src/processors/pipeline.ts",
         "src/recording/recorder.ts",
         "src/recording/types.ts",
         "tests/conformance-composables.test.ts",

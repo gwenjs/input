@@ -84,7 +84,7 @@ bind(Fire, Keys.F,          { interactions: [Repeat({ interval: 0.1 })] })
 | `Invert()` | Negates the value. |
 | `Clamp(min, max)` | Clamps to `[min, max]`. |
 | `Normalize()` | Maps magnitude to `[0, 1]` for 2D vectors. |
-| `Smooth(speed)` | Lerps towards the target each frame. `speed` in `[0, 1]`. |
+| `Smooth(factor)` | Lerps towards the target each frame. `factor` in `[0, 1]`. |
 | `Swizzle(x, y)` | Reorders or mirrors axes of a 2D value. |
 
 ### Built-in interactions
@@ -92,13 +92,13 @@ bind(Fire, Keys.F,          { interactions: [Repeat({ interval: 0.1 })] })
 | Interaction | Description |
 |-------------|-------------|
 | `Hold({ holdTime })` | Triggers only after the source has been held for `holdTime` seconds. |
-| `Tap({ tapTime })` | Triggers only on quick taps (released within `tapTime` seconds). |
-| `DoubleTap({ maxInterval })` | Triggers on two rapid presses within `maxInterval`. |
+| `Tap({ maxDuration })` | Triggers only on quick taps (released within `maxDuration` seconds). |
+| `DoubleTap({ maxGap })` | Triggers on two rapid presses within `maxGap`. |
 | `Toggle()` | Alternates `isPressed` between `true` and `false` on each press. |
 | `Repeat({ interval })` | Re-triggers at `interval` seconds while held. |
 | `Press()` | Default: triggers on press (isJustTriggered on rising edge). |
 | `Release()` | Triggers on release instead of press. |
-| `ChordedWith(otherSource)` | Only triggers when `otherSource` is also held. |
+| `ChordedWith(action, condition)` | Only triggers while `action` is pressed (`"isPressed"`), or on the frame it triggers (`"isJustTriggered"`). |
 
 ## defineInputContext
 

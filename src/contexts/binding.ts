@@ -4,22 +4,31 @@ import type { SourceFor } from "./two-axis.js";
 // ─── Processor / Interaction markers ─────────────────────────────────────────
 
 /**
- * An opaque processor descriptor created by processor factories (DeadZone, Scale, etc.).
- * The runtime plugin reads the `_type` tag and dispatches to the correct processor.
+ * A processor of a binding. Make one with its factory: `DeadZone`, `Scale`, `Smooth`, etc.
+ * The `_type` says which values it holds.
  */
-export interface ProcessorDescriptor {
-  readonly _type: string;
-  readonly [key: string]: unknown;
-}
+export type ProcessorDescriptor =
+  | { readonly _type: "deadzone"; readonly threshold: number }
+  | { readonly _type: "scale" | "smooth"; readonly factor: number }
+  | { readonly _type: "clamp"; readonly min: number; readonly max: number }
+  | { readonly _type: "invert" | "invertx" | "inverty" | "normalize" | "swizzlexy" };
 
 /**
- * An opaque interaction descriptor created by interaction factories (Hold, Tap, etc.).
- * The runtime plugin reads the `_type` tag and dispatches to the correct interaction.
+ * An interaction of a binding. Make one with its factory: `Hold`, `Tap`, `AllOf`, etc.
+ * The `_type` says which values it holds. Times are in seconds.
  */
-export interface InteractionDescriptor {
-  readonly _type: string;
-  readonly [key: string]: unknown;
-}
+export type InteractionDescriptor =
+  | { readonly _type: "press" | "release" | "toggle" }
+  | { readonly _type: "tap"; readonly maxDuration: number }
+  | { readonly _type: "hold"; readonly holdTime: number }
+  | { readonly _type: "doubletap"; readonly maxGap: number }
+  | { readonly _type: "repeat"; readonly interval: number; readonly delay: number }
+  | { readonly _type: "allof"; readonly keys: readonly (string | number)[] }
+  | {
+      readonly _type: "chordedwith";
+      readonly actionId: string;
+      readonly condition: "isPressed" | "isJustTriggered";
+    };
 
 // ─── Binding source ───────────────────────────────────────────────────────────
 

@@ -233,7 +233,7 @@ export class InteractionPipeline {
         // ── Tap ────────────────────────────────────────────────────────────
         case "tap": {
           const s = this.tapStates[ti++];
-          const maxDuration = p.maxDuration as number;
+          const maxDuration = p.maxDuration;
 
           // Consume pending release from the previous frame's tap trigger
           if (s.pendingRelease) {
@@ -267,7 +267,7 @@ export class InteractionPipeline {
         // ── Hold ───────────────────────────────────────────────────────────
         case "hold": {
           const s = this.holdStates[hi++];
-          const requiredTime = p.holdTime as number;
+          const requiredTime = p.holdTime;
 
           s.accumulated = rawPressed ? s.accumulated + dt : 0;
           const triggered = s.accumulated >= requiredTime;
@@ -287,7 +287,7 @@ export class InteractionPipeline {
         // ── DoubleTap ──────────────────────────────────────────────────────
         case "doubletap": {
           const s = this.doubleTapStates[di++];
-          const maxGap = p.maxGap as number;
+          const maxGap = p.maxGap;
           const justPressed = rawPressed && !s.wasPressed;
           const justReleased = !rawPressed && s.wasPressed;
 
@@ -348,8 +348,8 @@ export class InteractionPipeline {
         // ── Repeat ────────────────────────────────────────────────────────
         case "repeat": {
           const s = this.repeatStates[ei++];
-          const interval = p.interval as number;
-          const delay = p.delay as number;
+          const interval = p.interval;
+          const delay = p.delay;
           const justPressed = rawPressed && !s.wasPressed;
           const justReleased = !rawPressed && s.wasPressed;
 

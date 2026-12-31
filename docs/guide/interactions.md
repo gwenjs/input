@@ -50,18 +50,18 @@ bind(Confirm, Keys.Enter, { interactions: [Release()] })
 
 ### Tap
 
-Fires `isJustTriggered` if the button is released within `tapTime` seconds.  
+Fires `isJustTriggered` if the button is released within `maxDuration` seconds.  
 Long presses are ignored.
 
 ```typescript
 import { Tap } from '@gwenjs/input'
 
-bind(Dash, GamepadButton.South, { interactions: [Tap({ tapTime: 0.2 })] })
+bind(Dash, GamepadButton.South, { interactions: [Tap({ maxDuration: 0.2 })] })
 ```
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `tapTime` | `number` | `0.2` | Max hold duration (seconds) for a tap to register. |
+| `maxDuration` | `number` | `0.3` | Max hold duration (seconds) for a tap to register. |
 
 ---
 

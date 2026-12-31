@@ -92,6 +92,14 @@ playback.speed = 0.5
 playback.play()
 ```
 
+### Presses and releases
+
+`isJustTriggered` and `isJustReleased` are true for one step for each recorded press and release, at any speed. Nothing new is reported while the playback is paused: a held button stays held.
+
+Above a speed of 1, the playback skips recorded frames. A press that starts and ends in skipped frames is not seen, and neither is its release.
+
+After `seek()`, and when a loop goes back to frame 0, the buttons take their recorded values with no press and no release reported. A `load()` during a playback makes them read as up until `play()`, and `stop()` gives the live input back.
+
 ## Auto-play on boot
 
 `recording` is not an option of `input({ ... })`. Without the module, pass the recording to `InputPlugin` to start playback immediately when the engine boots:

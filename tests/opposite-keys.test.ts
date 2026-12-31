@@ -319,16 +319,21 @@ describe("#138 at a scene change", () => {
 describe("#158 a short press after a scene change", () => {
   it("of A does not wake D, held since the scene before", async () => {
     const read = await play(bind(jump, sides), "d.2..aA..D.dD..", { lock: true });
-    expect(read).toBe("PJ-> ---> ---> ---> ---> --- -JR ---");
+    // A is let go before D, and D stays at rest: no frame reads the action pressed.
+    expect(read.slice(5)).not.toContain("P");
+    // The short press of A is one, as on a binding of its own.
+    expect(read).toBe("PJ-> ---> ---> -JR> ---> --- -JR ---");
   });
 
-  it("starts nothing in the frame that sees the release, and starts in the next one", async () => {
+  it("is read in the frame that sees the release too, and does not wake W", async () => {
     const read = [
       await play(bind(jump, wasd), "w.2..aWA.dD.", { lock: true }),
       await play(bind(jump, wasd), "w.2aWA.dD.", { lock: true }),
       await play(bind(jump, wasd), "w.2dD.W.dD.", { lock: "all" }),
     ];
-    expect(read).toEqual(["PJ- --- --- --- -JR", "PJ- --- -JR", "PJ- --- --- -JR"]);
+    // W waits until it is released: no frame after the change reads the action pressed.
+    for (const each of read) expect(each.slice(4)).not.toContain("P");
+    expect(read).toEqual(["PJ- --- --- -JR -JR", "PJ- -JR -JR", "PJ- -JR --- -JR"]);
   });
 });
 
@@ -370,7 +375,7 @@ describe("#157 two opposite keys are held", () => {
     ]);
   });
 
-  it("at a scene change: only the default waits, and one key alone reads as before", async () => {
+  it("at a scene change: only the default waits, and one key alone waits with no effect on the other", async () => {
     const mouse = Composite({ negative: MouseButton.Left, positive: MouseButton.Right });
     const onMouse = bind(jump, mouse);
     const read: string[] = [];
@@ -394,7 +399,7 @@ describe("#157 two opposite keys are held", () => {
       "--- PJ- P--",
       "--- PJ- P--",
       "PJ-> ---> ---> --- PJ->",
-      "PJ- --- --- PJ->",
+      "PJ- --- PJ- P-->",
     ]);
   });
 
@@ -448,14 +453,14 @@ describe("#157 two opposite keys are held", () => {
     const read = [
       // A waits since the first one: D is a new press at once.
       await play(onSides, "ad.2.D.2.d.", { lock }),
-      // Nothing waits any more: one key alone, as before.
+      // Nothing waits any more: then A does, and D acts.
       await play(onSides, "ad.2.AD.a.2.d.A.", { lock }),
       // `Smooth` keeps nothing of what was held.
       await play(chord, "wd...2.c..", { lock }),
     ];
     expect(read).toEqual([
       "--- --- --- --- PJ-",
-      "--- --- --- PJ- --- --- PJ->",
+      "--- --- --- PJ- --- PJ- P-->",
       "---> ---> ---> ---> ---> --->",
     ]);
   });
@@ -566,7 +571,7 @@ describe("#156 the menu has A, then A and D are held, and the menu closes", () =
     const read = [
       // D waits since the scene change. S holds the action, and W is for the menu.
       await play(onWasd, "ad.2.A.msw.M.S.D.d.", game),
-      // The menu opens and gives nothing back: D alone waits for the scene, as with no menu.
+      // The menu opens and gives nothing back: D waits for the scene, and S acts, as with no menu.
       await play(onWasd, "d.m2.s.", game),
       await play(onWasd, "d.2.s.", game),
       // The menu closes and the scene changes before a frame: A was for the menu, up or not.
@@ -575,8 +580,8 @@ describe("#156 the menu has A, then A and D are held, and the menu closes", () =
     ];
     expect(read).toEqual([
       "--- --- ---> PJ-> P--> --R> --- PJ->",
-      "PJ-> ---> --->",
-      "PJ-> ---> --->",
+      "PJ-> ---> PJ->",
+      "PJ-> ---> PJ->",
       "PJ-> --- --- ---> PJ-",
       "PJ-> ---> ---> PJ-",
     ]);

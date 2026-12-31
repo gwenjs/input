@@ -28,32 +28,19 @@
   },
   "overrides": [
     {
-      "files": [
-        "tests/players.test.ts",
-        "tests/touch.test.ts"
-      ],
+      "files": ["tests/players.test.ts", "tests/touch.test.ts"],
       "rules": {
         "typescript/no-explicit-any": "off"
       }
     },
     {
-      "files": [
-        "tests/dev-overlay.test.ts",
-        "tests/devices.test.ts",
-        "tests/players.test.ts",
-        "tests/touch.test.ts",
-        "tests/virtual.test.ts"
-      ],
+      "files": ["tests/devices.test.ts", "tests/players.test.ts", "tests/touch.test.ts"],
       "rules": {
         "typescript/consistent-type-assertions": "off"
       }
     },
     {
-      "files": [
-        "tests/dev-overlay.test.ts",
-        "tests/touch.test.ts",
-        "tests/virtual.test.ts"
-      ],
+      "files": ["tests/touch.test.ts"],
       "rules": {
         "typescript/no-non-null-assertion": "off"
       }

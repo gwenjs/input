@@ -23,6 +23,57 @@ function makeButtonConfig(overrides: Partial<VirtualButtonConfig> = {}): Virtual
   };
 }
 
+function makeTouchList(...touches: Array<{ id: number; x: number; y: number }>): Touch[] {
+  return touches.map(({ id, x, y }) => ({
+    identifier: id,
+    clientX: x,
+    clientY: y,
+    target: document.body,
+    pageX: x,
+    pageY: y,
+    screenX: x,
+    screenY: y,
+    radiusX: 1,
+    radiusY: 1,
+    rotationAngle: 0,
+    force: 1,
+  }));
+}
+
+type Fingers = Parameters<typeof makeTouchList>;
+
+/** A touch event on `el`: the fingers still on the screen, and those that the event is about. */
+function fire(el: Element, type: string, on: Fingers, changed: Fingers = on): void {
+  const touches = makeTouchList(...on);
+  el.dispatchEvent(
+    new TouchEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      touches,
+      targetTouches: touches,
+      changedTouches: makeTouchList(...changed),
+    }),
+  );
+}
+
+/** A finger moves to `x`, `y` of the page: jsdom puts the center of a control at 0, 0. */
+const moveTo = (el: Element, x: number, y: number, id = 1): void =>
+  fire(el, "touchmove", [{ id, x, y }]);
+
+/** The layer of the controls: the joysticks, then the buttons. */
+function layer(): HTMLElement {
+  const el = document.getElementById("gwen-input-overlay");
+  if (el === null) throw new Error("the overlay is not in the page");
+  return el;
+}
+
+/** The control number `index` of the layer. */
+function control(index: number): Element {
+  const el = layer().children[index];
+  if (el === undefined) throw new Error(`no control ${index} in the overlay`);
+  return el;
+}
+
 describe("VirtualControlsOverlay", () => {
   let overlay: VirtualControlsOverlay;
 
@@ -94,7 +145,7 @@ describe("VirtualControlsOverlay", () => {
       forced.addJoystick(makeJoystickConfig({ id: "move", side: "left" }));
       forced.attach();
 
-      const overlay = document.getElementById("gwen-input-overlay")!;
+      const overlay = layer();
       expect(overlay.children.length).toBeGreaterThan(0);
 
       forced.detach();
@@ -125,7 +176,7 @@ describe("VirtualControlsOverlay", () => {
       forced.addButton(makeButtonConfig({ id: "fire" }));
       forced.attach();
 
-      const overlayEl = document.getElementById("gwen-input-overlay")!;
+      const overlayEl = layer();
       expect(overlayEl.children.length).toBeGreaterThan(0);
 
       forced.detach();
@@ -258,36 +309,8 @@ describe("VirtualControlsOverlay - touch interactions", () => {
     document.getElementById("gwen-input-overlay")?.remove();
   });
 
-  function getJoystickBase(): Element | null {
-    const overlayEl = document.getElementById("gwen-input-overlay");
-    return overlayEl?.children[0] ?? null;
-  }
-
-  function getButtonEl(): Element | null {
-    const overlayEl = document.getElementById("gwen-input-overlay");
-    return overlayEl?.children[1] ?? null;
-  }
-
-  function makeTouchList(...touches: Array<{ id: number; x: number; y: number }>): Touch[] {
-    return touches.map((t) => ({
-      identifier: t.id,
-      clientX: t.x,
-      clientY: t.y,
-      target: document.body,
-      pageX: t.x,
-      pageY: t.y,
-      screenX: t.x,
-      screenY: t.y,
-      radiusX: 1,
-      radiusY: 1,
-      rotationAngle: 0,
-      force: 1,
-    })) as unknown as Touch[];
-  }
-
   it("joystick touchstart registers active touch", () => {
-    const baseEl = getJoystickBase();
-    if (!baseEl) return; // skip if no element
+    const baseEl = control(0);
 
     const touchList = makeTouchList({ id: 1, x: 100, y: 100 });
     const event = new TouchEvent("touchstart", {
@@ -300,14 +323,14 @@ describe("VirtualControlsOverlay - touch interactions", () => {
 
     baseEl.dispatchEvent(event);
 
-    // After touchstart, joystick value might still be zero (no move yet)
-    const val = overlay.getJoystickValue("move");
-    expect(val).toBeDefined();
+    // No value before a move. Then the finger that started moves the joystick.
+    expect(overlay.getJoystickValue("move")).toEqual({ x: 0, y: 0 });
+    moveTo(baseEl, 0, 100);
+    expect(overlay.getJoystickValue("move").y).toBeCloseTo(1);
   });
 
   it("joystick touchmove updates value", () => {
-    const baseEl = getJoystickBase();
-    if (!baseEl) return;
+    const baseEl = control(0);
 
     // Start
     const startTouches = makeTouchList({ id: 1, x: 100, y: 100 });
@@ -320,25 +343,15 @@ describe("VirtualControlsOverlay - touch interactions", () => {
     });
     baseEl.dispatchEvent(startEvent);
 
-    // Move
-    const moveTouches = makeTouchList({ id: 1, x: 150, y: 100 });
-    const moveEvent = new TouchEvent("touchmove", {
-      bubbles: true,
-      cancelable: true,
-      touches: moveTouches,
-      targetTouches: moveTouches,
-      changedTouches: moveTouches,
-    });
-    baseEl.dispatchEvent(moveEvent);
-
-    // Value may have changed
-    const val = overlay.getJoystickValue("move");
-    expect(val).toBeDefined();
+    // At the edge of the joystick, in the direction of the finger.
+    moveTo(baseEl, 150, 200);
+    const { x, y } = overlay.getJoystickValue("move");
+    expect(x).toBeCloseTo(0.6);
+    expect(y).toBeCloseTo(0.8);
   });
 
   it("joystick touchend resets value", () => {
-    const baseEl = getJoystickBase();
-    if (!baseEl) return;
+    const baseEl = control(0);
 
     // Start
     const startTouches = makeTouchList({ id: 1, x: 100, y: 100 });
@@ -350,6 +363,8 @@ describe("VirtualControlsOverlay - touch interactions", () => {
       changedTouches: startTouches,
     });
     baseEl.dispatchEvent(startEvent);
+    moveTo(baseEl, 0, 100);
+    expect(overlay.getJoystickValue("move").y).toBeCloseTo(1);
 
     // End
     const emptyList = makeTouchList();
@@ -364,11 +379,15 @@ describe("VirtualControlsOverlay - touch interactions", () => {
 
     const val = overlay.getJoystickValue("move");
     expect(val).toEqual({ x: 0, y: 0 });
+
+    // The joystick is free for another finger.
+    fire(baseEl, "touchstart", [{ id: 2, x: 0, y: 0 }]);
+    moveTo(baseEl, 0, 100, 2);
+    expect(overlay.getJoystickValue("move").y).toBeCloseTo(1);
   });
 
   it("button touchstart activates press", () => {
-    const buttonEl = getButtonEl();
-    if (!buttonEl) return;
+    const buttonEl = control(1);
 
     const touchList = makeTouchList({ id: 1, x: 200, y: 200 });
     const event = new TouchEvent("touchstart", {
@@ -384,8 +403,7 @@ describe("VirtualControlsOverlay - touch interactions", () => {
   });
 
   it("button touchend deactivates press", () => {
-    const buttonEl = getButtonEl();
-    if (!buttonEl) return;
+    const buttonEl = control(1);
 
     // Press
     const touchList = makeTouchList({ id: 1, x: 200, y: 200 });
@@ -414,8 +432,7 @@ describe("VirtualControlsOverlay - touch interactions", () => {
   });
 
   it("joystick touchend with touch still present leaves joystick active", () => {
-    const baseEl = getJoystickBase();
-    if (!baseEl) return;
+    const baseEl = control(0);
 
     // Start touch with id=1
     const touchList = makeTouchList({ id: 1, x: 100, y: 100 });
@@ -427,6 +444,7 @@ describe("VirtualControlsOverlay - touch interactions", () => {
       changedTouches: touchList,
     });
     baseEl.dispatchEvent(startEvent);
+    moveTo(baseEl, 0, 100);
 
     // Dispatch touchend but with id=1 still in the touches list (a *different* touch ended)
     const stillPresent = makeTouchList({ id: 1, x: 100, y: 100 });
@@ -440,17 +458,14 @@ describe("VirtualControlsOverlay - touch interactions", () => {
     });
     baseEl.dispatchEvent(endEvent);
 
-    // Joystick should still have its activeTouchId (not reset to zero)
-    // Because our touch (id=1) is still in the touches list
-    const val = overlay.getJoystickValue("move");
-    expect(val).toBeDefined();
-    // Value is still the last set value (not reset to {x:0,y:0} by this touchend)
-    // The activeTouchId remains set so it can respond to future moves
+    // The touch 1 is still in the list: its value stays, and it can still move.
+    expect(overlay.getJoystickValue("move").y).toBeCloseTo(1);
+    moveTo(baseEl, 100, 0);
+    expect(overlay.getJoystickValue("move").x).toBeCloseTo(1);
   });
 
   it("button touchend with touch still present keeps button pressed", () => {
-    const buttonEl = getButtonEl();
-    if (!buttonEl) return;
+    const buttonEl = control(1);
 
     // Press with id=1
     const touchList = makeTouchList({ id: 1, x: 200, y: 200 });
@@ -495,31 +510,8 @@ describe("VirtualControlsOverlay - deadzone coverage", () => {
     document.getElementById("gwen-input-overlay")?.remove();
   });
 
-  function getJoystickBase(): Element | null {
-    const overlayEl = document.getElementById("gwen-input-overlay");
-    return overlayEl?.children[0] ?? null;
-  }
-
-  function makeTouchList(...touches: Array<{ id: number; x: number; y: number }>): Touch[] {
-    return touches.map((t) => ({
-      identifier: t.id,
-      clientX: t.x,
-      clientY: t.y,
-      target: document.body,
-      pageX: t.x,
-      pageY: t.y,
-      screenX: t.x,
-      screenY: t.y,
-      radiusX: 1,
-      radiusY: 1,
-      rotationAngle: 0,
-      force: 1,
-    })) as unknown as Touch[];
-  }
-
   it("joystick touchmove within deadzone sets value to {x:0,y:0}", () => {
-    const baseEl = getJoystickBase();
-    if (!baseEl) return;
+    const baseEl = control(0);
 
     // Start touch
     const startTouches = makeTouchList({ id: 1, x: 0, y: 0 });
@@ -533,9 +525,9 @@ describe("VirtualControlsOverlay - deadzone coverage", () => {
       }),
     );
 
-    // Move only 1px from center — well within the deadzone (0.1 * radius=50 = 5px)
+    // Move only 1px from center — well within the deadzone (0.1 * radius=25 = 2.5px)
     // In jsdom getBoundingClientRect() returns 0,0,0,0 so center=(0,0), offset=(1,0)
-    // len = (1/50) = 0.02 < deadzone(0.1) → deadzone branch
+    // len = (1/25) = 0.04 < deadzone(0.1) → deadzone branch
     const moveTouches = makeTouchList({ id: 1, x: 1, y: 0 });
     baseEl.dispatchEvent(
       new TouchEvent("touchmove", {
@@ -573,58 +565,31 @@ describe("VirtualControlsOverlay - additional branch coverage", () => {
     document.getElementById("gwen-input-overlay")?.remove();
   });
 
-  function getJoystickBase(): Element | null {
-    return document.getElementById("gwen-input-overlay")?.children[0] ?? null;
-  }
-
-  function getButtonEl(): Element | null {
-    return document.getElementById("gwen-input-overlay")?.children[1] ?? null;
-  }
-
-  function makeTL(...touches: Array<{ id: number; x: number; y: number }>): Touch[] {
-    return touches.map((t) => ({
-      identifier: t.id,
-      clientX: t.x,
-      clientY: t.y,
-      target: document.body,
-      pageX: t.x,
-      pageY: t.y,
-      screenX: t.x,
-      screenY: t.y,
-      radiusX: 1,
-      radiusY: 1,
-      rotationAngle: 0,
-      force: 1,
-    })) as unknown as Touch[];
-  }
-
   it("getJoystickValue returns {x:0,y:0} for unknown joystick id", () => {
     const val = overlay.getJoystickValue("nonexistent");
     expect(val).toEqual({ x: 0, y: 0 });
   });
 
   it("joystick handleTouchEnd early returns when activeTouchId is null", () => {
-    const baseEl = getJoystickBase();
-    if (!baseEl) return;
+    const baseEl = control(0);
 
     // Dispatch touchend WITHOUT prior touchstart → activeTouchId is null → early return
-    const emptyList = makeTL();
+    const emptyList = makeTouchList();
     const endEvent = new TouchEvent("touchend", {
       bubbles: true,
       cancelable: true,
       touches: emptyList,
       targetTouches: emptyList,
-      changedTouches: makeTL({ id: 1, x: 10, y: 10 }),
+      changedTouches: makeTouchList({ id: 1, x: 10, y: 10 }),
     });
     expect(() => baseEl.dispatchEvent(endEvent)).not.toThrow();
   });
 
   it("joystick handleTouchMove returns when active touch not in touches list", () => {
-    const baseEl = getJoystickBase();
-    if (!baseEl) return;
+    const baseEl = control(0);
 
     // Start with id=1
-    const startTouches = makeTL({ id: 1, x: 50, y: 50 });
+    const startTouches = makeTouchList({ id: 1, x: 50, y: 50 });
     baseEl.dispatchEvent(
       new TouchEvent("touchstart", {
         bubbles: true,
@@ -636,7 +601,7 @@ describe("VirtualControlsOverlay - additional branch coverage", () => {
     );
 
     // Move event where touches only has id=2 (not id=1) → activeTouch not found → early return
-    const otherTouches = makeTL({ id: 2, x: 60, y: 60 });
+    const otherTouches = makeTouchList({ id: 2, x: 60, y: 60 });
     expect(() =>
       baseEl.dispatchEvent(
         new TouchEvent("touchmove", {
@@ -648,20 +613,20 @@ describe("VirtualControlsOverlay - additional branch coverage", () => {
         }),
       ),
     ).not.toThrow();
+    expect(overlay.getJoystickValue("stick")).toEqual({ x: 0, y: 0 });
   });
 
   it("button handleTouchEnd early returns when activeTouchId is null", () => {
-    const buttonEl = getButtonEl();
-    if (!buttonEl) return;
+    const buttonEl = control(1);
 
     // Dispatch touchend WITHOUT prior touchstart → activeTouchId is null → early return
-    const emptyList = makeTL();
+    const emptyList = makeTouchList();
     const endEvent = new TouchEvent("touchend", {
       bubbles: true,
       cancelable: true,
       touches: emptyList,
       targetTouches: emptyList,
-      changedTouches: makeTL({ id: 1, x: 200, y: 200 }),
+      changedTouches: makeTouchList({ id: 1, x: 200, y: 200 }),
     });
     expect(() => buttonEl.dispatchEvent(endEvent)).not.toThrow();
     // Button should remain not pressed (early return didn't change state)
@@ -669,11 +634,10 @@ describe("VirtualControlsOverlay - additional branch coverage", () => {
   });
 
   it("button touchstart is ignored when button already has active touch", () => {
-    const buttonEl = getButtonEl();
-    if (!buttonEl) return;
+    const buttonEl = control(1);
 
     // First touchstart with id=1
-    const firstTouches = makeTL({ id: 1, x: 200, y: 200 });
+    const firstTouches = makeTouchList({ id: 1, x: 200, y: 200 });
     buttonEl.dispatchEvent(
       new TouchEvent("touchstart", {
         bubbles: true,
@@ -686,8 +650,8 @@ describe("VirtualControlsOverlay - additional branch coverage", () => {
     expect(overlay.isButtonPressed("btn")).toBe(true);
 
     // Second touchstart with id=2 while id=1 still active → button already occupied → ignored
-    const secondTouches = makeTL({ id: 1, x: 200, y: 200 }, { id: 2, x: 205, y: 205 });
-    const secondChanged = makeTL({ id: 2, x: 205, y: 205 });
+    const secondTouches = makeTouchList({ id: 1, x: 200, y: 200 }, { id: 2, x: 205, y: 205 });
+    const secondChanged = makeTouchList({ id: 2, x: 205, y: 205 });
     buttonEl.dispatchEvent(
       new TouchEvent("touchstart", {
         bubbles: true,
@@ -697,8 +661,11 @@ describe("VirtualControlsOverlay - additional branch coverage", () => {
         changedTouches: secondChanged,
       }),
     );
-    // Button state should still be from id=1 (id=2 is ignored)
     expect(overlay.isButtonPressed("btn")).toBe(true);
+
+    // The finger 2 was ignored: the button is up when the finger 1 ends, with 2 still there.
+    fire(buttonEl, "touchend", [{ id: 2, x: 205, y: 205 }], [{ id: 1, x: 200, y: 200 }]);
+    expect(overlay.isButtonPressed("btn")).toBe(false);
   });
 });
 
@@ -725,28 +692,10 @@ describe("VirtualControlsOverlay - custom side and touchmove branches", () => {
     overlay.addJoystick({ id: "stick", side: "left", size: 100, opacity: 0.5 });
     overlay.attach();
 
-    const overlayEl = document.getElementById("gwen-input-overlay");
-    const baseEl = overlayEl?.children[0];
-    if (!baseEl) return;
+    const baseEl = control(0);
 
-    // Dispatch touchmove WITHOUT prior touchstart → activeTouchId is null → early return at line 225
-    const makeTL = (...touches: Array<{ id: number; x: number; y: number }>): Touch[] =>
-      touches.map((t) => ({
-        identifier: t.id,
-        clientX: t.x,
-        clientY: t.y,
-        target: document.body,
-        pageX: t.x,
-        pageY: t.y,
-        screenX: t.x,
-        screenY: t.y,
-        radiusX: 1,
-        radiusY: 1,
-        rotationAngle: 0,
-        force: 1,
-      })) as unknown as Touch[];
-
-    const moveTouches = makeTL({ id: 1, x: 50, y: 50 });
+    // Dispatch touchmove WITHOUT prior touchstart → activeTouchId is null → early return
+    const moveTouches = makeTouchList({ id: 1, x: 50, y: 50 });
     expect(() =>
       baseEl.dispatchEvent(
         new TouchEvent("touchmove", {
@@ -788,28 +737,10 @@ describe("VirtualControlsOverlay - joystick touchstart when already active", () 
     overlay.addJoystick({ id: "stick", side: "left", size: 100, opacity: 0.5 });
     overlay.attach();
 
-    const overlayEl = document.getElementById("gwen-input-overlay");
-    const baseEl = overlayEl?.children[0];
-    if (!baseEl) return;
-
-    const makeTL = (...touches: Array<{ id: number; x: number; y: number }>): Touch[] =>
-      touches.map((t) => ({
-        identifier: t.id,
-        clientX: t.x,
-        clientY: t.y,
-        target: document.body,
-        pageX: t.x,
-        pageY: t.y,
-        screenX: t.x,
-        screenY: t.y,
-        radiusX: 1,
-        radiusY: 1,
-        rotationAngle: 0,
-        force: 1,
-      })) as unknown as Touch[];
+    const baseEl = control(0);
 
     // First touchstart activates joystick with id=1
-    const t1 = makeTL({ id: 1, x: 50, y: 50 });
+    const t1 = makeTouchList({ id: 1, x: 50, y: 50 });
     baseEl.dispatchEvent(
       new TouchEvent("touchstart", {
         bubbles: true,
@@ -822,8 +753,8 @@ describe("VirtualControlsOverlay - joystick touchstart when already active", () 
 
     // Second touchstart with id=2 while joystick is already active (activeTouchId !== null)
     // This covers the false branch of `if (state.activeTouchId === null && ...)`
-    const t2 = makeTL({ id: 1, x: 50, y: 50 }, { id: 2, x: 60, y: 60 });
-    const t2Changed = makeTL({ id: 2, x: 60, y: 60 });
+    const t2 = makeTouchList({ id: 1, x: 50, y: 50 }, { id: 2, x: 60, y: 60 });
+    const t2Changed = makeTouchList({ id: 2, x: 60, y: 60 });
     expect(() =>
       baseEl.dispatchEvent(
         new TouchEvent("touchstart", {
@@ -835,6 +766,12 @@ describe("VirtualControlsOverlay - joystick touchstart when already active", () 
         }),
       ),
     ).not.toThrow();
+
+    // The finger 2 does not move the joystick, the finger 1 still does.
+    fire(baseEl, "touchmove", [{ id: 2, x: 0, y: 100 }]);
+    expect(overlay.getJoystickValue("stick")).toEqual({ x: 0, y: 0 });
+    moveTo(baseEl, 0, 100);
+    expect(overlay.getJoystickValue("stick").y).toBeCloseTo(1);
 
     overlay.detach();
   });

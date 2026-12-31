@@ -35,6 +35,11 @@ export class AxisSum {
     else if (value < parts[at + 1]) parts[at + 1] = value;
   }
 
+  /** Starts an action. The one before can have stopped in the middle, on a source that throws. */
+  start(): void {
+    this._parts.fill(0);
+  }
+
   /** Adds a source of one axis, or a button. A point has no place on one axis. */
   addNumber(value: Value, amount: boolean): void {
     if (typeof value !== "object") this._add(0, Number(value), amount);
@@ -47,19 +52,15 @@ export class AxisSum {
     this._add(3, value.y, amount);
   }
 
-  /** The value on one axis. What is added after starts a new one. */
-  takeNumber(): number {
+  /** The value on one axis. */
+  number(): number {
     const parts = this._parts;
-    const value = parts[0] + parts[1] + parts[2];
-    parts.fill(0);
-    return value;
+    return parts[0] + parts[1] + parts[2];
   }
 
-  /** The same, on two axes. */
-  takePoint(): Point {
+  /** The value on two axes. */
+  point(): Point {
     const parts = this._parts;
-    const point = { x: parts[0] + parts[1] + parts[2], y: parts[3] + parts[4] + parts[5] };
-    parts.fill(0);
-    return point;
+    return { x: parts[0] + parts[1] + parts[2], y: parts[3] + parts[4] + parts[5] };
   }
 }

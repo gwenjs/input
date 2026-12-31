@@ -1564,7 +1564,6 @@ describe("InputService — extended coverage", () => {
   it("debug getter returns assigned value", () => {
     const { service } = makeService();
     const fakeDebug = { kind: "debug" };
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     service._debug = fakeDebug as any;
     expect(service.debug).toBe(fakeDebug);
   });
@@ -1749,7 +1748,6 @@ describe("PlayerInput — getRemappableActions display names", () => {
   function makePlayerWithAction(source: unknown) {
     const { player, context } = makePlayer();
     const action = defineAction("test", { type: "button" });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const binding = bind(action, source as any);
     const def = defineInputContext("ctx", { priority: 0, bindings: [binding] });
     context.register(def);

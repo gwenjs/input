@@ -63,7 +63,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test -c tests/e2e/playwright.config.ts",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
-    "lint": "oxlint src tests fixtures",
+    "lint": "oxlint --config oxlint.json src tests fixtures scripts",
     "format": "oxfmt src tests fixtures",
     "format:check": "oxfmt --check src tests fixtures",
     "docs:dev": "vitepress dev docs",

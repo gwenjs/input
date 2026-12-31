@@ -111,11 +111,11 @@ describe("one axis of an on-screen joystick (#57)", () => {
     expect([Math.round(x), Math.round(y), state(w, move).value]).toEqual([0, -1, { x: 0, y: 0 }]);
   });
 
-  it("processors apply to the axis, and the bindings of one action are summed", async () => {
+  it("processors apply to the axis, and the strongest binding of one action counts", async () => {
     const w = await openWorld({
       ...options,
       contexts: [
-        defineInputContext("sum", {
+        defineInputContext("two", {
           priority: 0,
           bindings: [
             bind(steer, VirtualJoystick("stick", { axis: "x" })),
@@ -128,8 +128,8 @@ describe("one axis of an on-screen joystick (#57)", () => {
       ],
     });
     await push(w, 500, 0);
-    expect({ sum: value(w, steer), tuned: state(w, tuned) }).toEqual({
-      sum: 1.5,
+    expect({ strongest: value(w, steer), tuned: state(w, tuned) }).toEqual({
+      strongest: 1,
       tuned: { type: "axis1d", value: -0.5, rawValue: 1 },
     });
   });

@@ -168,10 +168,10 @@ Ici, `bindingIndex` est la place du binding parmi ceux de l'action **dans son co
 ### importBindings
 
 ```ts
-importBindings(snapshot: BindingsSnapshot): void
+importBindings(snapshot: BindingsSnapshot): readonly BindingImportIssue[]
 ```
 
-Restaure les bindings depuis un snapshot précédemment exporté.
+Restaure les bindings depuis un snapshot précédemment exporté. Rend ce qui a été laissé de côté, dans l'ordre du fichier, et `[]` quand tout s'applique.
 
 | Paramètre | Type | Description |
 |-----------|------|-------------|
@@ -179,7 +179,21 @@ Restaure les bindings depuis un snapshot précédemment exporté.
 
 Une source qui ne peut pas piloter son action est laissée de côté, avec un avertissement. Ce binding garde sa valeur par défaut, et les autres sont restaurés : un fichier de touches abîmé n'arrête pas les autres actions. C'est pareil pour une action, un contexte ou une place que le jeu n'a plus.
 
-Un snapshot de version 1 ne disait pas le contexte d'un binding. Il est refusé, avec un avertissement : les bindings ne changent pas.
+Un snapshot de version 1 ne disait pas le contexte d'un binding. Il est refusé, avec un avertissement : les bindings ne changent pas. C'est pareil pour une version que ce jeu ne connaît pas encore, et pour ce qui n'est pas un snapshot.
+
+Chaque élément a une `reason`, une valeur stable à tester et à traduire :
+
+| `reason` | Ce qui s'est passé | Champs |
+|----------|--------------------|--------|
+| `"unknown-action"` | Le jeu n'a pas cette action. | `actionId`, `context`, `bindingIndex` |
+| `"unknown-binding"` | L'action n'a pas de binding à cette place de ce contexte. | `actionId`, `context`, `bindingIndex` |
+| `"unreadable-source"` | Le contrôle manque ou est abîmé. | `actionId`, `context`, `bindingIndex` |
+| `"wrong-axes"` | Le contrôle ne peut pas piloter l'action, comme un stick entier pour un seul axe. | `actionId`, `context`, `bindingIndex` |
+| `"incomplete-entry"` | L'action, le contexte ou la place manque ou est d'un autre type. | les trois mêmes, `undefined` pour ce qui est illisible |
+| `"unsupported-version"` | Une autre version du jeu a sauvé le fichier. Il est refusé en entier. | aucun |
+| `"not-a-snapshot"` | Ce n'est pas un fichier d'`exportBindings()`. Il est refusé en entier. | aucun |
+
+Un fichier refusé en entier donne un seul élément. Une touche dont le code n'existe pas, comme `'Q'`, s'applique et ne donne aucun élément : voir [`rebind()`](#rebind). Voir [un écran de réglages qui prévient le joueur](/fr/guide/multiplayer#prevenir-le-joueur-de-ce-qui-a-ete-laisse-de-cote).
 
 ## Accessibilité
 

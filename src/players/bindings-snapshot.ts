@@ -21,3 +21,36 @@ export interface BindingsSnapshot {
     newBinding: BindingSource;
   }>;
 }
+
+/**
+ * What `importBindings()` left out of a file, and why. `reason` is a stable value: test it, and say
+ * it to the player in their language. `actionId`, `context` and `bindingIndex` are those of the file.
+ */
+export type BindingImportIssue =
+  | {
+      /**
+       * - `unknown-action`: the game has no such action.
+       * - `unknown-binding`: the action has no binding at this place of this context.
+       * - `unreadable-source`: the control lacks or is damaged, no frame can read it.
+       * - `wrong-axes`: the control cannot drive the action, such as a whole stick for one axis.
+       */
+      readonly reason: "unknown-action" | "unknown-binding" | "unreadable-source" | "wrong-axes";
+      readonly actionId: string;
+      readonly context: string;
+      readonly bindingIndex: number;
+    }
+  | {
+      /** The action, the context or the place lacks or has another type: it is `undefined` here. */
+      readonly reason: "incomplete-entry";
+      readonly actionId: string | undefined;
+      readonly context: string | undefined;
+      readonly bindingIndex: number | undefined;
+    }
+  | {
+      /**
+       * The file is refused as a whole, and no key changes.
+       * - `unsupported-version`: an older or a newer version of the game saved it.
+       * - `not-a-snapshot`: it is no file of `exportBindings()`.
+       */
+      readonly reason: "unsupported-version" | "not-a-snapshot";
+    };

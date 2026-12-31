@@ -342,7 +342,7 @@ Exports of the package root, and of `@gwenjs/input/module` where a row says so, 
 | `ActionType`, `ActionState`, `Axis1DActionState` | Action kinds and their per-frame state |
 | `ActionSchemaEntry`, `ActionSchemaMap`, `InputSchemaResult`, `RefsFromSchema` | Types of `defineInputSchema` input and result |
 | `InputContextDef` | What `defineInputContext` returns: name, priority and bindings |
-| `BindingSource`, `BindingEntry`, `BindingOptions`, `BindingsSnapshot` | Binding declarations and the serialisable snapshot of overrides |
+| `BindingSource`, `BindingEntry`, `BindingOptions`, `BindingsSnapshot`, `BindingImportIssue` | Binding declarations, the serialisable snapshot of overrides, and what `importBindings()` left out |
 | `RemappableAction`, `AccessibilityProfile` | Data for rebinding screens, and a named `BindingsSnapshot` preset |
 
 ### Processors and interactions

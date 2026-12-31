@@ -271,10 +271,11 @@ describe("InputPlayback", () => {
     playback.load(recording);
     playback.play();
 
-    const frameDt = 1000 / 60;
+    const frameDt = 1 / 60;
+    playback._tick(frameDt); // shows frame 0
     playback._tick(frameDt);
 
-    expect(playback.currentFrame).toBeGreaterThan(0);
+    expect(playback.currentFrame).toBe(1);
   });
 
   it("completes playback at end", () => {
@@ -293,9 +294,10 @@ describe("InputPlayback", () => {
     playback.load(recording);
     playback.play();
 
-    const frameDt = 1000 / 60;
+    const frameDt = 1 / 60;
     playback._tick(frameDt);
     playback._tick(frameDt);
+    expect(playback.state).toBe("playing");
     playback._tick(frameDt);
 
     expect(playback.state).toBe("idle");
@@ -318,7 +320,7 @@ describe("InputPlayback", () => {
     playback.load(recording);
     playback.play();
 
-    const frameDt = 1000 / 60;
+    const frameDt = 1 / 60;
     playback._tick(frameDt);
     playback._tick(frameDt);
     playback._tick(frameDt);
@@ -341,13 +343,11 @@ describe("InputPlayback", () => {
     playback.load(recording);
     playback.play();
 
-    const frameDt = 1000 / 60;
-    const frame1 = playback.currentFrame;
+    const frameDt = 1 / 60;
+    playback._tick(frameDt); // shows frame 0
     playback._tick(frameDt);
-    const frame2 = playback.currentFrame;
 
-    // With 2x speed, should advance more than 1 frame
-    expect(frame2 - frame1).toBeGreaterThan(1);
+    expect(playback.currentFrame).toBe(2);
   });
 
   it("fires onComplete callback", () => {
@@ -371,7 +371,7 @@ describe("InputPlayback", () => {
     playback.load(recording);
     playback.play();
 
-    const frameDt = 1000 / 60;
+    const frameDt = 1 / 60;
     playback._tick(frameDt);
     playback._tick(frameDt);
     playback._tick(frameDt);
@@ -397,7 +397,7 @@ describe("InputPlayback", () => {
     playback.load(recording);
     playback.play();
 
-    const frameDt = 1000 / 60;
+    const frameDt = 1 / 60;
     playback._tick(frameDt);
 
     expect(frameCount).toBeGreaterThan(0);
@@ -423,7 +423,7 @@ describe("InputPlayback", () => {
     playback.load(recording);
     playback.play();
 
-    const frameDt = 1000 / 60;
+    const frameDt = 1 / 60;
     playback._tick(frameDt);
 
     expect(frameCount).toBe(0);
@@ -657,13 +657,11 @@ describe("Integration: Recording and Playback", () => {
     playback.load(recording);
     playback.play();
 
-    const frameDt = 1000 / 60;
+    const frameDt = 1 / 60;
     playback._tick(frameDt);
 
-    // After one frame of playback, the button should reflect the recorded state
-    // Since we recorded a press on frame 0, it should be active
-    const state = player.action(action);
-    expect(state.type).toBe("button");
+    // The press was recorded on frame 0, which the first tick shows.
+    expect(player.action(action)).toMatchObject({ type: "button", isPressed: true });
   });
 });
 
@@ -763,11 +761,10 @@ describe("Recording with axis1d and axis2d actions", () => {
     playback.load(recording);
     playback.play();
 
-    const frameDt = 1000 / 60;
+    const frameDt = 1 / 60;
     playback._tick(frameDt);
 
-    const state = player.action(action);
-    expect(state.type).toBe("axis1d");
+    expect(player.action(action)).toMatchObject({ type: "axis1d", value: 0.8 });
   });
 
   it("plays back axis2d recording", () => {
@@ -801,11 +798,10 @@ describe("Recording with axis1d and axis2d actions", () => {
     playback.load(recording);
     playback.play();
 
-    const frameDt = 1000 / 60;
+    const frameDt = 1 / 60;
     playback._tick(frameDt);
 
-    const state = player.action(action);
-    expect(state.type).toBe("axis2d");
+    expect(player.action(action)).toMatchObject({ type: "axis2d", value: { x: 0.5, y: -0.5 } });
   });
 
   it("_valuesEqual handles axis2d comparison", () => {
@@ -915,15 +911,16 @@ describe("InputPlayback - frame advance branch coverage", () => {
     playback.load(recording);
     playback.play();
 
-    // dt in seconds: 1/60 second at targetFps=60 → advance exactly 1 frame
+    // The first tick shows frame 0. dt in seconds: 1/60 second at targetFps=60 → exactly 1 frame.
+    playback._tick(1 / 60);
     playback._tick(1 / 60);
 
     expect(playback.currentFrame).toBe(1);
     expect(playback.state).toBe("playing");
   });
 
-  it("_defaultValue returns {x:0,y:0} for axis2d action with no prior recorded value", () => {
-    // axis2d action in the recording with a change so _defaultValue({x,y}) is triggered
+  it("an axis2d action with no value before frame 0 plays the one of frame 0", () => {
+    // axis2d action in the recording with a change on frame 0
     const action = defineAction("pos", { type: "axis2d" });
     const binding = bind(action, {
       _type: "composite2d" as const,
@@ -953,8 +950,7 @@ describe("InputPlayback - frame advance branch coverage", () => {
     pb2.play();
     pb2._tick(1 / 60);
 
-    const state = p2.action(action);
-    expect(state.type).toBe("axis2d");
+    expect(p2.action(action)).toMatchObject({ type: "axis2d", value: { x: 0.5, y: 0.5 } });
   });
 });
 
@@ -1184,8 +1180,10 @@ describe("InputPlayback — onComplete unsubscribe", () => {
 
     playback.load(recording);
     playback.play();
+    playback._tick(1 / 60);
     playback._tick(1 / 60); // advance past last frame
 
+    expect(playback.state).toBe("idle");
     expect(cb).not.toHaveBeenCalled();
   });
 
@@ -1207,8 +1205,10 @@ describe("InputPlayback — onComplete unsubscribe", () => {
     playback.load(recording);
     playback.play();
     playback._tick(1 / 60);
+    expect(cb).not.toHaveBeenCalled();
+    playback._tick(1 / 60);
 
-    expect(cb).toHaveBeenCalled();
+    expect(cb).toHaveBeenCalledOnce();
   });
 });
 

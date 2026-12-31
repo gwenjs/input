@@ -91,8 +91,43 @@ describe("InputPlugin on the stack core", () => {
     expect(recorder.frameCount).toBe(2);
     expect(recorder.export().frames[0]).toEqual({
       index: 0,
-      changes: [{ player: 0, actionIndex: 0, value: true }],
+      changes: [{ player: 0, actionIndex: 0, value: true, isJustTriggered: true }],
     });
+  });
+
+  it("the recorder marks a press of its first frame from the live input, also during a playback", async () => {
+    const down = { player: 0, actionIndex: 0, value: true } as const;
+    for (const [live, played] of [
+      ["down before", { ...down, isJustTriggered: true }],
+      ["down on frame 0", { ...down, value: false }],
+    ] as const) {
+      const target = new EventTarget();
+      const engine = await openEngine({ eventTarget: target });
+      const { recorder, playback } = input(engine);
+      if (live === "down before") {
+        press(target, "Space");
+        await engine.advance(1 / 60);
+      }
+      playback.load({
+        version: 1,
+        frameCount: 2,
+        targetFps: 60,
+        playerCount: 1,
+        actionNames: [Jump.name],
+        frames: [{ index: 0, changes: [played] }],
+      });
+      playback.play();
+      recorder.start();
+      if (live === "down on frame 0") press(target, "Space");
+      await engine.advance(1 / 60);
+      recorder.stop();
+      const [first] = recorder.export().frames;
+      expect(first?.changes, live).toEqual([
+        live === "down before" ? down : { ...down, isJustTriggered: true },
+      ]);
+      // The game still reads the playback.
+      expect(input(engine).player(0).action(Jump).isPressed).toBe(played.value);
+    }
   });
 
   it("after unuse no device update runs", async () => {
@@ -188,8 +223,11 @@ describe("InputPlugin on the stack core", () => {
     recorder.stop();
     playback.load(recorder.export());
     playback.play();
-    await engine.advance(1 / 60);
-    await engine.advance(1 / 60);
-    expect(playback.currentFrame).toBe(2);
+    const frames: number[] = [];
+    for (let step = 0; step < 3; step += 1) {
+      await engine.advance(1 / 60);
+      frames.push(playback.currentFrame);
+    }
+    expect(frames).toEqual([0, 1, 2]);
   });
 });

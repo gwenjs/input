@@ -394,7 +394,26 @@ describe("#123 assignDevice() in the middle of a game", () => {
     w.press(0, false);
     await w.frame(chord);
     w.press(0, true);
+    // The source is the key (#137): the button is only its condition.
+    expect(await w.frame(chord)).toBe("--- ---");
+    w.up("Space");
+    await w.frame(chord);
+    w.down("Space");
     expect(await w.frame(chord)).toBe("PJ- ---");
+  });
+
+  it("a held key waits too when the button of its AllOf is up (#137)", async () => {
+    const w = await open(2);
+    w.down("Space");
+    await w.frame(chord);
+    w.input.player(0).assignDevice("gamepad", 0);
+    await w.frame(chord);
+    w.press(0, true);
+    const held = await w.frame(chord);
+    w.up("Space");
+    await w.frame(chord);
+    w.down("Space");
+    expect([held, await w.frame(chord)]).toEqual(["--- ---", "PJ- ---"]);
   });
 
   it("a held button that the new player chose with rebind() is no press", async () => {

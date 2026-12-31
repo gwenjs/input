@@ -94,7 +94,7 @@ const FIRST: Readonly<Record<string, readonly string[]>> = {
 const LEFT = {
   eqeqeq: 1,
   "typescript/no-explicit-any": 4,
-  "typescript/consistent-type-assertions": 26,
+  "typescript/consistent-type-assertions": 25,
   "typescript/no-non-null-assertion": 6,
 };
 

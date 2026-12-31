@@ -59,7 +59,6 @@
         "src/players/player-input.ts",
         "src/plugin/index.ts",
         "src/processors/pipeline.ts",
-        "src/recording/playback.ts",
         "src/recording/recorder.ts",
         "src/recording/types.ts",
         "tests/conformance-composables.test.ts",

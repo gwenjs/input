@@ -4,6 +4,8 @@
  * @module
  */
 
+import { isAxis2D, isFiniteNumber, valueMistake } from "./values.js";
+
 // ─── Change value ────────────────────────────────────────────────────────────
 
 /** The serialisable value of a single recorded action state. */
@@ -102,7 +104,7 @@ export namespace InputRecording {
         "[@gwenjs/input] InputRecording.fromJSON: frameCount must be a non-negative integer",
       );
     }
-    if (typeof r["targetFps"] !== "number" || r["targetFps"] <= 0) {
+    if (!isFiniteNumber(r["targetFps"]) || r["targetFps"] <= 0) {
       throw new Error("[@gwenjs/input] InputRecording.fromJSON: invalid targetFps");
     }
     if (
@@ -128,9 +130,9 @@ export namespace InputRecording {
         throw new Error(`[@gwenjs/input] InputRecording.fromJSON: frame[${fi}] must be an object`);
       }
       const fr = f as Record<string, unknown>;
-      if (typeof fr["index"] !== "number") {
+      if (!isFiniteNumber(fr["index"])) {
         throw new Error(
-          `[@gwenjs/input] InputRecording.fromJSON: frame[${fi}].index must be a number`,
+          `[@gwenjs/input] InputRecording.fromJSON: frame[${fi}].index must be a number, and finite`,
         );
       }
       if (!Array.isArray(fr["changes"])) {
@@ -165,18 +167,9 @@ export namespace InputRecording {
           );
         }
         const v = ch["value"];
-        if (
-          typeof v !== "boolean" &&
-          typeof v !== "number" &&
-          !(
-            typeof v === "object" &&
-            v !== null &&
-            typeof (v as Record<string, unknown>)["x"] === "number" &&
-            typeof (v as Record<string, unknown>)["y"] === "number"
-          )
-        ) {
+        if (typeof v !== "boolean" && !isFiniteNumber(v) && !isAxis2D(v)) {
           throw new Error(
-            `[@gwenjs/input] InputRecording.fromJSON: changes[${ci}].value must be boolean | number | {x,y}`,
+            `[@gwenjs/input] InputRecording.fromJSON: frame[${fi}].changes[${ci}].value${valueMistake(v)}`,
           );
         }
         return {

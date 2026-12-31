@@ -47,17 +47,19 @@ localStorage.setItem('my-recording', json)
 Obtenez l'instance de lecture via `useInputPlayback()` ou `useInput().playback` :
 
 ```ts
-import { useInputPlayback } from '@gwenjs/input'
+import { InputRecording, useInputPlayback } from '@gwenjs/input'
 
 const playback = useInputPlayback()
 
 // Charger un enregistrement
 const json = localStorage.getItem('my-recording')
 if (json) {
-  playback.load(JSON.parse(json))
+  playback.load(InputRecording.fromJSON(JSON.parse(json)))
   playback.play()
 }
 ```
+
+`InputRecording.fromJSON()` lève une erreur si le fichier n'est pas un enregistrement, ou si un de ses nombres n'est pas fini.
 
 ### API de lecture
 
@@ -107,6 +109,10 @@ Un appui qui a eu lieu dans la première frame est signalé au premier pas. Un b
 Au-dessus d'une vitesse de 1, la lecture saute des frames enregistrées. Un appui qui commence et finit dans des frames sautées n'est pas vu, et son relâchement non plus.
 
 Après `seek()`, les boutons prennent leur valeur enregistrée sans appui ni relâchement signalé. C'est pareil quand une boucle revient à la première frame, sauf pour un appui qui a eu lieu dans cette frame. Un `load()` pendant une lecture les fait lire relâchés jusqu'à `play()`, et `stop()` rend les entrées en direct.
+
+### Une action qui a changé depuis
+
+Un enregistrement garde les valeurs, pas les types des actions. Si une action a maintenant un autre type, ou si une valeur est abîmée, la lecture ignore la valeur : l'action est au repos, et les autres sont jouées. Une action que le jeu n'a plus est ignorée aussi. Un seul avertissement par action dit pourquoi. Refaites l'enregistrement pour retrouver l'action.
 
 ## Lecture automatique au démarrage
 

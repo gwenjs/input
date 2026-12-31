@@ -7,6 +7,7 @@ import {
   mouseButtonSource,
 } from "../contexts/mouse-sources.js";
 import { sourceRefusal } from "../contexts/two-axis.js";
+import { AxisSum, isAmount } from "./axis-sum.js";
 import type {
   ActionRef,
   ActionType,
@@ -52,14 +53,18 @@ export interface InputLogger {
 
 // ─── Internal state shapes ────────────────────────────────────────────────────
 
+// Used one axis action after the other, and empty between two: a frame makes no new object.
+const PROCESSED = new AxisSum();
+const RAW = new AxisSum();
+
 interface Axis1DState {
   value: number;
   rawValue: number;
 }
 
 interface Axis2DState {
-  value: { x: number; y: number };
-  rawValue: { x: number; y: number };
+  value: Readonly<{ x: number; y: number }>;
+  rawValue: Readonly<{ x: number; y: number }>;
 }
 
 // ─── Accessibility types ──────────────────────────────────────────────────────
@@ -847,23 +852,18 @@ export class PlayerInput {
     bindings: BindingEntry[],
     slot: number,
   ): void {
-    let sumValue = 0;
-    let sumRaw = 0;
-
     for (const entry of bindings) {
       if (this._chosen.has(entry)) continue;
       const pp = this._getOrCreatePP(entry);
       const rawValue = resolveSource(entry.source, this._devices, slot);
       const processed = pp.process(rawValue, entry.processors);
+      const amount = isAmount(entry.source);
 
-      if (typeof rawValue === "number") sumRaw += rawValue;
-      else if (typeof rawValue === "boolean") sumRaw += rawValue ? 1 : 0;
-
-      if (typeof processed === "number") sumValue += processed;
-      else if (typeof processed === "boolean") sumValue += processed ? 1 : 0;
+      RAW.addNumber(rawValue, amount);
+      PROCESSED.addNumber(processed, amount);
     }
 
-    this._axis1dStates.set(ref.id, { value: sumValue, rawValue: sumRaw });
+    this._axis1dStates.set(ref.id, { value: PROCESSED.takeNumber(), rawValue: RAW.takeNumber() });
   }
 
   private _evaluateAxis2DBindings(
@@ -871,31 +871,18 @@ export class PlayerInput {
     bindings: BindingEntry[],
     slot: number,
   ): void {
-    let sumX = 0;
-    let sumY = 0;
-    let sumRawX = 0;
-    let sumRawY = 0;
-
     for (const entry of bindings) {
       if (this._chosen.has(entry)) continue;
       const pp = this._getOrCreatePP(entry);
       const rawValue = resolveSource(entry.source, this._devices, slot);
       const processed = pp.process(rawValue, entry.processors);
+      const amount = isAmount(entry.source);
 
-      if (typeof rawValue === "object" && "x" in rawValue) {
-        sumRawX += rawValue.x;
-        sumRawY += rawValue.y;
-      }
-      if (typeof processed === "object" && "x" in processed) {
-        sumX += processed.x;
-        sumY += processed.y;
-      }
+      RAW.addPoint(rawValue, amount);
+      PROCESSED.addPoint(processed, amount);
     }
 
-    this._axis2dStates.set(ref.id, {
-      value: { x: sumX, y: sumY },
-      rawValue: { x: sumRawX, y: sumRawY },
-    });
+    this._axis2dStates.set(ref.id, { value: PROCESSED.takePoint(), rawValue: RAW.takePoint() });
   }
 
   private _notifyBindingsChanged(actionName?: string, bindingIndex?: number): void {

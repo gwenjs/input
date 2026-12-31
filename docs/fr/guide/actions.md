@@ -103,6 +103,17 @@ bind(Move, Composite2D({ up, down, left, right }))   // et non Keys.W
 
 `axis: 'x'` est la part horizontale du joystick : en diagonale, elle est sous 1.
 
+### La valeur d'un axe
+
+Plusieurs sources peuvent commander une même action d'axe : WASD, les flèches et un stick.
+
+- Une touche, un bouton, un stick, un joystick à l'écran et l'angle de l'appareil (`GyroAxis.Roll`, `Pitch`, `Yaw`) sont des **positions**. La plus forte de chaque sens compte. D et la flèche droite donnent 1, pas 2. Gauche et droite donnent 0.
+- `MouseDelta`, `MouseWheel`, `TouchGesture.Pinch`, `TouchGesture.Rotate` et `GyroAxis.RotationRate` sont des **quantités** : de combien quelque chose a bougé, ou sa vitesse. Elles s'additionnent, et s'ajoutent aux positions.
+
+Une touche ou un stick va de -1 à 1. Les autres ont leur unité : des pixels pour la souris et le pincement, un cran pour la molette, des radians pour une rotation, des degrés pour un angle, et des degrés par seconde pour `RotationRate`. Ramenez-les à votre échelle avec `Scale()`. La valeur n'est pas coupée : `Scale(2)` sur un stick donne jusqu'à 2. Ajoutez `Clamp(-1, 1)` pour garder une source dans les limites.
+
+Haut et droite au clavier donnent `{ x: 1, y: -1 }`, plus long que 1. `Normalize()` lui donne la longueur d'une seule direction.
+
 ### Gestes de mouvement
 
 ```ts
@@ -168,7 +179,7 @@ onUpdate(() => {
   if (jump.isJustReleased)   { /* premier frame après relâchement */ }
   console.log(jump.holdTime)  // secondes maintenu
 
-  console.log(move.value.x, move.value.y) // traité [-1, 1]
+  console.log(move.value.x, move.value.y) // traité
   console.log(move.rawValue)              // avant processeurs
   console.log(move.magnitude)             // longueur euclidienne
 })

@@ -41,7 +41,11 @@ export interface ButtonActionState {
  */
 export interface Axis1DActionState {
   readonly type: "axis1d";
-  /** Processed value in the range [-1, 1] after all processors are applied. */
+  /**
+   * The value after the processors: from -1 to 1 for a key, a button or a stick. Of several, the
+   * strongest of each direction counts. The mouse, the wheel, a pinch, a rotation and the gyroscope
+   * have their own units, and `Scale()` can go further.
+   */
   readonly value: number;
   /** Raw value before any processors. */
   readonly rawValue: number;
@@ -52,7 +56,7 @@ export interface Axis1DActionState {
  */
 export interface Axis2DActionState {
   readonly type: "axis2d";
-  /** Processed {x, y} value after all processors. Each axis in range [-1, 1]. */
+  /** The value after the processors. Each axis has the range of `Axis1DActionState.value`. */
   readonly value: Readonly<{ x: number; y: number }>;
   /** Raw {x, y} before any processors. */
   readonly rawValue: Readonly<{ x: number; y: number }>;

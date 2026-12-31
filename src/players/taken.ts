@@ -5,14 +5,20 @@
  */
 import type { ActionRef, ActionType } from "../types.js";
 import type { BindingEntry, BindingSource } from "../contexts/binding.js";
-import { conditionInputs, inputsOf, isComposite, isConditional } from "../contexts/inputs.js";
+import {
+  conditionInputs,
+  inputsOf,
+  isComposite,
+  isConditional,
+  partsOf,
+} from "../contexts/inputs.js";
 import { chordHeld, resolveSource } from "./binding-resolver.js";
 import { pressOf } from "./held-lock.js";
-import { holdInputs, partsOf } from "./held-parts.js";
+import { holdInputs } from "./held-parts.js";
 import { KeptInputs } from "./kept-inputs.js";
 import type { PlayerInput } from "./player-input.js";
 import { readContexts } from "./read-contexts.js";
-import { isNewPress, lockChosen, pendingPress } from "./rebind-lock.js";
+import { lockChosen, pendingPress } from "./rebind-lock.js";
 
 type Value = ReturnType<typeof resolveSource>;
 /** No key has this code. */
@@ -316,7 +322,7 @@ function giveBack(
     const opposite = !gives(entry, counted) && !gives(entry, still) && gives(entry, left);
     const bare = { ...entry, processors: [] };
     const alone = left.filter((a) => goes.some((b) => !gives(bare, [a, b])));
-    return holdInputs(player, entry, comes, opposite ? alone : ALL_FREE, read || player._cut);
+    return holdInputs(player, entry, comes, opposite ? alone : ALL_FREE, read);
   }
   // Another input of the source holds the action, the other axis of a stick: it goes on.
   if (isHeld(player, entry, [...before, ...now])) return;
@@ -379,9 +385,7 @@ export function updateTaken(player: PlayerInput, keep: boolean): void {
     const now = takenNow(player, entry);
     const was = sourceDown(player, entry).now();
     const down = [...was, ...pendingInputs(player, entry.source)];
-    // A frame that was cut read nothing: what went down in it did not count.
-    const old = player._cut ? was.filter((input) => !isNewPress(input, player._devices)) : was;
-    const counted = player._counted?.get(entry) ?? old.filter((input) => !taken.includes(input));
+    const counted = player._counted?.get(entry) ?? was.filter((input) => !taken.includes(input));
     if (!keep && entry.action.type === "button")
       giveBack(player, entry, taken, now, counted, down, false);
     // Two opposite keys, and a scene takes one: the other one counts from now on.
@@ -392,7 +396,7 @@ export function updateTaken(player: PlayerInput, keep: boolean): void {
     if (lost === undefined) continue;
     lost.last = lost.last.filter((input) => now.includes(input));
     // No frame writes `held` for what is always taken: a condition can give it back in the next one.
-    lost.held = down.filter((input) => old.includes(input) || always.includes(input));
+    lost.held = down.filter((input) => was.includes(input) || always.includes(input));
   }
 }
 

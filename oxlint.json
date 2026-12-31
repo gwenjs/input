@@ -25,19 +25,5 @@
   "env": {
     "browser": true,
     "node": true
-  },
-  "overrides": [
-    {
-      "files": ["tests/players.test.ts"],
-      "rules": {
-        "typescript/no-explicit-any": "off"
-      }
-    },
-    {
-      "files": ["tests/players.test.ts"],
-      "rules": {
-        "typescript/consistent-type-assertions": "off"
-      }
-    }
-  ]
+  }
 }

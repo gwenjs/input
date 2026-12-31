@@ -1,7 +1,16 @@
 // What a source can hold (#86). Any object with a `_type` was accepted: the action read 0 for ever.
 import { test } from "vitest";
 import type { BindingSource } from "../../src/contexts/binding.js";
-import { bind, defineAction, defineInputSchema } from "../../src/index.js";
+import {
+  bind,
+  Composite,
+  Composite2D,
+  defineAction,
+  defineInputSchema,
+  MotionGesture,
+  TouchGesture,
+  VirtualJoystick,
+} from "../../src/index.js";
 
 const source = (value: BindingSource) => value;
 const Zoom = defineAction("Zoom", { type: "axis1d" });
@@ -64,6 +73,27 @@ test("the speed of the rotation has two axes, as an object too", () => {
   bind(Zoom, { _type: "gyro:rotation-rate" });
   // @ts-expect-error it has one axis, and the action has two.
   bind(Move, { _type: "gyro:roll" });
+});
+
+// #103 The guide says: make a source with its function, it sees a mistake in a name.
+test("a function that makes a source refuses a wrong name", () => {
+  TouchGesture.Tap({ fingers: 2 });
+  // @ts-expect-error `finger` is not `fingers`.
+  TouchGesture.Tap({ finger: 2 });
+  // @ts-expect-error `distance` is not `minDistance`.
+  TouchGesture.Swipe({ direction: "left", distance: 50 });
+  // @ts-expect-error `force` is not `threshold`.
+  MotionGesture.Shake({ force: 15 });
+  // @ts-expect-error `angle` is not `degrees`.
+  MotionGesture.Tilt({ axis: "roll", angle: 30 });
+  // @ts-expect-error `plus` is not `positive`.
+  Composite({ negative: "KeyA", plus: "KeyD" });
+  // @ts-expect-error `forward` is not `up`.
+  Composite2D({ forward: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD" });
+  // @ts-expect-error `axes` is not `axis`.
+  VirtualJoystick("move", { axes: "x" });
+  // The limit that the guide gives: `bind()` takes the same mistake in an object.
+  bind(Fire, { _type: "gesture:tap", finger: 2 });
 });
 
 // `bind()` keeps the type of what it gets, so it takes a name that no source has: `finger`.

@@ -65,6 +65,15 @@ export async function openLevels(
     pad,
     down: (...codes: string[]): void => send(true, codes),
     up: (...codes: string[]): void => send(false, codes),
+    moveMouse(movementX: number, movementY: number): void {
+      const event = new MouseEvent("mousemove");
+      // jsdom has no `movementX`.
+      Object.defineProperties(event, {
+        movementX: { value: movementX },
+        movementY: { value: movementY },
+      });
+      target.dispatchEvent(event);
+    },
     /** The button of the gamepad with this number. */
     press: (button: number, pressed: boolean): void => {
       pad.buttons[button] = { pressed, touched: pressed, value: pressed ? 1 : 0 };

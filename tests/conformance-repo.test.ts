@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import ci from "../.github/workflows/ci.yml?raw";
 import docs from "../.github/workflows/deploy-docs.yml?raw";
 import releaseFile from "../.github/workflows/release.yml?raw";
+import manifest from "../package.json";
+import tsconfig from "../tsconfig.json";
+import tsconfigTest from "../tsconfig.test.json";
 
 const snapshots = import.meta.glob<string>("../public-api.snap.json", {
   query: "?raw",
@@ -39,6 +42,27 @@ describe("the repository runs the gwen conformance workflow", () => {
     );
     expect(snapshot["."]?.values).toEqual(expect.arrayContaining(["InputPlugin", "InputHooks"]));
     expect(Object.keys(snapshot)).toContain("./module");
+  });
+});
+
+// A list of names leaves out the next file, and nobody is told (#80).
+describe("the gates read the whole tests folder", () => {
+  it("lint, format and format:check name the folder, and no file", () => {
+    const { lint, format, "format:check": check } = manifest.scripts;
+    expect([lint, format, check]).toEqual([
+      "oxlint src tests fixtures",
+      "oxfmt src tests fixtures",
+      "oxfmt --check src tests fixtures",
+    ]);
+  });
+
+  it("typecheck reads the folder, and src alone without the types of Node", () => {
+    expect(manifest.scripts.typecheck).toBe("tsc --noEmit && tsc -p tsconfig.test.json");
+    expect(tsconfigTest.include).toEqual(["src", "tests"]);
+    expect(tsconfigTest).not.toHaveProperty("exclude");
+    expect(tsconfigTest).not.toHaveProperty("files");
+    expect(tsconfig.include).toEqual(["src"]);
+    expect(tsconfig.compilerOptions.types).not.toContain("node");
   });
 });
 

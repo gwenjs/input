@@ -28,6 +28,8 @@ export const { actions, context: GameplayContext } = defineInputSchema("gameplay
 });\n`;
 const context = (key: string, name: string) =>
   `export const ${key} = defineInputContext("${name}", { priority: 0, bindings: [] });\n`;
+const keyboard = `import { defineInputContext } from "@gwenjs/input";
+${context("LeftKeys", "left-keys")}${context("RightKeys", "right-keys")}`;
 const system = (name: string) =>
   `export const ${name} = defineSystem("${name}", (playerIndex: number) => void playerIndex);\n`;
 const contexts = `import { defineInputContext } from "@gwenjs/input";
@@ -55,6 +57,7 @@ function writeExample(game: string, code: string): string | undefined {
   fs.mkdirSync(path.join(game, "src/scenes"), { recursive: true });
   fs.writeFileSync(path.join(game, "src/actions.ts"), actions);
   fs.writeFileSync(path.join(game, "src/contexts.ts"), contexts);
+  fs.writeFileSync(path.join(game, "src/keyboard.ts"), keyboard);
   fs.writeFileSync(path.join(game, "src/systems.ts"), systems);
   fs.writeFileSync(path.join(game, file), code);
   return path.join(game, file);

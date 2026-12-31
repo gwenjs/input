@@ -73,7 +73,7 @@ export default defineConfig({
           name: 'scenes-off',
           environment: 'jsdom',
           globals: false,
-          include: ['tests/rebind-press.test.ts', 'tests/context-hold.test.ts'],
+          include: ['tests/rebind-press.test.ts', 'tests/context-hold.test.ts', 'tests/context-priority.test.ts'],
         },
       },
       // One project per flag: that flag alone is false.

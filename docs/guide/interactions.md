@@ -20,7 +20,7 @@ An entry that is no interaction or no processor is refused when `gwen.config.ts`
 ## Interactions
 
 Interactions gate `isJustTriggered` / `isPressed` / `isJustReleased` semantics on a binding.  
-By default (no interaction), a button fires `isJustTriggered` on every press, even a press that starts and ends between two frames. In that frame `isJustReleased` is `true` too, and `isPressed` is `false`. Two whole presses before the same frame fire it once: ten presses during a picture frozen for 500 ms give one.
+By default (no interaction), a button fires `isJustTriggered` on every press, even a press that starts and ends between two frames. In that frame `isJustReleased` is `true` too, and `isPressed` is `false`. Two whole presses before the same frame fire it once: ten presses during a picture frozen for 500 ms give one. A key of a composite follows the same rule. When its opposite key is held, a short press reads as a longer one does: the action ends and starts again, in one frame.
 
 On this page, a frame is one step of the simulation: one run of `onUpdate`. By default a game runs 60 steps a second, whatever the rate of the screen, so one picture of the screen runs 0, 1 or several frames. With `physicsHz: 0`, a frame is a picture.
 

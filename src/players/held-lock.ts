@@ -4,6 +4,7 @@
  * game, and for a scene change (`scene-input.ts`). Axis actions are never locked.
  */
 import type { BindingEntry } from "../contexts/binding.js";
+import { isComposite } from "../contexts/inputs.js";
 import { ProcessorPipeline, type RawValue } from "../processors/pipeline.js";
 import { chordHeld, resolveSource } from "./binding-resolver.js";
 import type { PlayerInput } from "./player-input.js";
@@ -20,7 +21,8 @@ export const isPress = (value: RawValue): boolean =>
     ? Math.sqrt(value.x ** 2 + value.y ** 2) > 0
     : value !== 0 && value !== false;
 
-const pressOf = ({ processors }: BindingEntry, value: RawValue): boolean =>
+/** `true` when `value` of the source of `entry` is a press after its processors, with no `Smooth`. */
+export const pressOf = ({ processors }: BindingEntry, value: RawValue): boolean =>
   isPress(STEADY.process(value, processors, true));
 
 /**
@@ -124,6 +126,12 @@ export function openAtRest(player: PlayerInput, name: string, keep: boolean): vo
 export function endHeldLocks(player: PlayerInput): void {
   const locked = player._locked;
   if (locked === undefined || locked.size === 0) return;
-  for (const entry of locked)
-    if (!sourceDown(player, entry) || pressedAgain(player, entry)) locked.delete(entry);
+  for (const entry of locked) {
+    const again = pressedAgain(player, entry);
+    if (!again && sourceDown(player, entry)) continue;
+    locked.delete(entry);
+    // The keys of a composite are up: a short press of this frame can be from before that (#158).
+    if (!again && isComposite(entry.source) && !player._chosen.has(entry))
+      player._chosen.set(entry, "over");
+  }
 }

@@ -66,7 +66,7 @@ export function lockChosen(
 }
 
 /** The keys of a composite without those that a higher context takes. */
-function partsLeft(player: PlayerInput, entry: BindingEntry): (string | number)[] {
+export function partsLeft(player: PlayerInput, entry: BindingEntry): (string | number)[] {
   const taken = player._taken?.from.get(entry)?.taken.now() ?? [];
   const isLeft = (part: string | number) => !inputsOf(part).some((each) => taken.includes(each));
   return partsOf(entry.source).filter(isLeft);

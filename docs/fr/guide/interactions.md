@@ -20,7 +20,7 @@ Une entrée qui n'est pas une interaction ou un processeur est refusée au charg
 ## Interactions
 
 Les interactions conditionnent les sémantiques `isJustTriggered` / `isPressed` / `isJustReleased` d'un binding.  
-Par défaut (sans interaction), un bouton déclenche `isJustTriggered` à chaque appui, même un appui qui commence et finit entre deux frames. Dans cette frame, `isJustReleased` est aussi `true` et `isPressed` est `false`. Deux appuis entiers avant la même frame le déclenchent une fois : dix appuis pendant une image figée 500 ms en donnent un.
+Par défaut (sans interaction), un bouton déclenche `isJustTriggered` à chaque appui, même un appui qui commence et finit entre deux frames. Dans cette frame, `isJustReleased` est aussi `true` et `isPressed` est `false`. Deux appuis entiers avant la même frame le déclenchent une fois : dix appuis pendant une image figée 500 ms en donnent un. Une touche d'un composite suit la même règle. Quand la touche opposée est tenue, un appui court se lit comme un appui plus long : l'action finit et recommence, dans une seule frame.
 
 Sur cette page, une frame est un pas de la simulation : une exécution de `onUpdate`. Par défaut, un jeu fait 60 pas par seconde, quel que soit le rythme de l'écran : une image de l'écran exécute donc 0, 1 ou plusieurs frames. Avec `physicsHz: 0`, une frame est une image.
 

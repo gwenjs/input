@@ -99,6 +99,8 @@ export class InteractionPipeline {
   _pressed = false;
   /** @internal The last frame that read the binding read its key down, with its conditions. */
   _down = false;
+  /** @internal The same, and `rest()` did not come since: this press can still end. */
+  _canEnd = false;
   /** @internal Its scene came back: a key that the next frame reads up ends with no release (#128). */
   _back = false;
 
@@ -160,6 +162,7 @@ export class InteractionPipeline {
     this.repeatStates = [];
     this.initStates();
     this._pressed = false;
+    this._canEnd = false;
     this.toggleStates = toggles;
     for (const toggle of toggles) toggle.wasPressed = false;
   }
@@ -214,7 +217,7 @@ export class InteractionPipeline {
 
     if (this._back && !rawPressed) this.rest();
     this._back = false;
-    this._down = rawPressed;
+    this._down = this._canEnd = rawPressed;
 
     for (const p of this.descriptors) {
       // ChordedWith: already resolved in pre-pass above

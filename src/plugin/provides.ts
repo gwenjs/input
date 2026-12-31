@@ -6,8 +6,10 @@ import type {
 } from "../contexts/binding.js";
 import type { InputContextDef } from "../contexts/define-input-context.js";
 import { keyMistakes } from "../contexts/key-code.js";
+import { plain, shown, typeName } from "../contexts/received.js";
 import { sourceMistake } from "../contexts/two-axis.js";
 import type { InputPluginConfig } from "./config.js";
+import { checkList, wrongTypes } from "./option-types.js";
 
 // Set by `gwen()`. No define (the config load, tests, a plain bundler) means on.
 const DEV = typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true;
@@ -42,7 +44,7 @@ export function validateInputOptions(
     issues.push({
       path: "players",
       expected: "an integer from 1 to 4",
-      received: String(players),
+      received: plain(players),
       owner: "@gwenjs/input",
     });
   }
@@ -51,13 +53,15 @@ export function validateInputOptions(
     issues.push({
       path: "clock",
       expected: '"real" or "simulation"',
-      received: String(clock),
+      received: plain(clock),
       owner: "@gwenjs/input",
     });
   }
   issues.push(...misnamedContexts(options), ...unknownContexts(options));
   issues.push(...brokenBindings(options), ...brokenParts(options), ...mixedActions(options));
   issues.push(...wrongSources(options));
+  // The developer writes these options: the config load and a dev build tell a mistake.
+  if (DEV) issues.push(...wrongTypes(options));
   return issues;
 }
 
@@ -67,15 +71,12 @@ export function validateInputOptions(
  */
 function wrongSources(options: Readonly<InputPluginConfig>): GwenConfigIssue[] {
   return bindingEntries(options).flatMap(({ path, binding }) => {
-    if (!isBinding(binding)) return [];
+    if (!isBinding(binding) || wrongAction(binding)) return [];
     const mistake = sourceMistake(binding);
     const mistakes = mistake ? [mistake] : DEV ? keyMistakes(binding) : [];
     return mistakes.map((each) => ({ path, ...each, owner: "@gwenjs/input" }));
   });
 }
-
-/** `typeof`, with `null` apart. */
-const kindOf = (value: unknown): string => (value === null ? "null" : typeof value);
 
 function isContext(value: unknown): value is InputContextDef {
   if (typeof value !== "object" || value === null) return false;
@@ -115,20 +116,25 @@ function isBinding(value: unknown): value is BindingEntry {
   );
 }
 
+/** What is wrong with the action of a binding. One with no name is accepted: its `id` is enough. */
+function wrongAction({ action }: BindingEntry): { expected: string; received: string } | undefined {
+  const type: unknown = action.type;
+  const name: unknown = action.name;
+  if (type !== "button" && type !== "axis1d" && type !== "axis2d")
+    return { expected: 'an action of type "button", "axis1d" or "axis2d"', received: shown(type) };
+  if (name === undefined || typeof name === "string") return undefined;
+  return { expected: "an action whose name is a text", received: typeName(name) };
+}
+
 /** One issue per entry of `bindings` that is no binding. */
 function brokenBindings(options: Readonly<InputPluginConfig>): GwenConfigIssue[] {
-  return bindingEntries(options).flatMap(({ path, binding }) =>
-    isBinding(binding)
-      ? []
-      : [
-          {
-            path,
-            expected: "a binding, from bind(), with an action from defineAction()",
-            received: kindOf(binding),
-            owner: "@gwenjs/input",
-          },
-        ],
-  );
+  return bindingEntries(options).flatMap(({ path, binding }) => {
+    const expected = "a binding, from bind(), with an action from defineAction()";
+    const mistake = isBinding(binding)
+      ? wrongAction(binding)
+      : { expected, received: typeName(binding) };
+    return mistake ? [{ path, ...mistake, owner: "@gwenjs/input" }] : [];
+  });
 }
 
 /** Each `_type` of an interaction: a new one that is not here does not compile. */
@@ -168,12 +174,14 @@ function brokenParts(options: Readonly<InputPluginConfig>): GwenConfigIssue[] {
       const parts: unknown = binding[list];
       const place = { path: `${path}.${list}`, owner: "@gwenjs/input" };
       if (!Array.isArray(parts))
-        return [{ ...place, expected: `a list of ${list}, [] for none`, received: kindOf(parts) }];
+        return [
+          { ...place, expected: `a list of ${list}, [] for none`, received: typeName(parts) },
+        ];
       return Array.from<unknown>(parts).flatMap((part, index) => {
         const type =
           typeof part === "object" && part !== null && "_type" in part ? part._type : undefined;
         if (typeof type === "string" && Object.hasOwn(types, type)) return [];
-        const received = typeof type === "string" ? JSON.stringify(type) : kindOf(part);
+        const received = typeof type === "string" ? JSON.stringify(type) : typeName(part);
         return [{ ...place, path: `${place.path}.${index}`, expected, received }];
       });
     });
@@ -183,15 +191,17 @@ function brokenParts(options: Readonly<InputPluginConfig>): GwenConfigIssue[] {
 /** One issue for a list, else one per entry that is no context or whose key is not its name. */
 function misnamedContexts(options: Readonly<InputPluginConfig>): GwenConfigIssue[] {
   const entries = contextEntries(options);
-  if (Array.isArray(options.contexts)) {
+  const given: unknown = options.contexts ?? {};
+  if (typeof given !== "object" || Array.isArray(given)) {
     const expected = "a record by name, such as contexts: { menu: MenuContext }";
-    return [{ path: "contexts", expected, received: "a list", owner: "@gwenjs/input" }];
+    const received = Array.isArray(given) ? "a list" : typeof given;
+    return [{ path: "contexts", expected, received, owner: "@gwenjs/input" }];
   }
   return entries.flatMap(([key, context]) => {
     const issue = { path: `contexts.${key}`, owner: "@gwenjs/input" };
     if (!isContext(context)) {
       const expected = "a context, from defineInputContext() or defineInputSchema()";
-      return [{ ...issue, expected, received: kindOf(context) }];
+      return [{ ...issue, expected, received: typeName(context) }];
     }
     if (context.name === key) return [];
     const name = JSON.stringify(context.name);
@@ -211,7 +221,7 @@ function mixedActions(options: Readonly<InputPluginConfig>): GwenConfigIssue[] {
   const first = new Map<string, { type: string; key: string }>();
   const issues = new Map<string, GwenConfigIssue>();
   for (const { key, path, binding } of bindingEntries(options)) {
-    if (!isBinding(binding)) continue;
+    if (!isBinding(binding) || wrongAction(binding)) continue;
     const { id, type } = binding.action;
     const known = first.get(id) ?? { type, key };
     first.set(id, known);
@@ -235,16 +245,10 @@ function unknownContexts(options: Readonly<InputPluginConfig>): GwenConfigIssue[
     isContext(context) ? [JSON.stringify(context.name)] : [],
   );
   const expected = `a context name of contexts: ${names.length > 0 ? names.join(", ") : "none declared"}`;
-  return (options.defaultActiveContexts ?? []).flatMap((name, index) =>
-    names.includes(JSON.stringify(name))
+  const given: unknown = options.defaultActiveContexts;
+  return checkList("defaultActiveContexts", given, "context names", (name, path) =>
+    names.includes(shown(name))
       ? []
-      : [
-          {
-            path: `defaultActiveContexts.${index}`,
-            expected,
-            received: JSON.stringify(name),
-            owner: "@gwenjs/input",
-          },
-        ],
+      : [{ path, expected, received: shown(name), owner: "@gwenjs/input" }],
   );
 }

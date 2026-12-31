@@ -377,6 +377,19 @@ describe("two actions of the same name and of different types (#95)", () => {
     expect(message).toContain(`contexts.kit.bindings.0" expected ${why}`);
   });
 
+  it("fail the config load for options of the wrong type, each with its place (#116)", async () => {
+    const touch = `{ virtualJoysticks: 5, virtualButtons: [null] }`;
+    const wrong = `defaultActiveContexts: "gameplay", touch: ${touch}, gyro: { smoothing: "0.5" }`;
+    const message = await loadError(`{ contexts: { gameplay }, ${wrong} }`);
+    for (const line of [
+      'defaultActiveContexts" expected a list of context names, [] for none, received string',
+      'touch.virtualJoysticks" expected a list of virtual joysticks, [] for none, received number',
+      'touch.virtualButtons.0" expected a virtual button, such as {',
+      '"modules.0.gyro.smoothing" expected a number, received string',
+    ])
+      expect(message).toContain(line);
+  });
+
   it("fail the config load for a binding with no list, beside a wrong key", async () => {
     const binding = `{ action: { id: "Jump", name: "Jump", type: "button" }, source: "Q" }`;
     const kit = `{ name: "kit", priority: 0, bindings: [${binding}] }`;

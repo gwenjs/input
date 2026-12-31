@@ -466,8 +466,9 @@ describe("a saved binding that is no source (#65)", () => {
     [{ foo: 1 }, 0],
     [{ _type: 5 }, 0],
     [{ _type: { toString: 1 } }, 0],
-    // A type that is one: the binding is changed.
-    [{ _type: "motion:tilt", axis: "roll", degrees: { toString: 1 } }, 1],
+    [{ _type: "motion:tilt", axis: "roll", degrees: { toString: 1 } }, 0],
+    // A type that is one, with fields that can be read: the binding is changed.
+    [{ _type: "motion:tilt", axis: "roll", degrees: "x" }, 1],
   ])("%j reads idle and stops no other action, and %i binding is changed", async (raw, count) => {
     const { input, step } = await open(MotionGesture.Shake(), "Space", {
       eventTarget: window,

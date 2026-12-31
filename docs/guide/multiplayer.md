@@ -202,7 +202,20 @@ for (const { name, bindings } of p2.getRemappableActions())
 | `GyroAxis.RotationRate`, `MotionGesture.Shake()` | `Gyro Rotation Rate`, `Shake` |
 | `Composite2D({ up: Keys.W, down: Keys.S, left: Keys.A, right: Keys.D })` | `W / S / A / D` |
 
-The names are in English. The name of a key is the one that it has on a US keyboard. A code is a place on the keyboard: on a French AZERTY keyboard, `Keys.W` shows `W`, and the key itself says `Z`. A key that is not in `Keys` shows its code.
+The names are in English. The keys of this table are named as on a US keyboard. A code is a place on the keyboard, and what is on this place depends on the keyboard of the player. With the French AZERTY layout:
+
+| Browser | `Keys.W` | `Keys.Semicolon` | `Keys.M` | `Keys.Digit1` |
+|---------|------|------|------|------|
+| Chrome, Edge, Opera | `Z` | `M` | `,` | `1` |
+| Firefox, Safari | `W` | `;` | `M` | `1` |
+
+- Chrome, Edge and Opera give the character that the key writes with no Shift: a letter, shown as a capital, or a sign. `ß` stays as it is, because JavaScript makes `SS` of it.
+- A digit stays a digit. On this keyboard the key 1 writes `&` with no Shift, but a player says "the key 1".
+- The layout is the one of the system, not what is printed on the keys. For a layout that writes no Latin letter, such as Russian, the browser gives the letters of another layout of the system that writes them, if there is one.
+- The browser needs an HTTPS page or `localhost`. For a game in an iframe of another site, that site must write `<iframe allow="keyboard-map">`. Without it, the names are the ones of a US keyboard.
+- The browser answers just after the plugin starts. A menu that is open before the answer shows the names of a US keyboard. Call `getRemappableActions()` each time the menu opens: do not keep the names.
+- The layout is read once. A player who changes it during the game sees the new names after a reload.
+- A key that is not in `Keys` shows its code when the browser says nothing of it.
 
 ## Persisting bindings
 

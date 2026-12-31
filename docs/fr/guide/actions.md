@@ -90,11 +90,12 @@ bind(Sprint, Keys.ShiftLeft, { interactions: [Hold({ holdTime: 0.1 })] })
 
 Un nombre seul est toujours un bouton de manette : `bind(Attack, 0)` répond à `GamepadButtons.South`, jamais à un clic. Pour la souris, écrivez `bind(Attack, MouseButton.Left)`.
 
-Une action `axis1d` prend une source d'un axe, ou un bouton (0 ou 1). Une source de deux axes est une erreur de type, dans `bind()` et dans `defineInputSchema()`. Le chargement de `gwen.config.ts` et un build de développement la refusent aussi, avec l'action, la source et ce qu'il faut lier :
+Une action `axis1d` prend une source d'un axe, ou un bouton (0 ou 1). Une action `axis2d` prend une source de deux axes. Une autre source est une erreur de type, dans `bind()` et dans `defineInputSchema()`. Le chargement de `gwen.config.ts` et un build de développement la refusent aussi, avec l'action, la source et ce qu'il faut lier :
 
 ```ts
 bind(Steer, VirtualJoystick('stick', { axis: 'x' })) // gauche ou droite, de -1 à 1
 bind(Steer, GamepadStick.LeftX)                      // et non GamepadStick.Left
+bind(Move, Composite2D({ up, down, left, right }))   // et non Keys.W
 ```
 
 `axis: 'x'` est la part horizontale du joystick : en diagonale, elle est sous 1.

@@ -160,7 +160,7 @@ export interface BindingOptions {
  */
 export function bind<T extends ActionType, Source extends BindingSource = BindingSource>(
   action: ActionRef<T>,
-  source: SourceFor<T, Source>,
+  source: Source & SourceFor<T, Source>,
   options: BindingOptions = {},
 ): BindingEntry {
   return {

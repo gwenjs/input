@@ -131,6 +131,6 @@ export function VirtualJoystick(id: string, options?: { axis: "x" | "y" }): Virt
  * bind(Jump, VirtualButton('jump-btn'))
  * ```
  */
-export function VirtualButton(id: string): VirtualSource {
+export function VirtualButton(id: string): VirtualSource & { readonly _type: "virtual:button" } {
   return { _type: "virtual:button", id };
 }

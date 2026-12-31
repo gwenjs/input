@@ -50,12 +50,12 @@ export function validateInputOptions(
     });
   }
   issues.push(...misnamedContexts(options), ...unknownContexts(options));
-  if (DEV) issues.push(...twoAxisBindings(options));
+  if (DEV) issues.push(...wrongAxes(options));
   return issues;
 }
 
-/** One issue per two-axis source bound to an `axis1d` action: it would read 0, in silence. */
-function twoAxisBindings(options: Readonly<InputPluginConfig>): GwenConfigIssue[] {
+/** One issue per source that does not have the axes of its action: it would read 0, in silence. */
+function wrongAxes(options: Readonly<InputPluginConfig>): GwenConfigIssue[] {
   return contextEntries(options).flatMap(([key, context]) =>
     (isContext(context) ? context.bindings : []).flatMap((binding, index) => {
       const mistake = axisMistake(binding);

@@ -58,6 +58,8 @@ export interface WorldOptions {
   readonly buttons?: readonly string[];
   /** Ids of virtual joysticks to put on screen. */
   readonly joysticks?: readonly string[];
+  /** Other options of the plugin. */
+  readonly config?: InputPluginConfig;
 }
 
 export async function openWorld(options: WorldOptions = {}): Promise<World> {
@@ -79,6 +81,7 @@ export async function openWorld(options: WorldOptions = {}): Promise<World> {
   }));
   await engine.use(
     InputPlugin({
+      ...options.config,
       contexts: Object.fromEntries(contexts.map((context) => [context.name, context])),
       defaultActiveContexts: contexts.map((c) => c.name),
       eventTarget: target,

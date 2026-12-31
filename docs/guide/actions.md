@@ -90,11 +90,12 @@ bind(Sprint, Keys.ShiftLeft, { interactions: [Hold({ holdTime: 0.1 })] })
 
 A plain number is always a gamepad button: `bind(Attack, 0)` answers to `GamepadButtons.South`, never to a click. For the mouse, write `bind(Attack, MouseButton.Left)`.
 
-An `axis1d` action takes a source of one axis, or a button (0 or 1). A source of two axes is a type error, in `bind()` and in `defineInputSchema()`. The load of `gwen.config.ts` and a dev build refuse it too, with the action, the source and what to bind:
+An `axis1d` action takes a source of one axis, or a button (0 or 1). An `axis2d` action takes a source of two axes. Another source is a type error, in `bind()` and in `defineInputSchema()`. The load of `gwen.config.ts` and a dev build refuse it too, with the action, the source and what to bind:
 
 ```ts
 bind(Steer, VirtualJoystick('stick', { axis: 'x' })) // left or right, from -1 to 1
 bind(Steer, GamepadStick.LeftX)                      // not GamepadStick.Left
+bind(Move, Composite2D({ up, down, left, right }))   // not Keys.W
 ```
 
 `axis: 'x'` is the horizontal part of the joystick: on a diagonal it is below 1.

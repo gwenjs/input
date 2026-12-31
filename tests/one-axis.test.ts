@@ -1,10 +1,12 @@
 /**
  * Ticket #57: one axis of an on-screen joystick drives a one-axis action, and a source of two axes
- * bound to one is refused. Real engine, real input plugin, DOM touch events on the joystick.
+ * bound to one is refused. Ticket #65, points 1 and 2: `rebind()` and `importBindings()` refuse it
+ * too, and a source with no two axes on an `axis2d` action is refused the same way. Real engine, real input plugin, DOM touch events on the joystick.
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   bind,
+  Composite,
   Composite2D,
   defineAction,
   defineInputContext,
@@ -12,8 +14,13 @@ import {
   GyroAxis,
   Invert,
   Keys,
+  MouseButton,
   MouseDelta,
+  MouseWheel,
+  MotionGesture,
   Scale,
+  TouchGesture,
+  VirtualButton,
   VirtualJoystick,
 } from "../src/index.js";
 import type { ActionRef, BindingSource } from "../src/index.js";
@@ -146,8 +153,11 @@ describe("the names of the two axes of a joystick (#57)", () => {
 /** The type of a source read from a JavaScript file or from data. */
 const untyped = (source: BindingSource): BindingSource => source;
 
-async function refusal(source: BindingSource): Promise<string> {
-  const bindings = [bind(climb, Keys.W), bind(steer, untyped(source))];
+async function refusal(
+  source: BindingSource,
+  action: ActionRef<"axis1d" | "axis2d"> = steer,
+): Promise<string> {
+  const bindings = [bind(climb, Keys.W), bind(action, untyped(source))];
   return openWorld({ contexts: [defineInputContext("bad", { priority: 0, bindings })] }).then(
     () => "registered",
     (error: unknown) => (error instanceof Error ? error.message : String(error)),
@@ -184,5 +194,180 @@ describe("a source of two axes on a one-axis action, types bypassed (#57)", () =
     const sources = [GamepadStick.LeftX, GyroAxis.Roll, Keys.W, "MyKey", 7];
     const seen = await Promise.all(sources.map((source) => refusal(source)));
     expect(seen).toEqual(sources.map(() => "registered"));
+  });
+});
+
+describe("a source with no two axes on a two-axis action, types bypassed (#65)", () => {
+  it("A2 is refused when the context is registered, with the action, the source and the fix", async () => {
+    const stick = VirtualJoystick("s", { axis: "x" });
+    const cases: Array<[BindingSource, string, string]> = [
+      [stick, 'VirtualJoystick("s", { axis: "x" })', 'bind VirtualJoystick("s")'],
+      [GamepadStick.LeftX, "GamepadStick.LeftX", "bind GamepadStick.Left"],
+      [GamepadStick.RightY, "GamepadStick.RightY", "bind GamepadStick.Right"],
+      [Keys.W, '"KeyW"', "bind Composite2D({ up, down, left, right })"],
+      [MouseButton.Left, '"mouse:button:0"', "bind Composite2D({ up, down, left, right })"],
+      [Composite({ negative: Keys.A, positive: Keys.D }), "Composite", "bind Composite2D("],
+      [7, "gamepad button 7", "bind GamepadStick.Left or GamepadStick.Right"],
+      [GyroAxis.Roll, '"gyro:roll"', 'make it an "axis1d" action'],
+      [MouseWheel(), '"mouse:wheel"', 'make it an "axis1d" action'],
+      [TouchGesture.Pinch(), '"gesture:pinch"', 'make it an "axis1d" action'],
+      [TouchGesture.Tap(), '"gesture:tap"', 'make it a "button" action'],
+      [VirtualButton("b"), '"virtual:button"', 'make it a "button" action'],
+      [MotionGesture.Shake(), '"motion:shake"', 'make it a "button" action'],
+    ];
+    const seen = await Promise.all(
+      cases.map(async ([source, name, fix]) => {
+        const message = await refusal(source, move);
+        return [
+          name,
+          message.includes("CORE:PLUGIN_OPTIONS_INVALID"),
+          message.includes('"OaMove"'),
+          message.includes(`received ${name}, which has no two axes`),
+          message.includes(fix),
+        ];
+      }),
+    );
+    expect(seen).toEqual(cases.map(([, name]) => [name, true, true, true, true]));
+  });
+
+  it("a source no code can make is refused with its name, on both types of action", async () => {
+    // From JavaScript or JSON: an axis that does not exist, and no source at all.
+    const zed = JSON.parse('{ "_type": "virtual:joystick", "id": "s", "axis": "z" }');
+    const [one, two] = [await refusal(zed, steer), await refusal(zed, move)];
+    expect(one).toContain('bind VirtualJoystick("s", { axis: "x" }) or { axis: "y" }');
+    expect(one).toContain('received VirtualJoystick("s", { axis: "z" }), which has no axis "x" or');
+    expect(two).toContain(': bind VirtualJoystick("s")');
+    const noId = await refusal(JSON.parse('{ "_type": "virtual:joystick" }'), steer);
+    expect(noId).toContain('bind VirtualJoystick(id, { axis: "x" }) or { axis: "y" }');
+  });
+
+  it("what is no source is refused with what it is, on both types of action", async () => {
+    // A factory without its call, and what JSON can hold.
+    const none = [
+      [Reflect.get({ MouseDelta }, "MouseDelta"), "function"],
+      ...["null", "{}", "[]", "true", '{"toString":1}'].map((text) => [JSON.parse(text), text]),
+    ];
+    for (const [source, name] of none)
+      for (const [action, fix] of [
+        [steer, "bind GamepadStick.LeftX"],
+        [move, "bind GamepadStick.Left or"],
+      ] as const) {
+        const message = await refusal(source, action);
+        expect(message).toContain("CORE:PLUGIN_OPTIONS_INVALID");
+        expect(message).toContain(`"${action.name}": ${fix}`);
+        expect(message).toContain(`received ${name}, which is no source`);
+      }
+  });
+
+  it("the sources of two axes are registered", async () => {
+    const wasd = { up: Keys.W, down: Keys.S, left: Keys.A, right: Keys.D };
+    const { Left, Right } = GamepadStick;
+    const drag = MouseDelta();
+    const rate = GyroAxis.RotationRate;
+    const sources = [Left, Right, VirtualJoystick("s"), Composite2D(wasd), drag, rate];
+    const seen = await Promise.all(sources.map((source) => refusal(source, move)));
+    expect(seen).toEqual(sources.map(() => "registered"));
+  });
+});
+
+describe("a source that cannot drive the action, given at run time (#65)", () => {
+  /** A game with `steer` on `Keys.A` and `move` on the left stick, and what it logs. */
+  async function game() {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const bindings = [bind(steer, Keys.A), bind(move, GamepadStick.Left)];
+    const w = await openWorld({ contexts: [defineInputContext("rt", { priority: 0, bindings })] });
+    const player = w.handle.engine.inject("input").player(0);
+    const sources = () =>
+      player.getRemappableActions().flatMap((a) => a.bindings.map(({ source }) => source));
+    /** What `steer` reads with the A key down. */
+    const steerWithA = async (): Promise<number> => {
+      w.target.dispatchEvent(new KeyboardEvent("keydown", { code: Keys.A }));
+      await frame(w);
+      return value(w, steer);
+    };
+    return { player, sources, steerWithA, logged: () => warn.mock.calls.flat().map(String).join() };
+  }
+  afterEach(() => vi.restoreAllMocks());
+
+  it("A1 rebind() to a stick on an axis1d action returns false, says why, and keeps the key", async () => {
+    const { player, sources, steerWithA, logged } = await game();
+    const changed = player.rebind(steer, 0, GamepadStick.Left);
+    expect({ changed, sources: sources(), steer: await steerWithA() }).toEqual({
+      changed: false,
+      sources: [Keys.A, GamepadStick.Left],
+      steer: 1,
+    });
+    for (const part of ['"OaSteer"', "GamepadStick.Left, which has two axes", "GamepadStick.LeftX"])
+      expect(logged()).toContain(part);
+  });
+
+  it("A1 A2 importBindings() leaves out what cannot work, says why, and applies the rest", async () => {
+    const { player, sources, logged } = await game();
+    const { index } = player;
+    player.importBindings({
+      version: 1,
+      player: index,
+      overrides: [
+        { actionId: move.name, bindingIndex: 0, newBinding: GamepadStick.LeftX },
+        { actionId: move.name, bindingIndex: 0, newBinding: JSON.parse('{"toString":1}') },
+        { actionId: steer.name, bindingIndex: 0, newBinding: Keys.D },
+      ],
+    });
+    const kept = sources();
+    player.importBindings({
+      version: 1,
+      player: index,
+      overrides: [{ actionId: steer.name, bindingIndex: 0, newBinding: GamepadStick.Left }],
+    });
+    expect([kept, sources()]).toEqual([
+      [Keys.D, GamepadStick.Left],
+      [Keys.A, GamepadStick.Left],
+    ]);
+    for (const part of ['"OaMove"', "GamepadStick.LeftX, which has no two axes", '"OaSteer"'])
+      expect(logged()).toContain(part);
+  });
+
+  it("initialBindings and an accessibility profile leave it out too", async () => {
+    const bad = (newBinding: BindingSource, bindingIndex: number) => ({
+      version: 1 as const,
+      player: 0,
+      overrides: [
+        { actionId: steer.name, bindingIndex: 0, newBinding },
+        { actionId: steer.name, bindingIndex, newBinding: Keys.D },
+      ],
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const bindings = [bind(steer, Keys.A), bind(steer, Keys.Q)];
+    const w = await openWorld({
+      contexts: [defineInputContext("rt", { priority: 0, bindings })],
+      config: {
+        initialBindings: [bad(GamepadStick.Left, 1)],
+        accessibilityProfiles: { one: bad(MouseDelta(), 1) },
+      },
+    });
+    const player = w.handle.engine.inject("input").player(0);
+    const sources = () => player.getRemappableActions()[0]?.bindings.map(({ source }) => source);
+    const first = sources();
+    player.resetBindings();
+    player.activateAccessibilityProfile("one");
+    expect([first, sources()]).toEqual([
+      [Keys.A, Keys.D],
+      [Keys.A, Keys.D],
+    ]);
+  });
+
+  it("rebind() returns true when the binding changes, and false when there is no such binding", async () => {
+    const { player, sources, logged } = await game();
+    const answers = [
+      player.rebind(steer, 0, GamepadStick.LeftX),
+      player.rebind(move, 0, VirtualJoystick("stick")),
+    ];
+    const silent = logged();
+    answers.push(player.rebind(steer, 1, Keys.D));
+    expect({ answers, silent, sources: sources() }).toEqual({
+      answers: [true, true, false],
+      silent: "",
+      sources: [GamepadStick.LeftX, VirtualJoystick("stick")],
+    });
   });
 });

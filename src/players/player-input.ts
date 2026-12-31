@@ -6,6 +6,7 @@ import {
   mouseButtonName,
   mouseButtonSource,
 } from "../contexts/mouse-sources.js";
+import { sourceRefusal } from "../contexts/two-axis.js";
 import type {
   ActionRef,
   ActionType,
@@ -459,21 +460,35 @@ export class PlayerInput {
    * @param action - The action to rebind.
    * @param bindingIndex - Which binding to replace.
    * @param newSource - The new raw input source.
+   * @returns `false` when nothing changed, with the reason in a warning: no such binding, or a
+   *   source that cannot drive the action (`GamepadStick.Left` on an `axis1d` action).
    */
-  rebind(action: ActionRef<ActionType>, bindingIndex: number, newSource: BindingSource): void {
+  rebind(action: ActionRef<ActionType>, bindingIndex: number, newSource: BindingSource): boolean {
     const bindings = this._context.getBindingsForAction(action);
     const original = bindings[bindingIndex];
     if (!original) {
       this._log?.warn(
         `[@gwenjs/input] player ${this.index}: rebind — bindingIndex ${bindingIndex} out of range for action "${action.name}" (${bindings.length} binding(s))`,
       );
-      return;
+      return false;
     }
 
     const newEntry: BindingEntry = { ...original, source: newSource };
+    if (this._refused("rebind", bindingIndex, newEntry)) return false;
     this._setOverride(action.id, bindingIndex, newEntry);
     lockChosen(this._chosen, newEntry, this._devices, this._deviceAssignment.slot);
     this._notifyBindingsChanged(action.name, bindingIndex);
+    return true;
+  }
+
+  /** `true` when the source cannot drive the action: the binding stays as it was, with a warning. */
+  private _refused(call: string, bindingIndex: number, entry: BindingEntry): boolean {
+    const why = sourceRefusal(entry);
+    if (why === undefined) return false;
+    this._log?.warn(
+      `[@gwenjs/input] player ${this.index}: ${call} — binding ${bindingIndex} of action "${entry.action.name}" not changed: ${why}`,
+    );
+    return true;
   }
 
   /**
@@ -559,7 +574,8 @@ export class PlayerInput {
 
   /**
    * Applies a previously exported `BindingsSnapshot`, replacing all current overrides.
-   * Unknown action names or out-of-range indices are silently ignored.
+   * Unknown action names or out-of-range indices are silently ignored. A source that cannot drive its
+   * action is left out, with a warning: the binding keeps its default.
    *
    * @param snapshot - The snapshot to restore.
    * @remarks Action names must be unique across all registered contexts.
@@ -618,6 +634,7 @@ export class PlayerInput {
         ...original,
         source: newBinding,
       };
+      if (this._refused("importBindings", bindingIndex, newEntry)) continue;
       this._setOverride(actionRef.id, bindingIndex, newEntry);
     }
 

@@ -222,7 +222,7 @@ describe("a mouse button chosen by the player (#64)", () => {
     const names = player(w)
       .getRemappableActions()
       .flatMap(({ bindings }) => bindings.map(({ displayName }) => displayName));
-    expect(names).toEqual(["Left Button (Mouse)", "Button 7 (Mouse)", "Button 0 (Gamepad)"]);
+    expect(names).toEqual(["Left Button (Mouse)", "Button 7 (Mouse)", "South (Gamepad)"]);
   });
 });
 

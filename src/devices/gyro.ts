@@ -16,6 +16,11 @@
  */
 
 import type { InputDevice } from "./index.js";
+import { MotionGestures } from "./motion-gestures.js";
+
+// Build flag set by `gwen:features`. No define (tests, a plain bundler) means on.
+declare const __GWEN_INPUT_MOTION__: boolean | undefined;
+const MOTION = typeof __GWEN_INPUT_MOTION__ !== "undefined" ? __GWEN_INPUT_MOTION__ : true;
 
 export interface GyroState {
   /** Left/right tilt in degrees, -90 to 90. Maps to DeviceOrientationEvent.gamma. */
@@ -43,6 +48,8 @@ export class GyroDevice implements InputDevice {
   private _acceleration: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 };
   private _isAvailable = false;
   private _isPermitted = false;
+  /** Absent when the game binds no `MotionGesture`. @internal */
+  declare _gestures?: MotionGestures;
 
   private onOrientation = (e: DeviceOrientationEvent): void => {
     this._isAvailable = true;
@@ -53,6 +60,7 @@ export class GyroDevice implements InputDevice {
   };
 
   private onMotion = (e: DeviceMotionEvent): void => {
+    if (MOTION) this._gestures?.onMotion(e);
     const rate = e.rotationRate;
     if (rate) {
       this._rotationRate.alpha = rate.alpha ?? 0;
@@ -70,7 +78,9 @@ export class GyroDevice implements InputDevice {
   constructor(
     private smoothing = 0.1,
     private deadZone = 0.02,
-  ) {}
+  ) {
+    if (MOTION) this._gestures = new MotionGestures();
+  }
 
   /**
    * Attach `deviceorientation` and `devicemotion` listeners to `window`.
@@ -93,6 +103,7 @@ export class GyroDevice implements InputDevice {
 
   /** Apply low-pass filter smoothing to orientation. Must be called in `engine:tick`. */
   update(): void {
+    if (MOTION) this._gestures?.update(this._rawOrientation, this.smoothing);
     const s = this.smoothing;
     const inv = 1 - s;
 
@@ -123,6 +134,7 @@ export class GyroDevice implements InputDevice {
     this._acceleration = { x: 0, y: 0, z: 0 };
     this._calibration = null;
     this._isAvailable = false;
+    if (MOTION) this._gestures = new MotionGestures();
   }
 
   /**
@@ -132,6 +144,7 @@ export class GyroDevice implements InputDevice {
    */
   calibrate(): void {
     this._calibration = { ...this._rawOrientation };
+    if (MOTION) this._gestures?.calibrate(this._rawOrientation);
   }
 
   /**
@@ -139,6 +152,7 @@ export class GyroDevice implements InputDevice {
    */
   resetCalibration(): void {
     this._calibration = null;
+    if (MOTION) this._gestures?.calibrate(null);
   }
 
   /** Current smoothed device orientation, relative to calibration baseline if set. */

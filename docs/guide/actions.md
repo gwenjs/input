@@ -87,6 +87,7 @@ bind(Sprint, Keys.ShiftLeft, { interactions: [Hold({ holdTime: 0.1 })] })
 | One axis of an on-screen joystick | `VirtualSource` | one axis | `VirtualJoystick('id', { axis: 'x' })` |
 | Gyro axis | `string` | one axis | `GyroAxis.Roll`, `GyroAxis.Pitch`, `GyroAxis.Yaw` |
 | Gyro rotation rate | `string` | two axes | `GyroAxis.RotationRate` |
+| Motion gesture | `GestureSource` | button | `MotionGesture.Shake()`, `MotionGesture.Tilt({ axis: 'roll', degrees: 30 })` |
 
 A keyboard key is a `KeyboardEvent.code`, not the letter: `Keys.Q` is `'KeyQ'`. A dev build refuses `bind(Left, 'Q')` and says to write `KeyQ`. The same goes for `Composite`, `Composite2D` and `AllOf`. A code that `Keys` does not list works too, such as `'IntlBackslash'`. So a word that GWEN does not know passes with no message: check the spelling of `'Jumpp'`, or write `Keys.…`.
 
@@ -101,6 +102,19 @@ bind(Move, Composite2D({ up, down, left, right }))   // not Keys.W
 ```
 
 `axis: 'x'` is the horizontal part of the joystick: on a diagonal it is below 1.
+
+### Motion gestures
+
+```ts
+bind(Undo, MotionGesture.Shake())                                // 15 m/s² or your { threshold }
+bind(LeanRight, MotionGesture.Tilt({ axis: 'roll', degrees: 30 }))
+bind(LeanLeft, MotionGesture.Tilt({ axis: 'roll', degrees: -30 }))
+bind(LookUp, MotionGesture.Tilt({ axis: 'pitch', degrees: 20 })) // the top of the screen comes up
+```
+
+- **Shake** triggers when the acceleration, without gravity, goes over the threshold. The action stays pressed until 300 ms of calm, so one shake counts once. A device that does not give the acceleration without gravity leaves the action idle, and a dev build says so in the console: bind a button too.
+- **Tilt** is pressed past the angle and released at 80 % of it (24° for 30°). The zero is a phone that lies flat: call `useGyroscope().calibrate()` to make the current position the zero, above all before a `pitch` tilt. A `roll` goes from -90° to 90°: do not calibrate a phone that lies on its side. There, a `pitch` tilt keeps the state it had. It has the smoothing of the gyroscope. It follows the screen in portrait and in landscape, where the browser gives `screen.orientation`; elsewhere it reads as in portrait.
+- On iOS, call [`requestMotionPermission()`](/api/input-service#requestmotionpermission) from a tap first. Without it, both stay idle.
 
 ### BindingOptions
 

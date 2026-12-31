@@ -7,7 +7,8 @@ export const MotionGesture = {
   /**
    * A device shake gesture → `button` source.
    *
-   * Fires `isJustTriggered` when acceleration exceeds the threshold.
+   * Triggers when the acceleration without gravity goes over the threshold, and ends after 300 ms
+   * of calm: one shake counts once. Idle on a device that gives no acceleration without gravity.
    * Useful for "shake to undo", "shake to randomize", etc.
    *
    * @param options - Shake configuration.
@@ -23,15 +24,18 @@ export const MotionGesture = {
   },
 
   /**
-   * A sustained device tilt past a threshold → `button` source.
+   * A device tilt past an angle → `button` source.
+   *
+   * Pressed past the angle, released at 80 % of it. Smoothed as the gyroscope, and relative to
+   * `gyro.calibrate()`. Follows the screen in portrait and in landscape.
    *
    * @param options - Tilt configuration.
-   * @param options.axis - Which tilt axis to monitor.
-   * @param options.degrees - Tilt angle threshold in degrees.
+   * @param options.axis - `roll`: left and right. `pitch`: front and back.
+   * @param options.degrees - The angle. Over 0: right side down, or top up. Under 0: the other side.
    *
    * @example
    * ```typescript
-   * bind(LeanLeft, MotionGesture.Tilt({ axis: 'roll', degrees: 30 }))
+   * bind(LeanLeft, MotionGesture.Tilt({ axis: 'roll', degrees: -30 }))
    * ```
    */
   Tilt(options: { axis: "roll" | "pitch"; degrees: number }): GestureSource {

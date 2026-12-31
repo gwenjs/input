@@ -70,9 +70,9 @@ export type GamepadStickId = (typeof GamepadStick)[keyof typeof GamepadStick];
  * ```
  */
 export const GyroAxis = {
-  /** Device beta angle — tilt forward/back → axis1d (degrees, -180 to 180). */
+  /** Device gamma angle: left/right → axis1d (degrees, -90 to 90). */
   Roll: "gyro:roll" as const,
-  /** Device gamma angle — tilt left/right → axis1d (degrees, -90 to 90). */
+  /** Device beta angle: front/back → axis1d (degrees, -180 to 180). */
   Pitch: "gyro:pitch" as const,
   /** Device alpha angle — compass rotation → axis1d (degrees, 0 to 360). */
   Yaw: "gyro:yaw" as const,

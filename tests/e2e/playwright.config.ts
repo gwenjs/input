@@ -34,6 +34,8 @@ export default defineConfig({
     // The devices bound only in the config, built, then on the dev server: config-devices.pw.ts.
     server(4194, undefined, "app-devices"),
     server(4195, undefined, "app-devices", "dev"),
+    // Two games on elements of one page: game-point.pw.ts.
+    server(4196, undefined, "app-point"),
   ],
   projects: [{ name: "chromium", use: { ...desktopChrome } }],
 });

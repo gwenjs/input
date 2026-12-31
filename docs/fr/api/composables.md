@@ -179,8 +179,8 @@ function usePointer(): PointerState
 
 | Champ | Type | Description |
 |-------|------|-------------|
-| `position` | `{ x: number; y: number }` | Position du pointeur relative au canvas. |
-| `delta` | `{ x: number; y: number }` | Déplacement cette frame. |
+| `position` | `{ x: number; y: number }` | Le point du jeu sous le pointeur, en pixels CSS du jeu. |
+| `delta` | `{ x: number; y: number }` | Déplacement cette frame, dans les mêmes pixels. |
 | `isPressed` | `boolean` | `true` tant que le bouton / touch est maintenu. |
 | `isJustPressed` | `boolean` | `true` sur le premier frame d'un appui. |
 | `isJustReleased` | `boolean` | `true` sur le premier frame après le relâchement. |

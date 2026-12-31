@@ -179,8 +179,8 @@ Unified pointer state — abstracts mouse and first touch into a single interfac
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `position` | `{ x: number; y: number }` | Canvas-relative pointer position. |
-| `delta` | `{ x: number; y: number }` | Movement this frame. |
+| `position` | `{ x: number; y: number }` | The point of the game under the pointer, in CSS pixels of the game. |
+| `delta` | `{ x: number; y: number }` | Movement this frame, in the same pixels. |
 | `isPressed` | `boolean` | `true` while button / touch is held. |
 | `isJustPressed` | `boolean` | `true` on the first frame of a press. |
 | `isJustReleased` | `boolean` | `true` on the first frame after release. |

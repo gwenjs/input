@@ -44,6 +44,15 @@ import { Keys } from '@gwenjs/input/constants'
 
 Le périphérique clavier enregistre un écouteur `blur` sur `window` et réinitialise tous les états lors de la perte de focus, évitant les touches bloquées.
 
+## Le point du jeu sous le pointeur
+
+`usePointer().position`, `useMouse().position` et la `position` d'un doigt sont des points du jeu. Ils sont dans les pixels CSS que donne `useScreen()`, depuis le coin en haut à gauche du jeu. C'est vrai où que soit le jeu dans la page, et quand son image est étirée. Il n'y a aucune option à régler.
+
+- `delta` est dans les mêmes pixels. Dans un jeu de 640 pixels montré sur 320, un déplacement de 5 pixels de la page donne un `delta` de 10. Une caméra tournée à la souris tourne donc autant pour le même trajet sur l'image. C'est vrai aussi quand la souris est verrouillée. C'est le déplacement de la souris ou du doigt seul : un défilement de la page n'y ajoute rien.
+- `screenX` et `screenY` de la souris restent en pixels de la page. De même pour les distances d'un tap, d'un swipe et d'un pincement, l'angle d'une rotation, et les contrôles virtuels : un geste demande la même chose aux doigts à toutes les tailles du jeu.
+- L'option `canvas` de `InputPlugin()` sert à un canvas à vous, comme une carte à côté du jeu : les positions partent alors de son coin, en pixels de la page. Le canvas d'un renderer GWEN y est ignoré.
+- Sans service d'écran dans le moteur, ou avec un service à vous sans `toGamePoint`, les positions sont en pixels de la page : depuis le coin de `canvas`, ou de la fenêtre.
+
 ## MouseDevice
 
 Suit l'état des boutons, la position du curseur, le delta de frame et la molette.
@@ -53,13 +62,13 @@ import { useMouse } from '@gwenjs/input'
 
 const mouse = useMouse()
 
-// Position (relative au canvas si configuré, sinon espace écran)
+// Le point du jeu sous la souris, en pixels CSS du jeu
 mouse.position.x
 mouse.position.y
-mouse.position.screenX   // toujours espace écran
+mouse.position.screenX   // dans la fenêtre, en pixels de la page
 mouse.position.screenY
 
-// Delta de frame (movementX/movementY accumulés, remis à zéro chaque frame)
+// Delta de frame en pixels du jeu (movementX/movementY accumulés, remis à zéro chaque frame)
 mouse.delta.x
 mouse.delta.y
 
@@ -125,7 +134,7 @@ touch.isTouching()         // true si un point de contact est actif
 touch.points               // Map<number, TouchPoint> — indexée par identifiant de toucher
 
 for (const point of touch.points.values()) {
-  point.position            // { x, y } — relatif au canvas
+  point.position            // { x, y } — en pixels CSS du jeu
   point.deltaPosition       // { x, y } — dernier déplacement ; { x: 0, y: 0 } dès qu'une frame a tourné
   point.phase               // 'began' | 'moved' | 'stationary' | 'ended' (une frame change began et moved en stationary)
 }

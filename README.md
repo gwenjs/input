@@ -239,10 +239,10 @@ const gyro = useGyroscope()
 const ptr  = usePointer()     // unified mouse + touch
 
 // Pointer state
-ptr.position   // { x, y } canvas-relative
+ptr.position   // { x, y } the point of the game under the pointer
 ptr.isPressed
 ptr.type       // 'mouse' | 'touch'
-ptr.delta      // { x, y } movement this frame
+ptr.delta      // { x, y } movement this frame, in pixels of the game
 
 // Gyroscope
 gyro.orientation    // { roll, pitch, yaw } in degrees
@@ -314,7 +314,7 @@ Exports of the package root, and of `@gwenjs/input/module` where a row says so, 
 |---|---|
 | `InputDevice` | Interface shared by the device adapters: attach, detach, update, reset |
 | `DeviceType`, `DeviceAssignment`, `DeviceSet` | Device category of a player, its assignment (type and gamepad slot), and the device instances available to one player |
-| `MouseDevice`, `MousePosition`, `MouseButtonState` | Mouse device, its position (canvas and screen space) and button state |
+| `MouseDevice`, `MousePosition`, `MouseButtonState` | Mouse device, its position (in the game and in the window) and button state |
 | `TouchDevice`, `TouchPoint` | Touch device and one touch point (position, delta, phase) |
 | `GamepadDevice`, `GamepadButtonId`, `GamepadStickId` | Gamepad device and the identifiers of its buttons and sticks |
 | `GyroDevice`, `GyroState`, `GyroVelocity`, `GyroAxisId` | Gyroscope device, its orientation and rotation rate, and the identifiers of its axes |
@@ -395,7 +395,6 @@ InputPlugin({
   players: 2,
   contexts: { gameplay: GameplayContext, menu: MenuContext },
   defaultActiveContexts: ['gameplay'],
-  canvas: document.getElementById('game') as HTMLCanvasElement,
   touch: {
     enabled: true,
     virtualJoysticks: [{ id: 'move-stick', side: 'left', size: 120 }],

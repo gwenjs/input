@@ -66,7 +66,12 @@ it("a hole in `bindings` is named too", async () => {
 });
 
 it("an action written by hand with an `id` and no name is accepted", async () => {
-  const binding = (id: string, type: string) => ({ action: { id, type }, source: "Space" });
+  const lists = { interactions: [], processors: [] };
+  const binding = (id: string, type: string) => ({
+    action: { id, type },
+    source: "Space",
+    ...lists,
+  });
   const bindings = [binding("Up", "button"), binding("Down", "axis1d")];
   expect(await useError({ contexts: { hand: context("hand", bindings) } })).toBe("used");
 });

@@ -71,7 +71,8 @@ describe("the devices bound in gwen.config.ts (#58)", { timeout: 120_000 }, () =
   });
 
   it("an entry with no source does not stop the build", async () => {
-    const raw = `{ name: "raw", priority: 0, bindings: [{ action: Jump }] }`;
+    const entry = "{ action: Jump, interactions: [], processors: [] }";
+    const raw = `{ name: "raw", priority: 0, bindings: [${entry}] }`;
     expect(
       (await built(`{ raw: ${raw}, pads: context("pads", bind(Jump, GamepadButtons.South)) }`)).on,
     ).toEqual(["inputGamepad"]);

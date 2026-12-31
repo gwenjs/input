@@ -1,6 +1,6 @@
 /**
- * Ticket #107: an entry of `interactions` or `processors` that is not one is named, beside the other
- * mistakes. In a dev build (project `unit`) and in a production build (`dev-off`). Real engine.
+ * Tickets #107 and #112: an entry of `interactions` or `processors` that is not one is named, beside
+ * the other mistakes, and a binding with no list too. In a dev build (project `unit`) and in a production build (`dev-off`). Real engine.
  */
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import { afterEach, describe, expect, it } from "vitest";
@@ -93,12 +93,14 @@ describe.each([
   });
 
   it.each([
+    ["no list (#112)", undefined, "undefined"],
+    ["null (#112)", null, "null"],
     ["an object", {}, "object"],
     ["a number", 5, "number"],
     ["a text", "press", "string"],
   ])("a value that is no list is refused too: %s", async (_, value, received) => {
     expect(await useError({ [list]: value })).toContain(
-      `"contexts.kit.bindings.0.${list}" expected a list of ${list}, received ${received}`,
+      `"contexts.kit.bindings.0.${list}" expected a list of ${list}, [] for none, received ${received}`,
     );
   });
 });

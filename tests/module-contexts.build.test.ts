@@ -362,6 +362,17 @@ describe("two actions of the same name and of different types (#95)", () => {
     expect(message).toContain('contexts.kit.bindings.0.processors.0" expected a processor,');
     expect(message).toContain('write "KeyQ", received "Q"');
   });
+
+  it("fail the config load for a binding with no list, beside a wrong key", async () => {
+    const binding = `{ action: { id: "Jump", name: "Jump", type: "button" }, source: "Q" }`;
+    const kit = `{ name: "kit", priority: 0, bindings: [${binding}] }`;
+    const message = await loadError(`{ contexts: { gameplay, kit: ${kit} } }`);
+    for (const list of ["interactions", "processors"])
+      expect(message).toContain(
+        `contexts.kit.bindings.0.${list}" expected a list of ${list}, [] for none, received undefined`,
+      );
+    expect(message).toContain('write "KeyQ", received "Q"');
+  });
 });
 
 describe("an unknown context in defaultActiveContexts", () => {

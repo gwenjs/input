@@ -352,6 +352,16 @@ describe("two actions of the same name and of different types (#95)", () => {
       'contexts.kit.bindings.0" expected a binding, from bind(), with an action from defineAction(), received null',
     );
   });
+
+  it("fail the config load for an interaction and a processor that are not one, beside a wrong key", async () => {
+    const action = `{ id: "Jump", name: "Jump", type: "button" }`;
+    const binding = `{ action: ${action}, source: "Q", interactions: [null], processors: [null] }`;
+    const kit = `{ name: "kit", priority: 0, bindings: [${binding}] }`;
+    const message = await loadError(`{ contexts: { gameplay, kit: ${kit} } }`);
+    expect(message).toContain('contexts.kit.bindings.0.interactions.0" expected an interaction,');
+    expect(message).toContain('contexts.kit.bindings.0.processors.0" expected a processor,');
+    expect(message).toContain('write "KeyQ", received "Q"');
+  });
 });
 
 describe("an unknown context in defaultActiveContexts", () => {

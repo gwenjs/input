@@ -102,7 +102,7 @@ Replaces a specific binding for this player. Does not affect other players.
 player.rebind(Jump, 0, Keys.Z)
 ```
 
-Returns `true` when the binding changed. Returns `false` when it did not, with the reason in a warning: there is no such binding, or the source cannot drive the action. A whole stick on an `axis1d` action is an example: bind `GamepadStick.LeftX`.
+Returns `true` when the binding changed. Returns `false` when it did not, with the reason in a warning: there is no such binding, or the source cannot drive the action. A whole stick on an `axis1d` action is an example: bind `GamepadStick.LeftX`. What is no source, such as `null`, is refused on every action.
 
 `rebind()` and `importBindings()` do not check the code of a key: `'Q'` passes with no message and never answers, the code is `Keys.Q`. For a key, `captureNextInput()` gives its code.
 
@@ -177,7 +177,7 @@ Restores bindings from a previously exported snapshot.
 |-----------|------|-------------|
 | `snapshot` | `BindingsSnapshot` | Snapshot from `exportBindings()`. |
 
-A source that cannot drive its action is left out, with a warning. That binding keeps its default, and the others are restored. It is the same for an action, a context or a place that the game does not have any more.
+A source that cannot drive its action is left out, with a warning. That binding keeps its default, and the others are restored: a damaged file of saved keys does not stop the other actions. It is the same for an action, a context or a place that the game does not have any more.
 
 A snapshot of version 1 did not say the context of a binding. It is refused, with a warning: the bindings do not change.
 

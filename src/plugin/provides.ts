@@ -6,7 +6,7 @@ import type {
 } from "../contexts/binding.js";
 import type { InputContextDef } from "../contexts/define-input-context.js";
 import { keyMistakes } from "../contexts/key-code.js";
-import { axisMistake } from "../contexts/two-axis.js";
+import { sourceMistake } from "../contexts/two-axis.js";
 import type { InputPluginConfig } from "./config.js";
 
 // Set by `gwen()`. No define (the config load, tests, a plain bundler) means on.
@@ -57,20 +57,20 @@ export function validateInputOptions(
   }
   issues.push(...misnamedContexts(options), ...unknownContexts(options));
   issues.push(...brokenBindings(options), ...brokenParts(options), ...mixedActions(options));
-  if (DEV) issues.push(...deadSources(options));
+  issues.push(...wrongSources(options));
   return issues;
 }
 
-/** One issue per source that reads 0 in silence: the wrong axes, or the name of a key. */
-function deadSources(options: Readonly<InputPluginConfig>): GwenConfigIssue[] {
+/**
+ * One issue per source that no frame can read. In a dev build, one per source that reads 0 in
+ * silence too: the wrong axes, or the name of a key.
+ */
+function wrongSources(options: Readonly<InputPluginConfig>): GwenConfigIssue[] {
   return bindingEntries(options).flatMap(({ path, binding }) => {
     if (!isBinding(binding)) return [];
-    const axes = axisMistake(binding);
-    return (axes ? [axes] : keyMistakes(binding)).map((mistake) => ({
-      path,
-      ...mistake,
-      owner: "@gwenjs/input",
-    }));
+    const mistake = sourceMistake(binding);
+    const mistakes = mistake ? [mistake] : DEV ? keyMistakes(binding) : [];
+    return mistakes.map((each) => ({ path, ...each, owner: "@gwenjs/input" }));
   });
 }
 

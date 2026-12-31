@@ -102,7 +102,7 @@ Remplace un binding spécifique pour ce joueur. N'affecte pas les autres joueurs
 player.rebind(Jump, 0, Keys.Z)
 ```
 
-Retourne `true` quand le binding a changé. Sinon, retourne `false`, avec la raison dans un avertissement : ce binding n'existe pas, ou la source ne peut pas piloter l'action. Un stick entier sur une action `axis1d` en est un exemple : liez `GamepadStick.LeftX`.
+Retourne `true` quand le binding a changé. Sinon, retourne `false`, avec la raison dans un avertissement : ce binding n'existe pas, ou la source ne peut pas piloter l'action. Un stick entier sur une action `axis1d` en est un exemple : liez `GamepadStick.LeftX`. Ce qui n'est pas une source, comme `null`, est refusé sur toute action.
 
 `rebind()` et `importBindings()` ne vérifient pas le code d'une touche : `'Q'` passe sans message et ne répond jamais, le code est `Keys.Q`. Pour une touche, `captureNextInput()` donne son code.
 
@@ -177,7 +177,7 @@ Restaure les bindings depuis un snapshot précédemment exporté.
 |-----------|------|-------------|
 | `snapshot` | `BindingsSnapshot` | Snapshot issu de `exportBindings()`. |
 
-Une source qui ne peut pas piloter son action est laissée de côté, avec un avertissement. Ce binding garde sa valeur par défaut, et les autres sont restaurés. C'est pareil pour une action, un contexte ou une place que le jeu n'a plus.
+Une source qui ne peut pas piloter son action est laissée de côté, avec un avertissement. Ce binding garde sa valeur par défaut, et les autres sont restaurés : un fichier de touches abîmé n'arrête pas les autres actions. C'est pareil pour une action, un contexte ou une place que le jeu n'a plus.
 
 Un snapshot de version 1 ne disait pas le contexte d'un binding. Il est refusé, avec un avertissement : les bindings ne changent pas.
 

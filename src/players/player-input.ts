@@ -930,6 +930,15 @@ export class PlayerInput {
   }
 
   /**
+   * Returns `true` when the live input has just triggered a button action, also during a playback.
+   * `false` if unknown.
+   * @internal
+   */
+  _getButtonJustTriggered(id: string): boolean {
+    return this._currentStates.get(id)?.isJustTriggered ?? false;
+  }
+
+  /**
    * Returns the current processed value for an axis1d action. `0` if unknown.
    * @internal
    */

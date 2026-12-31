@@ -190,7 +190,8 @@ export class InputRecorder {
         if (!_valuesEqual(prev, value)) {
           const change = { player: pi, actionIndex: ai, value };
           // Frame 0 has no frame before it: only the player knows if the button was already down.
-          const isPress = this._frameCount === 0 && value === true && _isLivePress(player, ref);
+          const isPress =
+            this._frameCount === 0 && value === true && player._getButtonJustTriggered(ref.id);
           changes.push(isPress ? { ...change, isJustTriggered: true } : change);
           prevMap.set(ai, value);
         }
@@ -206,15 +207,6 @@ export class InputRecorder {
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-/** Reads the live input, as the recorded values do: during a playback, `action()` reads the playback. */
-function _isLivePress(player: PlayerInput, ref: ActionRef<ActionType>): boolean {
-  const played = player._playbackStates;
-  player._playbackStates = null;
-  const state = player.action(ref);
-  player._playbackStates = played;
-  return state.type === "button" && state.isJustTriggered;
-}
 
 function _valuesEqual(
   a: InputRecordingChangeValue | undefined,

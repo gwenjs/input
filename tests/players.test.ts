@@ -1185,7 +1185,6 @@ describe("PlayerInput - branch coverage", () => {
   it("handles AllOf interaction — all keys held", () => {
     const { player, context, devices } = makePlayer();
     const action = defineAction("combo", { type: "button" });
-    // AllOf is no-op in pipeline alone; pair with Press for output
     const binding = bind(action, "Space", { interactions: [AllOf("Space", "KeyW"), Press()] });
     const def = defineInputContext("gameplay", { priority: 10, bindings: [binding] });
 
@@ -1448,7 +1447,7 @@ describe("PlayerInput - AllOf with gamepad button and _getButtonValue", () => {
   it('AllOf with gamepad button number key (covers typeof k === "number" branch)', () => {
     const { player, context, devices } = makePlayer();
     const action = defineAction("comboMove", { type: "button" });
-    // The gamepad button 0 is a key of the chord, and it is NOT pressed.
+    // The gamepad button 0 is a key of the chord.
     const binding = bind(action, "Space", { interactions: [{ _type: "allof", keys: [0] }] });
     const def = defineInputContext("gameplay", { priority: 10, bindings: [binding] });
 
@@ -1456,11 +1455,11 @@ describe("PlayerInput - AllOf with gamepad button and _getButtonValue", () => {
     player.activateContext("gameplay");
     player.assignDevice("gamepad", 0);
 
-    // Mock gamepad with button 0 NOT pressed
+    const south = { pressed: false, value: 0, touched: false };
     vi.spyOn(navigator, "getGamepads").mockReturnValue([
       {
         connected: true,
-        buttons: Array(17).fill({ pressed: false, value: 0, touched: false }),
+        buttons: [south],
         axes: [0, 0, 0, 0],
         index: 0,
         id: "",
@@ -1481,9 +1480,12 @@ describe("PlayerInput - AllOf with gamepad button and _getButtonValue", () => {
 
     player._updateFrame(0.016);
 
-    // Gamepad button 0 not pressed → AllOf fails → action not pressed
-    // This exercises the `typeof k === 'number'` branch in the AllOf check
     expect(player.action(action).isPressed).toBe(false);
+
+    south.pressed = true;
+    devices.gamepad.update();
+    player._updateFrame(0.016);
+    expect(player.action(action).isPressed).toBe(true);
 
     vi.restoreAllMocks();
     devices.keyboard.detach(window);

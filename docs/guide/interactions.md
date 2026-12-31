@@ -156,7 +156,7 @@ bind(SelectAll, Keys.A, {
 
 The bound key (`Keys.Z`) is the main trigger; the keys passed to `AllOf` are the required modifiers. A mouse button works too: `[AllOf(MouseButton.Right)]`.
 
-Alone, `AllOf` starts the action as `Press()` does. Add another interaction, such as `Repeat()`, to change this.
+Alone, `AllOf` starts a `button` action as `Press()` does. Add another interaction, such as `Repeat()`, to change this.
 
 ---
 
@@ -184,7 +184,7 @@ bind(Parry, Keys.P, {
 | `actionRef` | `ActionRef` | The action that must satisfy `condition`. |
 | `condition` | `'isPressed' \| 'isJustTriggered'` | The required state of that action. |
 
-Alone, `ChordedWith` starts the action as `Press()` does, like `AllOf`.
+Alone, `ChordedWith` starts a `button` action as `Press()` does, like `AllOf`. An `axis1d` or `axis2d` action reads no interaction.
 
 ---
 

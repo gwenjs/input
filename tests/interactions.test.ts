@@ -399,7 +399,6 @@ describe("ChordedWith interaction", () => {
 
   it("triggers when companion is pressed", () => {
     const companion = defineAction("ctrl", { type: "button" });
-    // ChordedWith modifies rawPressed; need Press() to produce output
     const pipeline = new InteractionPipeline([ChordedWith(companion, "isPressed"), Press()]);
 
     const getActionState = (id: string) => {

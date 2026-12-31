@@ -16,13 +16,16 @@ export const InputHooks = defineHooks({
    * Fired when a player activates an input context.
    * @param name - Context name.
    * @param priority - Context priority level.
+   * @param playerId - Player slot index.
    */
-  "input:contextActivated": (_name: string, _priority: number): void => undefined,
+  "input:contextActivated": (_name: string, _priority: number, _playerId: number): void =>
+    undefined,
   /**
    * Fired when a player deactivates an input context.
    * @param name - Context name.
+   * @param playerId - Player slot index.
    */
-  "input:contextDeactivated": (_name: string): void => undefined,
+  "input:contextDeactivated": (_name: string, _playerId: number): void => undefined,
   /**
    * Fired when a gamepad connects or disconnects.
    * @param type - Always 'gamepad' today.
@@ -37,14 +40,17 @@ export const InputHooks = defineHooks({
     _player: number | undefined,
   ): void => undefined,
   /**
-   * Fired when a player's binding for an action changes (via rebind/reset).
+   * Fired when `rebind()` returns `true`, or `resetBinding()` is called for an action that has a
+   * rebound binding. Fired once for each binding that `resetBindings()`, `importBindings()` or an
+   * accessibility profile changes. Not for `initialBindings`.
    * @param playerId - Player slot index.
    * @param action - Action name (ActionRef.name).
    * @param index - The number given to `rebind()`. `getRemappableActions()` says its context.
    */
   "input:bindingChanged": (_playerId: number, _action: string, _index: number): void => undefined,
   /**
-   * Fired when the recording/playback state changes.
+   * Fired when a recording or a playback starts, pauses, goes on or stops. A playback that reaches
+   * its end, or that a `load()` replaces, is 'stopped'.
    * @param state - New recording state.
    */
   "input:recordingState": (_state: "started" | "stopped" | "playing" | "paused"): void => undefined,

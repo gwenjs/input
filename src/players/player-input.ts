@@ -21,7 +21,7 @@ import {
   type DeviceType,
 } from "./binding-resolver.js";
 import type { BindingImportIssue, BindingsSnapshot } from "./bindings-snapshot.js";
-import { bindingsOf, settleBindings } from "./changed-bindings.js";
+import { bindingsOf, changesSince, settleBindings, type Changed } from "./changed-bindings.js";
 import type { GamepadOwners } from "./gamepad-owner.js";
 import { endHeldLocks, isPress, openAtRest, readContexts } from "./held-lock.js";
 import { endLocks, lockChosen, type RebindLocks } from "./rebind-lock.js";
@@ -547,7 +547,7 @@ export class PlayerInput {
       return false;
     this._setOverride(action.id, bindingIndex, newEntry);
     lockChosen(this._chosen, newEntry, this._devices, this._deviceAssignment.slot);
-    this._notifyBindingsChanged(action.name, bindingIndex);
+    this._notifyBindingsChanged([[action.name, bindingIndex]]);
     return true;
   }
 
@@ -572,7 +572,7 @@ export class PlayerInput {
     overrides.delete(bindingIndex);
     if (overrides.size === 0) this._bindingOverrides.delete(action.id);
     settleBindings(this, before);
-    this._notifyBindingsChanged(action.name, bindingIndex);
+    this._notifyBindingsChanged([[action.name, bindingIndex]]);
   }
 
   /**
@@ -591,7 +591,7 @@ export class PlayerInput {
     const before = bindingsOf(this);
     this._bindingOverrides.clear();
     settleBindings(this, before);
-    this._notifyBindingsChanged();
+    this._notifyBindingsChanged(changesSince(this, before));
   }
 
   // ── Input capture ───────────────────────────────────────────────────────────
@@ -737,7 +737,7 @@ export class PlayerInput {
     }
 
     settleBindings(this, before);
-    this._notifyBindingsChanged();
+    this._notifyBindingsChanged(changesSince(this, before));
     return issues;
   }
 
@@ -980,12 +980,11 @@ export class PlayerInput {
     this._axis2dStates.set(ref.id, { value: PROCESSED.point(), rawValue: RAW.point() });
   }
 
-  private _notifyBindingsChanged(actionName?: string, bindingIndex?: number): void {
+  private _notifyBindingsChanged(changes: readonly Changed[]): void {
     updateTaken(this, false);
     this._onBindingsChanged?.(this.exportBindings());
-    if (actionName !== undefined && bindingIndex !== undefined) {
-      this._onHookBindingChanged?.(actionName, bindingIndex);
-    }
+    for (const [action, bindingIndex] of changes)
+      this._onHookBindingChanged?.(action, bindingIndex);
   }
 
   // ── Recording / playback internals ──────────────────────────────────────────

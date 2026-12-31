@@ -5,12 +5,10 @@ The package tells the game what happens through hooks. Listen with `useHook()` i
 | Hook | Arguments | When |
 |---|---|---|
 | `input:deviceChanged` | `type`, `event`, `slot`, `player` | A gamepad connects or disconnects. |
-| `input:contextActivated` | `name`, `priority` | `activateContext()` is called, also for a context that is open. Not for the ones open from the start. |
-| `input:contextDeactivated` | `name` | `deactivateContext()` is called, also for a context that is closed, or the scene that opened it ends. |
-| `input:bindingChanged` | `player`, `action`, `index` | `rebind()` changes a binding, or `resetBinding()` gives the default one back. Not `resetBindings()`, `importBindings()` nor `activateAccessibilityProfile()`. |
-| `input:recordingState` | `state` | A recording starts (`'started'`) or stops (`'stopped'`). A playback gets `play()` (`'playing'`), `pause()` (`'paused'`) or `stop()` (`'stopped'`). For its end, use `playback.onComplete()`. The `recording` option starts its playback before the first scene: no scene hears it. |
-
-The two hooks of the contexts do not say which player it is.
+| `input:contextActivated` | `name`, `priority`, `player` | `activateContext()` is called, also for a context that is open. Not for the ones open from the start. |
+| `input:contextDeactivated` | `name`, `player` | `deactivateContext()` is called, also for a context that is closed, or the scene that opened it ends. |
+| `input:bindingChanged` | `player`, `action`, `index` | `rebind()` returns `true`, or `resetBinding()` is called for an action that has a rebound binding. For `resetBindings()`, `importBindings()` and `activateAccessibilityProfile()`: once for each binding that is not the same as before. Not for `initialBindings`. |
+| `input:recordingState` | `state` | A recording starts (`'started'`) or stops (`'stopped'`). A playback gets `play()` (`'playing'`), `pause()` (`'paused'`) or `stop()` (`'stopped'`), or reaches its end (`'stopped'`), or a `load()` replaces it (`'stopped'`). When no playback runs or is paused, `stop()` and `load()` tell nothing. To play again at the end, use `playback.onComplete()`. The `recording` option starts its playback before the first scene: no scene hears its `'playing'`. |
 
 ## input:deviceChanged
 

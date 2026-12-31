@@ -199,13 +199,10 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
         // Wire engine hooks for context activation/deactivation and binding changes.
         const playerIdx = i;
         player._onHookContextActivated = (name, priority) => {
-          engine.hooks.callHook("input:contextActivated", name, priority);
+          engine.hooks.callHook("input:contextActivated", name, priority, playerIdx);
         };
         player._onHookContextDeactivated = (name) => {
-          engine.hooks.callHook("input:contextDeactivated", name);
-        };
-        player._onHookBindingChanged = (action, bindingIndex) => {
-          engine.hooks.callHook("input:bindingChanged", playerIdx, action, bindingIndex);
+          engine.hooks.callHook("input:contextDeactivated", name, playerIdx);
         };
 
         // Share accessibility profiles with each player.
@@ -214,6 +211,10 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
         // Restore persisted bindings if provided
         const saved = cfg.initialBindings[i];
         if (saved) player.importBindings(saved);
+        // After it: what the player starts with is no change.
+        player._onHookBindingChanged = (action, bindingIndex) => {
+          engine.hooks.callHook("input:bindingChanged", playerIdx, action, bindingIndex);
+        };
         updateTaken(player, false);
 
         players.push(player);

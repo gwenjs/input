@@ -5,12 +5,10 @@ Le package dit au jeu ce qui se passe par des hooks. Écoutez avec `useHook()` d
 | Hook | Arguments | Quand |
 |---|---|---|
 | `input:deviceChanged` | `type`, `event`, `slot`, `player` | Une manette se connecte ou se déconnecte. |
-| `input:contextActivated` | `name`, `priority` | `activateContext()` est appelé, même pour un contexte ouvert. Pas pour ceux qui sont ouverts dès le départ. |
-| `input:contextDeactivated` | `name` | `deactivateContext()` est appelé, même pour un contexte fermé, ou la scène qui l'a ouvert finit. |
-| `input:bindingChanged` | `player`, `action`, `index` | `rebind()` change une liaison, ou `resetBinding()` redonne celle par défaut. Pas `resetBindings()`, `importBindings()` ni `activateAccessibilityProfile()`. |
-| `input:recordingState` | `state` | Un enregistrement démarre (`'started'`) ou s'arrête (`'stopped'`). Une lecture reçoit `play()` (`'playing'`), `pause()` (`'paused'`) ou `stop()` (`'stopped'`). Pour sa fin, utilisez `playback.onComplete()`. L'option `recording` lance sa lecture avant la première scène : aucune scène ne l'entend. |
-
-Les deux hooks des contextes ne disent pas de quel joueur il s'agit.
+| `input:contextActivated` | `name`, `priority`, `player` | `activateContext()` est appelé, même pour un contexte ouvert. Pas pour ceux qui sont ouverts dès le départ. |
+| `input:contextDeactivated` | `name`, `player` | `deactivateContext()` est appelé, même pour un contexte fermé, ou la scène qui l'a ouvert finit. |
+| `input:bindingChanged` | `player`, `action`, `index` | `rebind()` renvoie `true`, ou `resetBinding()` est appelé pour une action qui a une liaison changée. Pour `resetBindings()`, `importBindings()` et `activateAccessibilityProfile()` : une fois pour chaque liaison qui n'est pas la même qu'avant. Pas pour `initialBindings`. |
+| `input:recordingState` | `state` | Un enregistrement démarre (`'started'`) ou s'arrête (`'stopped'`). Une lecture reçoit `play()` (`'playing'`), `pause()` (`'paused'`) ou `stop()` (`'stopped'`), ou arrive à sa fin (`'stopped'`), ou un `load()` la remplace (`'stopped'`). Quand aucune lecture ne joue ni n'est en pause, `stop()` et `load()` ne disent rien. Pour relancer la lecture à la fin, utilisez `playback.onComplete()`. L'option `recording` lance sa lecture avant la première scène : aucune scène n'entend son `'playing'`. |
 
 ## input:deviceChanged
 

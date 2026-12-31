@@ -85,6 +85,7 @@ function goOn(player: PlayerInput, last: BindingEntry, next: BindingEntry): void
   move(player._interactionPipelines, last, next);
   move(player._processorPipelines, last, next);
   move(player._chosen, last, next);
+  if (player._parts) move(player._parts, last, next);
   if (player._locked?.has(last)) player._locked.add(next);
   if (player._taken) move(player._taken.from, last, next);
 }

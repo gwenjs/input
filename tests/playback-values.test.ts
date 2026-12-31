@@ -153,6 +153,19 @@ describe("a recorded value that is not of the type of its action (#88)", () => {
   });
 });
 
+describe("an action that the game declares with another type than its context (#86)", () => {
+  it("is at rest during a playback, with a state of its type", async () => {
+    const thrust = defineAction("PvJump", { type: "axis1d" });
+    const { input, read } = await world();
+    input.playback.load(recording({ PvJump: true }, {}, {}));
+    input.playback.play();
+    await read();
+    const player = input.player(0);
+    expect(player.action(jump)).toMatchObject({ type: "button", isPressed: true });
+    expect(player.action(thrust)).toEqual({ type: "axis1d", value: 0, rawValue: 0 });
+  });
+});
+
 describe("the warning (#88)", () => {
   it("comes once per action, for all the frames, the loops and the players", async () => {
     const { input, read, warnings } = await world();

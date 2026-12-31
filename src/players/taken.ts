@@ -4,8 +4,8 @@
  * when a binding changes. With one priority there is nothing here, and a frame does no work for it.
  */
 import type { BindingEntry, BindingSource } from "../contexts/binding.js";
-import { inputsOf, isConditional } from "../contexts/inputs.js";
-import { resolveSource } from "./binding-resolver.js";
+import { conditionInputs, inputsOf, isConditional } from "../contexts/inputs.js";
+import { chordHeld, resolveSource } from "./binding-resolver.js";
 import { readContexts } from "./held-lock.js";
 import type { PlayerInput } from "./player-input.js";
 import { lockChosen, pendingPress } from "./rebind-lock.js";
@@ -13,43 +13,114 @@ import { lockChosen, pendingPress } from "./rebind-lock.js";
 type Value = ReturnType<typeof resolveSource>;
 /** No key has this code. */
 const NO_KEY = "\0";
+const ALL_FREE: readonly string[] = [];
+
+/** The bindings with a condition that can take an input. `ALWAYS`: one with no condition does. */
+type Takers = readonly BindingEntry[];
+const ALWAYS: Takers = [];
 
 interface Lost {
-  /** The inputs that a higher context takes from the binding. */
-  readonly inputs: readonly string[];
-  /** No frame has read the binding since they were computed. */
-  fresh: boolean;
+  /** The inputs that are taken in each frame. */
+  readonly always: readonly string[];
+  /** Those that are taken while the condition of one of these bindings is met. */
+  readonly when: ReadonlyMap<string, Takers>;
+  /** What is taken, as `readSource` saw it in this frame. */
+  now: readonly string[];
+  /** What was taken in the last frame. */
+  last: readonly string[];
+  /** The inputs of the source that were down in the last frame. Written when `when` has some. */
+  held: readonly string[];
 }
-/** What each binding loses. A binding that loses nothing is not here. */
-export type Taken = ReadonlyMap<BindingEntry, Lost>;
+export interface Taken {
+  /** What each binding loses. A binding that loses nothing is not here. */
+  readonly from: ReadonlyMap<BindingEntry, Lost>;
+  /** The actions to read before each action. `undefined` when no `ChordedWith` can take a key. */
+  readonly needs: ReadonlyMap<string, ReadonlySet<string>> | undefined;
+}
+
+/** The actions that the `ChordedWith` of a button binding name. */
+const named = ({ action, interactions }: BindingEntry): string[] =>
+  action.type === "button"
+    ? interactions.flatMap((each) => (each._type === "chordedwith" ? [each.actionId] : []))
+    : [];
 
 function compute(player: PlayerInput): Taken | undefined {
   const context = player._context;
   const names = readContexts(player);
   const priority = (name: string | undefined) => context.getPriorityOf(name ?? "");
+  const entriesOf = (name: string) => context.getEntriesOf(name, player._bindingOverrides);
+  const bound = new Set(names.flatMap(entriesOf).map((entry) => entry.action.id));
   const from = new Map<BindingEntry, Lost>();
+  const needs = new Map<string, Set<string>>();
+  // The same for the condition of one binding only.
+  const conditions = new Map<BindingEntry, Set<string>>();
+  let ordered = false;
   const seen = new Set<BindingEntry>();
-  const taken = new Set<string>();
+  const takers = new Map<string, Takers>();
   let level: BindingEntry[] = [];
   // From the highest. The bindings of one level take nothing from each other.
   names.forEach((name, i) => {
-    for (const entry of context.getEntriesOf(name, player._bindingOverrides)) {
+    for (const entry of entriesOf(name)) {
       // One binding object in two contexts is the one of the higher context.
       if (seen.has(entry)) continue;
       seen.add(entry);
       level.push(entry);
-      const inputs = inputsOf(entry.source).filter((input) => taken.has(input));
-      if (inputs.length > 0) from.set(entry, { inputs, fresh: true });
+      const always: string[] = [];
+      const when = new Map<string, Takers>();
+      const own = new Set(named(entry));
+      const chord = conditionInputs(entry);
+      const first = new Set([...(needs.get(entry.action.id) ?? []), ...own]);
+      for (const input of [...inputsOf(entry.source), ...chord]) {
+        const above = takers.get(input);
+        if (above === ALWAYS) always.push(input);
+        else if (above !== undefined) when.set(input, above);
+        for (const taker of above ?? [])
+          for (const id of conditions.get(taker) ?? []) {
+            first.add(id);
+            if (chord.includes(input)) own.add(id);
+            ordered = true;
+          }
+      }
+      conditions.set(entry, own);
+      if (first.size > 0) needs.set(entry.action.id, first);
+      if (always.length + when.size === 0) continue;
+      const { last = [], held = [] } = player._taken?.from.get(entry) ?? {};
+      from.set(entry, { always, when, now: always, last, held });
     }
     if (priority(names[i + 1]) === priority(name)) return;
     for (const entry of level) {
-      // A binding with a condition takes nothing: its key would be lost with the condition not met.
-      if (isConditional(entry)) continue;
-      for (const input of inputsOf(entry.source)) taken.add(input);
+      // The action that it names is in no context that is read: its condition is never met.
+      if (!named(entry).every((id) => bound.has(id))) continue;
+      for (const input of inputsOf(entry.source)) {
+        const above = takers.get(input);
+        if (!isConditional(entry)) takers.set(input, ALWAYS);
+        else if (above !== ALWAYS) takers.set(input, [...(above ?? []), entry]);
+      }
     }
     level = [];
   });
-  return from.size === 0 ? undefined : from;
+  return from.size === 0 ? undefined : { from, needs: ordered ? needs : undefined };
+}
+
+/** `true` when the `AllOf` and the `ChordedWith` of `entry` are met now, as its context reads them. */
+function conditionsMet(player: PlayerInput, entry: BindingEntry): boolean {
+  const taken = takenNow(player, entry);
+  if (conditionInputs(entry).some((input) => taken.includes(input))) return false;
+  return entry.interactions.every((interaction) => {
+    if (interaction._type !== "chordedwith")
+      return chordHeld(interaction, player._devices, player._deviceAssignment.slot);
+    const state = player._currentStates.get(interaction.actionId);
+    const met = interaction.condition === "isPressed" ? state?.isPressed : state?.isJustTriggered;
+    return met === true;
+  });
+}
+
+/** The inputs that a higher context takes from `entry` now. */
+function takenNow(player: PlayerInput, entry: BindingEntry): readonly string[] {
+  const lost = player._taken?.from.get(entry);
+  if (lost === undefined || lost.when.size === 0) return lost?.always ?? ALL_FREE;
+  const now = [...lost.when].filter(([, takers]) => takers.some((t) => conditionsMet(player, t)));
+  return [...lost.always, ...now.map(([input]) => input)];
 }
 
 /** The value of `source` with only the inputs that `reads` accepts. The others are at rest. */
@@ -78,56 +149,113 @@ function valueOf(
 }
 
 /**
- * The value of the source of `entry`, with what a higher context takes at rest. `undefined` when the
- * whole source is taken: nothing is left to read, and `Smooth` starts again from 0.
+ * The value of the source of `entry`, with what a higher context takes at rest. `undefined` when
+ * nothing is left to read, the whole source or a key of its `AllOf`: `Smooth` starts again from 0.
  */
 export function readSource(player: PlayerInput, entry: BindingEntry): Value | undefined {
   const { source } = entry;
-  const lost = player._taken?.get(entry)?.inputs;
+  const lost = player._taken?.from.get(entry);
   if (lost === undefined)
     return resolveSource(source, player._devices, player._deviceAssignment.slot);
-  if (inputsOf(source).some((input) => !lost.includes(input)))
-    return valueOf(player, source, (input) => !lost.includes(input));
+  const taken = (lost.now = takenNow(player, entry));
+  const free = (input: string): boolean => !taken.includes(input);
+  if (inputsOf(source).some(free) && conditionInputs(entry).every(free))
+    return valueOf(player, source, free);
   player._processorPipelines.delete(entry);
   return undefined;
 }
 
-/**
- * After the reading of a button binding. `true` in the first frame after a context took its
- * input: an action that ends there starts nothing.
- */
-export function endsTaken(player: PlayerInput, entry: BindingEntry, pressed: boolean): boolean {
-  const lost = player._taken?.get(entry);
-  if (lost === undefined || !lost.fresh) return false;
-  lost.fresh = false;
-  return !pressed;
+/** `true` when the source of `entry` is down without the inputs in `taken`. */
+function isHeld(player: PlayerInput, entry: BindingEntry, taken: readonly string[]): boolean {
+  if (conditionInputs(entry).some((input) => taken.includes(input))) return false;
+  const value = valueOf(player, entry.source, (input) => !taken.includes(input));
+  return isDown(value);
+}
+
+/** The inputs of the source of `entry` that are down in the last frame, or since with `pending`. */
+function inputsDown(player: PlayerInput, entry: BindingEntry, pending: boolean): string[] {
+  // One by one: two opposite keys give 0.
+  return inputsOf(entry.source).filter(
+    (input) =>
+      isDown(valueOf(player, entry.source, (other) => other === input)) ||
+      (pending && pendingPress(input, player._devices) !== undefined),
+  );
 }
 
 /**
- * Computes again what is taken. A button that comes back while it is down is locked: it is no press
- * until it is released once.
+ * The inputs in `before` were taken from a button binding, and those in `now` are. One that comes
+ * back while it is down is locked: it is no press until it is released once.
+ *
+ * @param held - The inputs of the source that are down, and were before they came back.
+ */
+function giveBack(
+  player: PlayerInput,
+  entry: BindingEntry,
+  before: readonly string[],
+  now: readonly string[],
+  held: readonly string[],
+): void {
+  const back = before.filter((input) => !now.includes(input));
+  // Another input of the source holds the action: it goes on.
+  if (back.length === 0 || isHeld(player, entry, [...before, ...now])) return;
+  const { _devices: devices, _deviceAssignment: assigned } = player;
+  const down = (key: string | number): boolean =>
+    resolveSource(key, devices, assigned.slot) === true || pendingPress(key, devices) !== undefined;
+  const free = held.filter((input) => !now.includes(input));
+  // A key of its `AllOf` comes back: the action would start with what is held.
+  const starts =
+    conditionInputs(entry).some((input) => back.includes(input)) &&
+    entry.interactions.every(
+      (each) => each._type !== "allof" || !Array.isArray(each.keys) || each.keys.every(down),
+    );
+  if (!free.some((input) => starts || back.includes(input))) return;
+  // Keys and buttons, then a source with a value.
+  lockChosen(player._chosen, entry, devices, assigned.slot);
+  (player._locked ??= new Set()).add(entry);
+}
+
+/**
+ * After the reading of a button binding. `true` in the frame where a context takes one of its
+ * inputs: an action that ends there starts nothing.
+ */
+export function endsTaken(player: PlayerInput, entry: BindingEntry, pressed: boolean): boolean {
+  const lost = player._taken?.from.get(entry);
+  if (lost === undefined) return false;
+  const { now, last, held } = lost;
+  // Nothing here depends on a condition: the same list in each frame.
+  if (now === last) return false;
+  lost.last = now;
+  if (lost.when.size > 0) {
+    lost.held = inputsDown(player, entry, false);
+    // What went down in this frame is a new press.
+    const both = lost.held.filter((input) => held.includes(input));
+    giveBack(player, entry, last, now, both);
+  }
+  return !pressed && now.some((input) => !last.includes(input));
+}
+
+/**
+ * Computes again what is taken, and gives back the rest.
  *
  * @param keep - What is down is a press: a scene did it, with `lockHeldOnSceneChange: false`.
  */
 export function updateTaken(player: PlayerInput, keep: boolean): void {
-  const before = player._taken;
-  const after = compute(player);
-  const slot = player._deviceAssignment.slot;
-  for (const [entry, { inputs }] of keep ? [] : (before ?? [])) {
-    if (entry.action.type !== "button") continue;
-    const back = inputs.filter((input) => !after?.get(entry)?.inputs.includes(input));
-    // Another input of the source holds the action: it goes on.
-    if (isDown(readSource(player, entry))) continue;
-    // Down in the last frame, or since. One by one: two opposite keys give 0.
-    const down = (input: string): boolean =>
-      isDown(valueOf(player, entry.source, (other) => other === input)) ||
-      pendingPress(input, player._devices) !== undefined;
-    if (!back.some(down)) continue;
-    // Keys and buttons, then a source with a value.
-    lockChosen(player._chosen, entry, player._devices, slot);
-    (player._locked ??= new Set()).add(entry);
+  const before = [...(player._taken?.from ?? [])].map(
+    ([entry, { always }]) => [entry, takenNow(player, entry), always] as const,
+  );
+  player._taken = compute(player);
+  for (const [entry, taken, always] of before) {
+    const now = takenNow(player, entry);
+    const down = inputsDown(player, entry, true);
+    if (!keep && entry.action.type === "button") giveBack(player, entry, taken, now, down);
+    const lost = player._taken?.from.get(entry);
+    if (lost === undefined) continue;
+    lost.last = lost.last.filter((input) => now.includes(input));
+    // No frame writes `held` for what is always taken: a condition can give it back in the next one.
+    lost.held = inputsOf(entry.source).filter((input) =>
+      (always.includes(input) ? down : lost.held).includes(input),
+    );
   }
-  player._taken = after;
 }
 
 const isDown = (value: Value | undefined): boolean =>

@@ -106,8 +106,9 @@ export function defineInputSchema(
     actions[key] = ref;
 
     for (const binding of entry.bindings) {
+      // `null` from JavaScript: the options refuse it, with its place.
       // A source object has a `_type`; `{ source, processors?, interactions? }` has none.
-      if (typeof binding === "object" && !("_type" in binding)) {
+      if (typeof binding === "object" && binding !== null && !("_type" in binding)) {
         bindings.push(bind(ref, binding.source, binding));
       } else {
         bindings.push(bind(ref, binding));

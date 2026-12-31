@@ -107,6 +107,8 @@ export default defineConfig({
 
 Write it as soon as you have more than one context. Without it, the gameplay context stays active behind an open menu or dialogue, and the hero still moves.
 
+The config load checks the types of the other options too: the numbers of `gyro` and `devOverlay`, the corner of `devOverlay`, and the virtual controls of `touch`. The error gives the place and what it takes: `"modules.0.gyro.smoothing" expected a number, received string`. All the mistakes are in one error. `InputPlugin()` in code gives the same error in development, for `"gyro.smoothing"`. A production build checks the players, the clock, the contexts and the bindings only.
+
 ### Contexts of a package
 
 A package exports its contexts under its own names. Spread them beside yours: both are registered, and the actions of both answer.

@@ -107,6 +107,8 @@ export default defineConfig({
 
 Écrivez-la dès que vous avez plus d'un contexte. Sans elle, le contexte de jeu reste actif derrière un menu ou un dialogue ouvert, et le héros bouge encore.
 
+Le chargement de la config contrôle aussi le type des autres options : les nombres de `gyro` et de `devOverlay`, le coin de `devOverlay`, et les contrôles virtuels de `touch`. L'erreur donne la place et ce qu'elle attend : `"modules.0.gyro.smoothing" expected a number, received string`. Toutes les fautes sont dans une seule erreur. `InputPlugin()` dans le code donne la même erreur en développement, pour `"gyro.smoothing"`. Un build de production ne contrôle que les joueurs, l'horloge, les contextes et les bindings.
+
 ### Contextes d'un paquet
 
 Un paquet exporte ses contextes sous ses propres noms. Étalez-les à côté des vôtres : tous sont enregistrés, et les actions de tous répondent.

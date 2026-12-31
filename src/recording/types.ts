@@ -5,6 +5,7 @@
  */
 
 import {
+  readRecordings,
   isAxis2D,
   isFiniteNumber,
   isInteger,
@@ -13,6 +14,9 @@ import {
   isString,
   valueMistake,
 } from "./values.js";
+
+// Set by `gwen()`. No define (the config load, tests, a plain bundler) means on.
+const DEV = typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true;
 
 // ─── Change value ────────────────────────────────────────────────────────────
 
@@ -121,20 +125,23 @@ export namespace InputRecording {
       return { player, actionIndex, value, ...(isJustTriggered === true && { isJustTriggered }) };
     };
 
-    return {
+    const recording: InputRecording = {
       version,
       frameCount,
       targetFps,
       playerCount,
       actionNames,
-      frames: frames.map((frame, fi) => {
+      // `Array.from` gives a hole of a list too, and `map` skips it.
+      frames: Array.from(frames, (frame, fi) => {
         if (!isRecord(frame)) return fail(`frame[${fi}] must be an object`);
         const { index, changes } = frame;
         if (!isFiniteNumber(index)) return fail(`frame[${fi}].index must be a number, and finite`);
         if (!isList(changes)) return fail(`frame[${fi}].changes must be an array`);
-        return { index, changes: changes.map((change, ci) => readChange(change, fi, ci)) };
+        return { index, changes: Array.from(changes, (change, ci) => readChange(change, fi, ci)) };
       }),
     };
+    if (DEV) readRecordings.add(recording);
+    return recording;
   }
 
   /**

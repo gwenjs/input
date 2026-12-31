@@ -1,5 +1,6 @@
 import type { BindingEntry, BindingSource, CompositeSource, MouseDeltaSource } from "./binding.js";
 import type { ActionType } from "../types.js";
+import { shown, typeName } from "./received.js";
 
 // Set by `gwen()`. No define (the config load, tests, a plain bundler) means on.
 const DEV = typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true;
@@ -61,7 +62,29 @@ function kindOf(source: BindingSource): string | number | undefined {
 const axisOf = (source: BindingSource): unknown =>
   typeof source === "object" && source !== null && "axis" in source ? source.axis : undefined;
 
-const typeName = (value: unknown): string => (value === null ? "null" : typeof value);
+/**
+ * What is wrong with a field of an object source: each one is a text, a number or a boolean. JSON can
+ * fail on another value, and then no key is saved. A key of a composite can be a virtual button too,
+ * from JavaScript.
+ */
+function brokenField(
+  source: object,
+  kind: string,
+): { expected: string; received: string } | undefined {
+  const fields: [string, unknown][] = Object.entries(source);
+  for (const [field, value] of fields) {
+    if (value === null || ["string", "number", "boolean", "undefined"].includes(typeof value))
+      continue;
+    if (kind.startsWith("composite") && typeof value === "object" && "_type" in value) {
+      const part = value._type;
+      if (typeof part === "string" && !part.startsWith("composite") && !brokenField(value, part))
+        continue;
+    }
+    const expected = `a text or a number for "${field}" of the source "${kind}"`;
+    return { expected, received: typeName(value) };
+  }
+  return undefined;
+}
 
 /** What is wrong with a source that no frame can read. */
 function brokenSource(source: BindingSource): { expected: string; received: string } | undefined {
@@ -72,7 +95,8 @@ function brokenSource(source: BindingSource): { expected: string; received: stri
       received: typeName(source),
     };
   const axis = kind === "virtual:joystick" ? axisOf(source) : undefined;
-  if (axis === undefined || axis === "x" || axis === "y") return undefined;
+  if (axis === undefined || axis === "x" || axis === "y")
+    return typeof source === "object" ? brokenField(source, String(kind)) : undefined;
   return {
     expected: 'an axis "x" or "y" for VirtualJoystick()',
     received: typeof axis === "string" ? JSON.stringify(axis) : typeName(axis),
@@ -100,14 +124,13 @@ const STICK = "bind GamepadStick.Left or GamepadStick.Right";
 function nameAndFix({ action, source }: BindingEntry): { name: string; fix: string } {
   const kind = kindOf(source);
   if (kind === undefined) {
-    const name = JSON.stringify(source) ?? typeof source;
-    return { name, fix: action.type === "axis1d" ? LEFT : STICK };
+    return { name: shown(source), fix: action.type === "axis1d" ? LEFT : STICK };
   }
   if (typeof kind === "number") return { name: `gamepad button ${kind}`, fix: STICK };
   if (kind === "virtual:joystick" && typeof source === "object") {
-    const id = JSON.stringify("id" in source ? source.id : undefined) ?? "id";
+    const id = "id" in source ? shown(source.id) : "id";
     const axis = axisOf(source);
-    const given = axis === undefined ? "" : `, { axis: ${JSON.stringify(axis)} }`;
+    const given = axis === undefined ? "" : `, { axis: ${shown(axis)} }`;
     const fix = action.type === "axis1d" ? `, { axis: "x" }) or { axis: "y" }` : ")";
     return { name: `VirtualJoystick(${id}${given})`, fix: `bind VirtualJoystick(${id}${fix}` };
   }

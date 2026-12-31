@@ -1,5 +1,8 @@
 // The checks of a recording file and of its values. Not exported by the package.
 
+/** Dev builds: what `InputRecording.fromJSON()` made. The check of the options does not read it again. */
+export const readRecordings = /* @__PURE__ */ new WeakSet<object>();
+
 /** `true` for a number that is neither `NaN` nor infinite. */
 export function isFiniteNumber(value: unknown): value is number {
   return Number.isFinite(value);

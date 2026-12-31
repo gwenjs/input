@@ -53,8 +53,8 @@ function give(player: PlayerInput, slot: number): void {
     player._interactionPipelines.delete(entry);
     player._processorPipelines.delete(entry);
     if (entry.action.type !== "button") continue;
+    // The keys of a composite wait one by one. Then nothing of it is down.
     holdParts(player, entry);
-    // What is down and is no key of a composite: all waits.
     if (sourceDown(player, entry)) (player._locked ??= new Set()).add(entry);
   }
 }

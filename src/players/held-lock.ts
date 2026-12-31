@@ -1,7 +1,8 @@
 /**
  * A button that is held when the player changes what reads it is not a press of what comes next: its
  * binding reads idle until its source is released once. For a context that opens (#98), in any
- * game, and for a scene change (`scene-input.ts`). Axis actions are never locked.
+ * game, and for a scene change (`scene-input.ts`). The keys of a composite wait one by one:
+ * `held-parts.ts`. Axis actions are never locked.
  */
 import type { BindingEntry } from "../contexts/binding.js";
 import { isComposite } from "../contexts/inputs.js";
@@ -9,7 +10,8 @@ import { ProcessorPipeline, type RawValue } from "../processors/pipeline.js";
 import { chordHeld } from "./binding-resolver.js";
 import type { PlayerInput } from "./player-input.js";
 import { readContexts } from "./read-contexts.js";
-import { lockChosen, pressedAgain } from "./rebind-lock.js";
+import { holdParts } from "./held-parts.js";
+import { isNewPress, lockChosen } from "./rebind-lock.js";
 import { valueLeft } from "./taken.js";
 
 /** Keeps nothing: it reads with no `Smooth`. */
@@ -94,6 +96,15 @@ export function goOn(player: PlayerInput, name: string): void {
   }
 }
 
+/** What is down is no press of `entry` until it is released once. An axis waits for no stick. */
+export function lockHeld(player: PlayerInput, entry: BindingEntry): void {
+  const isButton = entry.action.type === "button";
+  if (isButton && isComposite(entry.source)) return void holdParts(player, entry, true);
+  // Keys and buttons, with the press that waits for a frame. Then a source with a value.
+  lockChosen(player._chosen, entry, player._devices, player._deviceAssignment.slot);
+  if (isButton && sourceDown(player, entry)) (player._locked ??= new Set()).add(entry);
+}
+
 /**
  * The context `name` opens. Its button actions start at rest: no edge is left from the last time it
  * was open, and what is down now, seen by a frame or not, is no press until it is released once.
@@ -102,7 +113,6 @@ export function goOn(player: PlayerInput, name: string): void {
  */
 export function openAtRest(player: PlayerInput, name: string, keep: boolean): void {
   const slot = player._deviceAssignment.slot;
-  const locked = (player._locked ??= new Set());
   smoothFromRest(player, name, keep);
   for (const entry of opened(player, name)) {
     if (entry.action.type !== "button") continue;
@@ -112,10 +122,7 @@ export function openAtRest(player: PlayerInput, name: string, keep: boolean): vo
       continue;
     }
     interactions?.rest();
-    if (keep) continue;
-    // A key or a button, with the press that waits for a frame. Then what is down with a value.
-    lockChosen(player._chosen, entry, player._devices, slot);
-    if (sourceDown(player, entry)) locked.add(entry);
+    if (!keep) lockHeld(player, entry);
   }
 }
 
@@ -126,12 +133,7 @@ export function openAtRest(player: PlayerInput, name: string, keep: boolean): vo
 export function endHeldLocks(player: PlayerInput): void {
   const locked = player._locked;
   if (locked === undefined || locked.size === 0) return;
-  for (const entry of locked) {
-    const again = pressedAgain(player, entry);
-    if (!again && sourceDown(player, entry)) continue;
-    locked.delete(entry);
-    // The keys of a composite are up: a short press of this frame can be from before that (#158).
-    if (!again && isComposite(entry.source) && !player._chosen.has(entry))
-      player._chosen.set(entry, "over");
-  }
+  for (const entry of locked)
+    if (isNewPress(entry.source, player._devices) || !sourceDown(player, entry))
+      locked.delete(entry);
 }

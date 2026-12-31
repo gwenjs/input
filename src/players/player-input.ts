@@ -21,18 +21,12 @@ import {
   type DeviceType,
 } from "./binding-resolver.js";
 import type { BindingImportIssue, BindingsSnapshot } from "./bindings-snapshot.js";
-import {
-  bindingsOf,
-  changesSince,
-  lockHeld,
-  settleBindings,
-  type Changed,
-} from "./changed-bindings.js";
+import { bindingsOf, changesSince, settleBindings, type Changed } from "./changed-bindings.js";
 import { changedBetween } from "./composite-press.js";
 import { type FramePlan, planOf } from "./frame-plan.js";
 import { FrameStates } from "./frame-states.js";
 import type { GamepadOwners } from "./gamepad-owner.js";
-import { endHeldLocks, isPress, openAtRest } from "./held-lock.js";
+import { endHeldLocks, isPress, lockHeld, openAtRest } from "./held-lock.js";
 import { endHeldParts, type HeldParts } from "./held-parts.js";
 import { readContexts } from "./read-contexts.js";
 import { endLocks, type RebindLocks } from "./rebind-lock.js";
@@ -217,6 +211,12 @@ export class PlayerInput {
    */
   declare _parts: Map<BindingEntry, HeldParts> | undefined;
 
+  /** @internal The keys that the last frame counted, once a context changes: see `taken.ts`. */
+  declare _counted: Map<BindingEntry, readonly string[]> | undefined;
+
+  /** @internal The last frame was cut by `captureNextInput()`: it read no binding. */
+  declare _cut: boolean;
+
   /**
    * Who keeps each context active (scene scopes, or global). Written by `scene-input.ts`.
    * Declared only, like `_locked`.
@@ -381,6 +381,7 @@ export class PlayerInput {
     endLocks(this);
     endHeldLocks(this);
     endHeldParts(this);
+    this._cut = true;
 
     // Tick captureNextInput timeout and scan for first just-pressed input
     if (this._captureResolve !== null) {
@@ -445,6 +446,8 @@ export class PlayerInput {
       else if (ref.type === "axis1d") this._evaluateAxis1DBindings(ref, bindings);
       else this._evaluateAxis2DBindings(ref, bindings);
     }
+    this._counted = undefined;
+    this._cut = false;
   }
 
   /**
@@ -863,16 +866,11 @@ export class PlayerInput {
       if (chosen) rawPressed = both = false;
 
       // Locked at a scene change, or when its context opened: "not pressed" until released once.
-      const locked = this._locked?.has(entry) ? this._locked : undefined;
+      const locked = this._locked?.has(entry);
       // `Smooth` starts from 0 when the lock ends: nothing is left of what was held.
       if (chosen || locked) pp.rest();
-      if (locked) {
-        // A release in this frame ends the lock, even when the key is down again. A key that a menu
-        // takes reads at rest here, and keeps its lock: `endHeldLocks` sees when it is up. It also
-        // sees when the keys of a composite are: a short press of one does not wake the others.
-        if (both && !isComposite(entry.source)) locked.delete(entry);
-        else rawPressed = both = false;
-      }
+      // `endHeldLocks` ended it, if the source was let go: under a menu that takes the key too.
+      if (locked) rawPressed = false;
 
       let result: InteractionResult;
       if (both) {

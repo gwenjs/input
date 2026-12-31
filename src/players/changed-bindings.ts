@@ -4,10 +4,9 @@
  * `rebind()`. A binding that keeps its source goes on, though its object is another one.
  */
 import type { BindingEntry } from "../contexts/binding.js";
-import { sourceDown } from "./held-lock.js";
+import { lockHeld } from "./held-lock.js";
 import type { PlayerInput } from "./player-input.js";
 import { readContexts } from "./read-contexts.js";
-import { lockChosen } from "./rebind-lock.js";
 
 /** A binding with its context. */
 type Placed = readonly [context: string, entry: BindingEntry];
@@ -53,15 +52,6 @@ export function changesSince(player: PlayerInput, before: readonly Placed[]): Ch
     const last = before[place];
     return last && isSame(last[1], entry) ? [] : [[entry.action.name, number]];
   });
-}
-
-/** What is down is no press of `entry` until it is released once. An axis waits for no stick. */
-export function lockHeld(player: PlayerInput, entry: BindingEntry): void {
-  const { slot } = player._deviceAssignment;
-  // Keys and buttons, with the press that waits for a frame. Then a source with a value.
-  lockChosen(player._chosen, entry, player._devices, slot);
-  if (entry.action.type === "button" && sourceDown(player, entry))
-    (player._locked ??= new Set()).add(entry);
 }
 
 /** What is kept for each binding: a `Map` or a `WeakMap`. */

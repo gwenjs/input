@@ -1876,7 +1876,9 @@ describe("PlayerInput.importBindings — snapshot validation", () => {
       // @ts-expect-error -- the game reads it from a file
       overrides: [{ actionId: "Jump", context: "game", bindingIndex: 0, newBinding: null }],
     });
-    expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("malformed override"));
+    expect(log.warn).toHaveBeenCalledWith(
+      expect.stringContaining('action "Jump" in context "game"'),
+    );
   });
 
   it("applies valid overrides normally", () => {

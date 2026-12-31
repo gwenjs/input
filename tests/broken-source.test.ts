@@ -112,8 +112,8 @@ describe("#113 a source that no frame can read", () => {
     expect(await read(Keys.Space, Keys.F, Keys.D)).toEqual([true, true, 1]);
   });
 
-  // What a file can hold: no function, and no `undefined`.
-  const saved = wrong.filter(([, given]) => typeof given === "object" || given === true);
+  // What a file can hold: no function. An `undefined` is an entry that has no `newBinding`.
+  const saved = wrong.filter(([, given]) => typeof given !== "function");
   it.each(saved)("in one entry of a file, leaves the others alive: %s", async (_, given) => {
     const { player, read } = await game();
     const entry = (action: string, newBinding: unknown) => ({
@@ -129,7 +129,8 @@ describe("#113 a source that no frame can read", () => {
     expect(await read(Keys.Space, Keys.Q, Keys.D)).toEqual([true, true, 1]);
     expect(await read(Keys.F)).toEqual([false, false, 0]);
     expect(player.exportBindings().overrides).toEqual([entry("Fire", Keys.Q)]);
-    expect(warned()).toContain("importBindings — ");
+    // The console of the player says which key was left out.
+    expect(warned()).toMatch(/importBindings — .*"Jump" in context "play"/);
   });
 });
 

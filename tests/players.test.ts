@@ -1448,9 +1448,8 @@ describe("PlayerInput - AllOf with gamepad button and _getButtonValue", () => {
   it('AllOf with gamepad button number key (covers typeof k === "number" branch)', () => {
     const { player, context, devices } = makePlayer();
     const action = defineAction("comboMove", { type: "button" });
-    // AllOf with a gamepad button number (0) — just need to exercise the typeof k === 'number' branch
-    // We'll test the case where the gamepad button is NOT pressed (AllOf fails) to cover the branch
-    const binding = bind(action, "Space", { interactions: [AllOf("Space")] });
+    // The gamepad button 0 is a key of the chord, and it is NOT pressed.
+    const binding = bind(action, "Space", { interactions: [{ _type: "allof", keys: [0] }] });
     const def = defineInputContext("gameplay", { priority: 10, bindings: [binding] });
 
     context.register(def);

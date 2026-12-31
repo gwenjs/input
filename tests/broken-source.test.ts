@@ -137,6 +137,17 @@ describe("#113 a source that no frame can read", () => {
   });
 });
 
+it("#113 an entry of an action that the game does not have is named with its place", async () => {
+  const { player } = await game();
+  const entry = { context: "play", bindingIndex: 0, newBinding: Keys.Q };
+  const overrides = [
+    { ...entry, actionId: "Fire" },
+    { ...entry, actionId: "" },
+  ];
+  player.importBindings({ version: 2, player: 0, overrides });
+  expect(warned()).toContain('entry 1: unknown action "" in context "play", skipping');
+});
+
 it("#113 a file with a wrong entry, given at the start: the rest applies", async () => {
   const at = { context: "play", bindingIndex: 0 };
   const overrides = [

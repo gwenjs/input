@@ -95,7 +95,9 @@ Les contextes sont déclarés une fois, par nom, dans `input({ contexts })` de `
 
 ```ts
 // gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
 import input from '@gwenjs/input/module'
+import { CutsceneContext, GameplayContext, MenuContext } from './src/contexts'
 
 export default defineConfig({
   modules: [

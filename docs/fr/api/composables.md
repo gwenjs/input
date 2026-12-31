@@ -243,12 +243,13 @@ Crée un élément par joueur en appelant `factory(playerIndex)` pour chaque ind
 | `factory` | `(playerIndex: number) => T` | Appelée une fois par slot joueur. |
 
 ```ts
+// src/scenes/level.ts
+import { defineScene, useSystem } from '@gwenjs/core/scene'
 import { forPlayers } from '@gwenjs/input'
+import { CameraSystem, MovementSystem } from '../systems'
 
-export default defineConfig({
-  systems: [
-    ...forPlayers(2, (i) => movementSystem(i)),
-    ...forPlayers(2, (i) => cameraSystem(i)),
-  ],
+export const Level = defineScene('Level', () => {
+  for (const system of forPlayers(2, MovementSystem)) useSystem(system)
+  for (const system of forPlayers(2, CameraSystem)) useSystem(system)
 })
 ```

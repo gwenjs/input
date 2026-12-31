@@ -58,6 +58,7 @@ const DEFAULTS: InputPluginConfig = {};
  * ### Usage — module system (recommended)
  * ```typescript
  * // gwen.config.ts
+ * import { defineConfig } from '@gwenjs/app'
  * import input from '@gwenjs/input/module'
  *
  * export default defineConfig({

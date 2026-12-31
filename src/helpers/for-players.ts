@@ -11,14 +11,14 @@
  *
  * @example
  * ```typescript
+ * // src/scenes/level.ts
+ * import { defineScene, useSystem } from '@gwenjs/core/scene'
  * import { forPlayers } from '@gwenjs/input'
+ * import { MovementSystem } from '../systems'
  *
- * // Register a movement system for each of 2 players
- * defineConfig({
- *   systems: [
- *     ...forPlayers(2, movementSystem),
- *     ...forPlayers(2, cameraSystem),
- *   ],
+ * // One movement system for each of 2 players
+ * export const Level = defineScene('Level', () => {
+ *   for (const system of forPlayers(2, MovementSystem)) useSystem(system)
  * })
  * ```
  */

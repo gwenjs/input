@@ -44,7 +44,7 @@ import { createEngine } from '@gwenjs/core'
 import { InputPlugin } from '@gwenjs/input'
 import '@gwenjs/input/augment'
 
-const engine = createEngine({ ... })
+const engine = await createEngine({ ... })
 await engine.use(InputPlugin({ players: 1 }))
 ```
 
@@ -57,6 +57,7 @@ await engine.use(InputPlugin({ players: 1 }))
 Co-locates actions and their default bindings in a single declaration. Returns fully-typed `ActionRef<T>` values.
 
 ```typescript
+// src/actions.ts
 import { defineInputSchema, Keys, GamepadButtons, GamepadStick,
          Composite2D, DeadZone, Smooth, Scale, Hold } from '@gwenjs/input'
 
@@ -98,7 +99,7 @@ export const GameplayContext = defineInputContext('gameplay', {
 
 ```typescript
 import { usePlayer, useAction } from '@gwenjs/input'
-import { actions } from './input'
+import { actions } from '../actions'
 
 // Read an action inside onUpdate: its state is a copy of one frame,
 // a state kept from an earlier frame never changes.
@@ -120,22 +121,24 @@ onUpdate((dt) => {
 ## Multi-Player
 
 ```typescript
+// src/scenes/level.ts, with input({ players: 2 }) in gwen.config.ts
+import { defineScene, useSystem } from '@gwenjs/core/scene'
+import { defineSystem, onUpdate } from '@gwenjs/core/system'
 import { forPlayers, usePlayer } from '@gwenjs/input'
+import { actions } from '../actions'
 
-// Create one system instance per player
-defineConfig({
-  systems: [...forPlayers(2, movementSystem)],
+const MovementSystem = defineSystem((playerIndex: number) => {
+  const player = usePlayer(playerIndex)
+  onUpdate(() => {
+    const move = player.action(actions.Move)
+    // ...
+  })
 })
 
-function movementSystem(playerIndex: number) {
-  return defineSystem(() => {
-    const player = usePlayer(playerIndex)
-    onUpdate(() => {
-      const move = player.action(actions.Move)
-      // ...
-    })
-  })
-}
+// One system per player
+export const Level = defineScene('Level', () => {
+  for (const system of forPlayers(2, MovementSystem)) useSystem(system)
+})
 ```
 
 ---

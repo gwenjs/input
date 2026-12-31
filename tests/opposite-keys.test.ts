@@ -1,0 +1,317 @@
+/**
+ * Ticket #138: two opposite keys are held, they give 0, and a menu takes one of them. The other one
+ * is no press before it is released once. Real engine, real input plugin and DOM events.
+ */
+import { createRealEngine, startScenes, type RealEngineHandle } from "@gwenjs/core/testing";
+import { afterEach, describe, expect, it } from "vitest";
+import { defineScene, useScenes } from "#gwen/scene";
+import {
+  AllOf,
+  bind,
+  ChordedWith,
+  Composite,
+  Composite2D,
+  defineAction,
+  defineInputContext,
+  GamepadStick,
+  InputPlugin,
+  Keys,
+  MouseButton,
+  Press,
+  Release,
+  Smooth,
+  Tap,
+  Toggle,
+} from "../src/index.js";
+import type { BindingEntry, InputPluginConfig, PlayerInput } from "../src/index.js";
+import { readButton } from "./fixtures/levels-world.js";
+import { makePad } from "./fixtures/pad.js";
+
+const jump = defineAction("OkJump", { type: "button" });
+const walk = defineAction("OkWalk", { type: "axis1d" });
+const ok = defineAction("OkOk", { type: "button" });
+const mod = defineAction("OkMod", { type: "button" });
+const sides = Composite({ negative: Keys.A, positive: Keys.D });
+const wasd = Composite2D({ up: Keys.W, down: Keys.S, left: Keys.A, right: Keys.D });
+const onA = bind(ok, Keys.A);
+const onK = bind(ok, Keys.K);
+const withCtrl = bind(ok, Keys.A, { interactions: [AllOf(Keys.ControlLeft)] });
+
+const opened: RealEngineHandle[] = [];
+afterEach(async () => {
+  Object.defineProperty(navigator, "getGamepads", { value: () => [], configurable: true });
+  for (const handle of opened.splice(0)) await handle.dispose();
+});
+
+interface Game {
+  /** Two menus of a higher priority have it: `m` opens the first one, `n` the second one. */
+  menu?: BindingEntry;
+  /** The contexts that are open at the start. */
+  active?: readonly string[];
+  /** For a game with scenes. */
+  lock?: InputPluginConfig["lockHeldOnSceneChange"];
+}
+
+/** Goes down with its small letter, and up with its capital. */
+const codes: Record<string, string> = {
+  a: Keys.A,
+  d: Keys.D,
+  w: Keys.W,
+  s: Keys.S,
+  h: Keys.ShiftLeft,
+  c: Keys.ControlLeft,
+};
+
+/**
+ * Plays `script` with `Jump` on `entry`. A letter of `codes` is a key, `l` and `r` are two buttons of
+ * the mouse, `x` and `y` two of the gamepad. `g`, `m` and `n` open a context, their capital closes
+ * it. `p` pushes the stick. `1` goes to a scene that opens the menu, `2` to one that opens nothing.
+ * `!` calls `act`. Gives what `Jump` reads in each frame, a `.`: pressed, just triggered, just
+ * released, and `>` when `Walk` is 1.
+ */
+async function play(
+  entry: BindingEntry,
+  script: string,
+  { menu = onA, active = ["game"], lock }: Game = {},
+  act: (player: PlayerInput) => unknown = () => {},
+): Promise<string> {
+  const pad = makePad();
+  Object.defineProperty(navigator, "getGamepads", { value: () => [pad], configurable: true });
+  const scenes = lock !== undefined;
+  const size = { variant: "light", maxEntities: 64 } as const;
+  const handle = await createRealEngine(scenes ? { ...size, scenes } : size);
+  opened.push(handle);
+  const { engine } = handle;
+  const eventTarget = new EventTarget();
+  const bindings = [entry, bind(walk, sides)];
+  const contexts = {
+    game: defineInputContext("game", { priority: 0, bindings }),
+    menu: defineInputContext("menu", {
+      priority: 10,
+      bindings: [menu, bind(mod, Keys.ShiftLeft)],
+    }),
+    menu2: defineInputContext("menu2", { priority: 10, bindings: [{ ...menu }] }),
+  };
+  await engine.use(
+    InputPlugin({
+      contexts,
+      defaultActiveContexts: [...active],
+      eventTarget,
+      ...(scenes ? { lockHeldOnSceneChange: lock } : {}),
+    }),
+  );
+  await engine.startExternal();
+  const player = engine.inject("input").player(0);
+  const names: Record<string, string> = { g: "game", m: "menu", n: "menu2" };
+  const goTo: Record<string, () => Promise<unknown>> = {};
+  if (scenes) {
+    const name = `Ok${opened.length}`;
+    const first = defineScene(`${name}First`, () => {});
+    const opens = defineScene(`${name}Menu`, () => player.activateContext("menu"));
+    const next = defineScene(`${name}Next`, () => {});
+    await startScenes(
+      engine,
+      (r) => [first, opens, next].forEach((scene) => r.register(scene)),
+      first.sceneName,
+    );
+    const stack = engine.run(() => useScenes());
+    goTo["1"] = () => stack.replace(opens.sceneName);
+    goTo["2"] = () => stack.replace(next.sceneName);
+  }
+  const seen: string[] = [];
+  for (const step of script) {
+    const small = step.toLowerCase();
+    const down = step === small;
+    if (small === "x" || small === "y")
+      pad.buttons[small === "x" ? 14 : 15] = { pressed: down, touched: down, value: Number(down) };
+    else if (step === ".") {
+      await engine.advance(1 / 60);
+      // The axis reads its value at once.
+      seen.push(readButton(player, jump) + (player.action(walk).value === 1 ? ">" : ""));
+    } else if (step === "p") pad.axes[0] = 1;
+    else if (step === "!") act(player);
+    else if (goTo[step]) await goTo[step]();
+    else if (names[small])
+      player[down ? "activateContext" : "deactivateContext"](names[small] ?? "");
+    else if (small === "l" || small === "r") {
+      const button = small === "l" ? 0 : 2;
+      eventTarget.dispatchEvent(new MouseEvent(down ? "mousedown" : "mouseup", { button }));
+    } else {
+      const event = new KeyboardEvent(down ? "keydown" : "keyup", { code: codes[small] ?? "" });
+      eventTarget.dispatchEvent(event);
+    }
+  }
+  return seen.join(" ");
+}
+
+const file = {
+  version: 2 as const,
+  player: 0,
+  overrides: [{ actionId: "OkOk", context: "menu", bindingIndex: 0, newBinding: Keys.A }],
+};
+const both = ["game", "menu"];
+/** How the menu gets the key A: `!`, once before the keys go down, then with the keys held. */
+const ways: [string, Game, (player: PlayerInput, held: boolean) => unknown][] = [
+  ["the menu opens", {}, (p, held) => held && p.activateContext("menu")],
+  ["rebind()", { menu: onK, active: both }, (p, held) => held && p.rebind(ok, 0, Keys.A)],
+  [
+    "resetBindings()",
+    { menu: onA, active: both },
+    (p, held) => (held ? p.resetBindings() : p.rebind(ok, 0, Keys.K)),
+  ],
+  ["importBindings()", { menu: onK, active: both }, (p, held) => held && p.importBindings(file)],
+];
+
+describe.each(ways)("#138 a menu takes A by %s", (_, game, take) => {
+  /** `take` before the first frame, then again at the second `!`. */
+  const run = (entry: BindingEntry, script: string): Promise<string> => {
+    let held = false;
+    return play(entry, `!${script}`, game, (player) => {
+      take(player, held);
+      held = true;
+    });
+  };
+
+  it.each([
+    ["A and D", sides],
+    ["W, A, S and D", wasd],
+  ])("with A and D held, D waits for its release, on a composite of %s", async (_name, source) => {
+    // A is still down, and it is the key of the menu.
+    const read = await run(bind(jump, source), "ad..!..D.d..");
+    expect(read).toBe("--- --- ---> ---> --- PJ-> P-->");
+  });
+
+  it("with D held alone, the action goes on, and with A held too it waits", async () => {
+    const read = [await run(bind(jump, sides), "d.!a.D.d."), await run(bind(jump, sides), "ad.!.")];
+    expect(read).toEqual(["PJ-> P--> --R PJ->", "--- --->"]);
+  });
+});
+
+describe("#138 a menu takes one of two opposite keys", () => {
+  const onSides = bind(jump, sides);
+
+  it("only while Ctrl is held: D waits if it was held with A", async () => {
+    const read: string[] = [];
+    // A and D held, D alone, D and then A, A and then D, both in the frame of Ctrl.
+    for (const script of ["ad.c..D.d.", "d.c..D.d.", "d.ac..", "a.dc..", ".adc.."])
+      read.push(await play(onSides, script, { menu: withCtrl, active: both }));
+    expect(read).toEqual([
+      "--- ---> ---> --- PJ->",
+      "PJ-> P--> P--> --R PJ->",
+      "PJ-> P--> P-->",
+      "PJ- P--> P-->",
+      "--- PJ-> P-->",
+    ]);
+  });
+
+  it("while a `ChordedWith` of the menu is met, or in the frame where the menu opens", async () => {
+    const chorded = bind(ok, Keys.A, { interactions: [ChordedWith(mod, "isPressed")] });
+    const read = [
+      await play(onSides, "ad.h...D.d.", { menu: chorded, active: both }),
+      await play(onSides, "ad.mc..D.d.", { menu: withCtrl }),
+    ];
+    expect(read).toEqual(["--- ---> ---> ---> --- PJ->", "--- ---> ---> --- PJ->"]);
+  });
+
+  it("D waits when the menu takes A, and W does not when S is let go in that frame", async () => {
+    const read = [await play(bind(jump, wasd), "ad.m.."), await play(bind(jump, wasd), "ws.mS..")];
+    expect(read).toEqual(["--- ---> --->", "--- PJ- P--"]);
+  });
+
+  it("D acts after its release, with W and S held too", async () => {
+    expect(await play(bind(jump, wasd), "adws.m..D.d.")).toBe("--- ---> ---> --- PJ->");
+  });
+
+  it("with an `AllOf` of the game: D waits if it was held with A, and not when it was alone", async () => {
+    const chord = bind(jump, sides, { interactions: [AllOf(Keys.ControlLeft)] });
+    const read = [await play(chord, "adc.m.."), await play(chord, "d.m.M.c.")];
+    expect(read).toEqual(["--- ---> --->", "---> ---> ---> PJ->"]);
+  });
+
+  it("the menu closes with both keys down: nothing starts before a release", async () => {
+    expect(await play(onSides, "ad.m.M.A..D.d.")).toBe("--- ---> --- ---> ---> --- PJ->");
+  });
+
+  it("the menu closes and opens again: D acts after its release, with A held", async () => {
+    expect(await play(onSides, "ad.m.M.m.D.d.")).toBe("--- ---> --- ---> --- PJ->");
+  });
+
+  it("another menu takes its place at once: D waits, or goes on and starts nothing", async () => {
+    const read = [await play(onSides, "ad.m.Mn.")];
+    for (const interaction of [Press(), Tap(), Release()])
+      read.push(await play(bind(jump, sides, { interactions: [interaction] }), "md.a.Mn.."));
+    expect(read).toEqual([
+      "--- ---> --->",
+      "PJ-> P--> P--> P-->",
+      "---> ---> ---> --->",
+      "--R> ---> ---> --->",
+    ]);
+  });
+
+  it("D let go and pressed again between two frames is a new press", async () => {
+    const read = [
+      await play(onSides, "ad.m.Dd.."),
+      // W is held all the time.
+      await play(bind(jump, wasd), "wd.g.Dd..W.D.d.", { active: [] }),
+    ];
+    expect(read).toEqual(["--- ---> PJ-> P-->", "--- ---> ---> ---> ---> --- PJ->"]);
+  });
+
+  it("two buttons of the gamepad are opposite too, in a saved composite", async () => {
+    const saved = JSON.parse('{ "_type": "composite1d", "negative": 14, "positive": 15 }');
+    const read = await play(onSides, "!xy.m..M.X.Y.y.", { menu: bind(ok, 14) }, (player) =>
+      player.rebind(jump, 0, saved),
+    );
+    expect(read).toBe("--- --- --- --- --- --- PJ-");
+  });
+
+  it("two buttons of the mouse are opposite too", async () => {
+    const buttons = Composite({ negative: MouseButton.Left, positive: MouseButton.Right });
+    const menu = bind(ok, MouseButton.Left);
+    expect(await play(bind(jump, buttons), "lr.m..R.r.", { menu })).toBe("--- --- --- --- PJ-");
+  });
+});
+
+describe("#138 at a scene change", () => {
+  const smooth = bind(jump, wasd, { processors: [Smooth(0.5)] });
+  const onStick = bind(jump, GamepadStick.Left);
+
+  it("gives no second press for a key that is opposite to the one of the menu", async () => {
+    const read: string[] = [];
+    for (const entry of [bind(jump, wasd), smooth])
+      for (const script of ["ws.mw.2.", "s.mw.2."])
+        read.push(await play(entry, script, { menu: bind(ok, Keys.W), lock: true }));
+    const each = ["--- --- ---", "PJ- P-- ---"];
+    expect(read).toEqual([...each, ...each]);
+  });
+
+  it("D waits, and so does what waited before a scene opened the menu", async () => {
+    const read = [await play(bind(jump, sides), "ad.1.2..", { lock: true })];
+    // With `false`, a scene that closes the menu locks nothing: what waits is still waited for.
+    const game = { active: [], lock: false } as const;
+    for (const taken of [GamepadStick.Left, GamepadStick.LeftX])
+      read.push(await play(onStick, "p.g.1.2..", { ...game, menu: bind(ok, taken) }));
+    read.push(await play(bind(jump, sides), "ad.g.1.2.A.", { ...game, menu: bind(ok, sides) }));
+    read.push(await play(bind(jump, sides), "a.g.1.2..", game));
+    const waits = "--- --- --- --- ---";
+    expect(read).toEqual(["--- ---> --- ---", waits, waits, "--- --- --- --- --->", waits]);
+  });
+
+  it("a key that goes down after it is a new press", async () => {
+    const read = [
+      await play(bind(jump, sides), "ad.m2.", { lock: true }),
+      await play(bind(jump, sides), "a.m.2d..", { lock: true }),
+    ];
+    expect(read).toEqual(["--- --->", "PJ- --R PJ-> P-->"]);
+  });
+
+  it("the action that a menu ends in that frame gives no release, and its `Toggle` is off", async () => {
+    const toggle = bind(jump, sides, { interactions: [Toggle()] });
+    const read = [
+      await play(bind(jump, sides), "ad.m2.", { lock: true }),
+      await play(bind(jump, sides), "a.m2..", { lock: true }),
+      await play(toggle, "a.m.2..", { lock: true }),
+    ];
+    expect(read).toEqual(["--- --->", "PJ- --- ---", "PJ- P-- --- ---"]);
+  });
+});

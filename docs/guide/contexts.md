@@ -115,7 +115,14 @@ export default defineConfig({
 
 `defaultActiveContexts` lists which contexts are active from frame 1. If omitted, every declared context is active. A name that is not in `contexts` is a TypeScript error, and the config load fails on `defaultActiveContexts.<i>`.
 
-Write it as soon as you have more than one context. Without it, a menu of a higher priority takes its keys from the game from the first frame, with no menu on the screen.
+Write it as soon as you have more than one context. Without it, a menu of a higher priority would take its keys from the game with no menu on the screen, so it is an error. The error names the key, the action and the two contexts, and gives the line to write:
+
+```
+contexts.menu takes Enter from the action "Jump" of contexts.gameplay
+write defaultActiveContexts: ["gameplay"]
+```
+
+To keep both active from the start, write both names. The config load finds this mistake, and `InputPlugin()` in development. A production build does not look for it. While `contexts` has another mistake, this one waits: you see it once the other is fixed.
 
 The config load checks the types of the other options too: the numbers of `gyro` and `devOverlay`, the corner of `devOverlay`, and the virtual controls of `touch`. The error gives the place and what it takes: `"modules.0.gyro.smoothing" expected a number, received string`. All the mistakes are in one error. `InputPlugin()` in code gives the same error in development, for `"gyro.smoothing"`. A production build checks the players, the clock, the contexts and the bindings only.
 

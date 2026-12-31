@@ -10,6 +10,7 @@ import { plain, shown, typeName } from "../contexts/received.js";
 import { sourceMistake } from "../contexts/two-axis.js";
 import type { InputPluginConfig } from "./config.js";
 import { checkList, wrongTypes } from "./option-types.js";
+import { takenAtStart } from "./taken-at-start.js";
 
 // Set by `gwen()`. No define (the config load, tests, a plain bundler) means on.
 const DEV = typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true;
@@ -61,7 +62,14 @@ export function validateInputOptions(
   issues.push(...brokenBindings(options), ...brokenParts(options), ...mixedActions(options));
   issues.push(...wrongSources(options));
   // The developer writes these options: the config load and a dev build tell a mistake.
-  if (DEV) issues.push(...wrongTypes(options));
+  if (DEV) issues.push(...wrongTypes(options), ...wrongPriorities(options));
+  const active: unknown = options.defaultActiveContexts;
+  // A context with a mistake can hold anything: the line to write would be wrong, so it waits.
+  const wrong = issues.some(({ path }) => `${path}.`.startsWith("contexts."));
+  if (DEV && !wrong && (active === undefined || active === null)) {
+    const contexts = contextEntries(options).map(([, context]) => context);
+    issues.push(...takenAtStart(contexts.filter(isContext)));
+  }
   return issues;
 }
 
@@ -86,6 +94,17 @@ function isContext(value: unknown): value is InputContextDef {
     "bindings" in value &&
     Array.isArray(value.bindings)
   );
+}
+
+/** One issue per context whose priority is no number: it cannot be compared with the others. */
+function wrongPriorities(options: Readonly<InputPluginConfig>): GwenConfigIssue[] {
+  return contextEntries(options).flatMap(([key, context]) => {
+    if (!isContext(context)) return [];
+    const priority: unknown = context.priority;
+    if (typeof priority === "number" && !Number.isNaN(priority)) return [];
+    const path = `contexts.${key}.priority`;
+    return [{ path, expected: "a number", received: plain(priority), owner: "@gwenjs/input" }];
+  });
 }
 
 /** The entries of `contexts` with their key. */

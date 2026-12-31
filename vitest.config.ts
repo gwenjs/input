@@ -50,6 +50,21 @@ export default defineConfig({
           include: ['tests/*.flag-off.test.ts'],
         },
       },
+      // The same tests as `unit`, in a build with no scene code.
+      {
+        extends: true,
+        define: {
+          __GWEN_SCENES__: 'false',
+          __GWEN_SCENE_STACK__: 'false',
+          __GWEN_SCENE_KEEPALIVE__: 'false',
+        },
+        test: {
+          name: 'scenes-off',
+          environment: 'jsdom',
+          globals: false,
+          include: ['tests/rebind-press.test.ts'],
+        },
+      },
       // One project per flag: that flag alone is false.
       ...flags.map((name) => ({
         extends: true,

@@ -102,6 +102,8 @@ Replaces a specific binding for this player. Does not affect other players.
 player.rebind(Jump, 0, Keys.Z)
 ```
 
+When the key or the button of `newSource` is down, the action does not read it until it is released once. The press that chooses a control in a menu is not a press of the action, even when the menu calls `rebind()` some frames later. This applies to keys, mouse buttons, gamepad buttons and virtual buttons, in a game with or without scenes. A composite reads 0 until none of its keys is down. Get the source from `captureNextInput()`: a DOM listener of your own can run before the input plugin knows the key.
+
 ### resetBindings
 
 ```ts

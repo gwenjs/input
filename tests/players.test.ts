@@ -201,6 +201,17 @@ describe("PlayerInput", () => {
     expect(player.assignedDevice.slot).toBe(0);
   });
 
+  it("reads the gamepad of its slot after assignDevice(), with no plugin", async () => {
+    const devices = makeDevices();
+    const player = new PlayerInput(0, new InputContext(), devices, { type: "gamepad", slot: 1 });
+    Object.defineProperty(navigator, "getGamepads", { value: southDown, configurable: true });
+    player.assignDevice("gamepad", 0);
+    const promise = player.captureNextInput();
+    devices.gamepad.update();
+    player._updateFrame(10);
+    expect(await promise).toBe(0);
+  });
+
   it("exports bindings snapshot", () => {
     const { player, context } = makePlayer();
     const action = defineAction("jump", { type: "button" });

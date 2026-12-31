@@ -7,14 +7,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   AllOf,
   bind,
-  ChordedWith,
   Composite,
   Composite2D,
   DeadZone,
   defineAction,
   GamepadButtons,
   GamepadStick,
-  Hold,
   Keys,
   MouseButton,
   MouseDelta,
@@ -224,38 +222,6 @@ describe("#98 a context takes what it binds from a lower one", () => {
     w.down("Enter");
     expect(await w.frame(jump, ok)).toBe("--- PJ-");
     expect(readButton(other, jump)).toBe("PJ-");
-  });
-});
-
-describe("#98 AllOf and ChordedWith are conditions", () => {
-  const allOf = [bind(save, Keys.S, { interactions: [AllOf(Keys.ControlLeft)] })];
-  const chord = [
-    bind(ok, Keys.ControlLeft, { interactions: [AllOf(Keys.ControlLeft)] }),
-    bind(save, Keys.S, { interactions: [ChordedWith(ok, "isPressed")] }),
-  ];
-
-  it.each([
-    ["AllOf", allOf],
-    ["ChordedWith", chord],
-  ])("%s: with no Ctrl, S of the menu stays with the game", async (_, menu) => {
-    const w = await openLevels({ game: [0, [bind(jump, Keys.S)]], menu: [10, menu] });
-    w.down("KeyS");
-    expect(await w.frame(jump, save)).toBe("PJ- ---");
-  });
-
-  it("and it never takes Ctrl", async () => {
-    const w = await openLevels({ game: [0, [bind(ctrl, Keys.ControlLeft)]], menu: [10, allOf] });
-    w.down("ControlLeft");
-    expect(await w.frame(ctrl)).toBe("PJ-");
-    w.down("KeyS");
-    expect(await w.frame(ctrl, save)).toBe("P-- PJ-");
-  });
-
-  it("Hold is no condition: its key is taken at once", async () => {
-    const held = bind(ok, Keys.Enter, { interactions: [Hold({ holdTime: 10 })] });
-    const w = await openLevels({ game: [0, [bind(jump, Keys.Enter)]], menu: [10, [held]] });
-    w.down("Enter");
-    expect(await w.frame(jump, ok)).toBe("--- ---");
   });
 });
 

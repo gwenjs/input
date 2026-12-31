@@ -8,7 +8,10 @@ import { createRealEngine, startScenes, type RealEngineHandle } from "@gwenjs/co
 import { defineActor, definePrefab, useActor } from "#gwen/actor";
 import { defineScene, onEnter, useScenes, type SceneFactory } from "#gwen/scene";
 import {
+  AllOf,
   bind,
+  ChordedWith,
+  Composite,
   defineAction,
   defineInputContext,
   InputPlugin,
@@ -20,7 +23,8 @@ import { readButton } from "./fixtures/levels-world.js";
 
 const jump = defineAction("CsJump", { type: "button" });
 const ok = defineAction("CsOk", { type: "button" });
-const contexts = {
+const save = defineAction("CsSave", { type: "button" });
+const levels = {
   game: defineInputContext("game", { priority: 0, bindings: [bind(jump, Keys.Enter)] }),
   menu: defineInputContext("menu", { priority: 10, bindings: [bind(ok, Keys.Enter)] }),
 };
@@ -38,6 +42,7 @@ async function world(
   scenes: readonly SceneFactory[],
   lockHeldOnSceneChange?: Lock,
   plugins: readonly Plugin[] = [],
+  contexts: InputPluginConfig["contexts"] = levels,
 ) {
   const handle = await createRealEngine({ variant: "light", maxEntities: 64, scenes: true });
   opened.push(handle);
@@ -46,7 +51,7 @@ async function world(
   await engine.use(
     InputPlugin({
       contexts,
-      defaultActiveContexts: ["game"],
+      defaultActiveContexts: Object.keys(contexts ?? {}).filter((key) => key !== "menu"),
       eventTarget: target,
       ...(lockHeldOnSceneChange === undefined ? {} : { lockHeldOnSceneChange }),
     }),
@@ -59,8 +64,10 @@ async function world(
   return {
     input,
     scenes: engine.run(() => useScenes()),
-    enter: (down: boolean) =>
-      target.dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", { code: "Enter" })),
+    enter(down: boolean, ...codes: string[]): void {
+      for (const code of codes.length > 0 ? codes : ["Enter"])
+        target.dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", { code }));
+    },
     /** What `jump` and `ok` read in each of the next frames. */
     async frames(count: number): Promise<string[]> {
       const seen: string[] = [];
@@ -146,6 +153,44 @@ describe("#98 the key that a context gives back while it is down", () => {
     await w.scenes.push(level.sceneName);
     expect((await w.frames(2)).map((read) => read.slice(0, 3))).toEqual(["PJ-", "P--"]);
   });
+
+  it("its scene ends, and a shortcut can take another key: with false, it is a press", async () => {
+    const pair = Composite({ negative: Keys.Enter, positive: Keys.D });
+    const shortcut = bind(ok, Keys.D, { interactions: [AllOf(Keys.ControlLeft)] });
+    const menu = menuScene();
+    const level = defineScene(name(), () => {});
+    const w = await world([menu, level], false, [], {
+      ...levels,
+      game: defineInputContext("game", { priority: 0, bindings: [bind(jump, pair)] }),
+      hud: defineInputContext("hud", { priority: 5, bindings: [shortcut] }),
+    });
+    w.enter(true);
+    expect(await w.frames(1)).toEqual(["--- PJ-"]);
+    await w.scenes.replace(level.sceneName);
+    expect((await w.frames(2)).map((read) => read.slice(0, 3))).toEqual(["PJ-", "P--"]);
+  });
+
+  it.each([
+    [undefined, ["---", "---"]],
+    [false, ["PJ-", "P--"]],
+  ] as const)(
+    "the scene of Ctrl, that a shortcut names, ends: as the option (%s)",
+    async (option, seen) => {
+      const mods = [bind(ok, Keys.D)];
+      const shortcut = bind(save, Keys.Enter, { interactions: [ChordedWith(ok, "isPressed")] });
+      const menu = menuScene();
+      const level = defineScene(name(), () => {});
+      const w = await world([menu, level], option, [], {
+        ...levels,
+        hud: defineInputContext("hud", { priority: 5, bindings: [shortcut] }),
+        menu: defineInputContext("menu", { priority: 10, bindings: mods }),
+      });
+      w.enter(true, "KeyD", "Enter");
+      expect(await w.frames(1)).toEqual(["--- PJ-"]);
+      await w.scenes.replace(level.sceneName);
+      expect((await w.frames(2)).map((read) => read.slice(0, 3))).toEqual(seen);
+    },
+  );
 
   it.each([undefined, false])("closed by hand: it asks for the release (%s)", async (option) => {
     const w = await world([menuScene()], option);

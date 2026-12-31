@@ -264,9 +264,9 @@ describe("each source of the API that can drive an axis", () => {
 });
 
 describe("a source that throws", () => {
-  // The plugin catches the error, and the game goes on.
+  // Only a frame reads the factor. The plugin catches the error, and the game goes on.
   const broken = Scale(1);
-  Object.defineProperty(broken, "_type", {
+  Object.defineProperty(broken, "factor", {
     get: () => {
       throw new Error("a broken processor");
     },

@@ -86,8 +86,7 @@ describe("DeadZone processor", () => {
   it("preserves 2D vector direction above threshold", () => {
     const input = { x: 0.6, y: 0.8 }; // magnitude = 1.0
     const result = pipeline.process(input, [DeadZone(0.2)]);
-    expect((result as { x: number; y: number }).x).toBeGreaterThan(0);
-    expect((result as { x: number; y: number }).y).toBeGreaterThan(0);
+    expect(result).toEqual({ x: 0.6, y: 0.8 });
   });
 
   it("handles zero threshold", () => {
@@ -177,7 +176,7 @@ describe("InvertX processor", () => {
 
   it("preserves y component", () => {
     const result = pipeline.process({ x: 0.5, y: -0.7 }, [InvertX()]);
-    expect((result as { x: number; y: number }).y).toBe(-0.7);
+    expect(result).toEqual({ x: -0.5, y: -0.7 });
   });
 
   it("does nothing to scalar values", () => {
@@ -200,7 +199,7 @@ describe("InvertY processor", () => {
 
   it("preserves x component", () => {
     const result = pipeline.process({ x: -0.7, y: 0.5 }, [InvertY()]);
-    expect((result as { x: number; y: number }).x).toBe(-0.7);
+    expect(result).toEqual({ x: -0.7, y: -0.5 });
   });
 
   it("does nothing to scalar values", () => {
@@ -261,8 +260,7 @@ describe("Normalize processor", () => {
 
   it("normalizes 2D vector to unit length", () => {
     const result = pipeline.process({ x: 3, y: 4 }, [Normalize()]); // magnitude = 5
-    expect((result as { x: number; y: number }).x).toBeCloseTo(0.6, 3);
-    expect((result as { x: number; y: number }).y).toBeCloseTo(0.8, 3);
+    expect(result).toEqual({ x: expect.closeTo(0.6, 3), y: expect.closeTo(0.8, 3) });
   });
 
   it("handles zero vector", () => {
@@ -272,8 +270,7 @@ describe("Normalize processor", () => {
 
   it("handles vector already normalized", () => {
     const result = pipeline.process({ x: 0.6, y: 0.8 }, [Normalize()]);
-    expect((result as { x: number; y: number }).x).toBeCloseTo(0.6, 3);
-    expect((result as { x: number; y: number }).y).toBeCloseTo(0.8, 3);
+    expect(result).toEqual({ x: expect.closeTo(0.6, 3), y: expect.closeTo(0.8, 3) });
   });
 });
 
@@ -296,8 +293,7 @@ describe("Smooth processor", () => {
 
   it("smooths 2D vector components independently", () => {
     const result1 = pipeline.process({ x: 1.0, y: 1.0 }, [Smooth(0.5)]);
-    expect((result1 as { x: number; y: number }).x).toBeCloseTo(0.5, 3);
-    expect((result1 as { x: number; y: number }).y).toBeCloseTo(0.5, 3);
+    expect(result1).toEqual({ x: expect.closeTo(0.5, 3), y: expect.closeTo(0.5, 3) });
   });
 
   it("uses independent state for different processor indices", () => {
@@ -377,8 +373,7 @@ describe("Processor combinations", () => {
   it("combines invert and normalize for 2D", () => {
     // { x: 3, y: 4 } -> invert -> { x: -3, y: -4 } -> normalize -> { x: -0.6, y: -0.8 }
     const result = pipeline.process({ x: 3, y: 4 }, [Invert(), Normalize()]);
-    expect((result as { x: number; y: number }).x).toBeCloseTo(-0.6, 3);
-    expect((result as { x: number; y: number }).y).toBeCloseTo(-0.8, 3);
+    expect(result).toEqual({ x: expect.closeTo(-0.6, 3), y: expect.closeTo(-0.8, 3) });
   });
 
   it("combines swizzle and invert", () => {

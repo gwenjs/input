@@ -1,5 +1,6 @@
 import type { InputContext } from "../contexts/input-context.js";
 import type { BindingEntry, BindingSource } from "../contexts/binding.js";
+import { isComposite } from "../contexts/inputs.js";
 import { mouseButtonSource } from "../contexts/mouse-sources.js";
 import { sourceName } from "../contexts/source-name.js";
 import { brokenSource, sourceRefusal } from "../contexts/two-axis.js";
@@ -27,6 +28,7 @@ import {
   settleBindings,
   type Changed,
 } from "./changed-bindings.js";
+import { changedBetween } from "./composite-press.js";
 import { type FramePlan, planOf } from "./frame-plan.js";
 import { FrameStates } from "./frame-states.js";
 import type { GamepadOwners } from "./gamepad-owner.js";
@@ -828,7 +830,11 @@ export class PlayerInput {
       let rawPressed = isPress(processed);
 
       // The key went down and up between two frames: the binding reads both edges in this frame.
-      let both = rawValue !== undefined && pressedAndReleased(entry.source, this._devices);
+      let both =
+        rawValue !== undefined &&
+        (isComposite(entry.source)
+          ? changedBetween(this, entry, rawValue, rawPressed)
+          : pressedAndReleased(entry.source, this._devices));
 
       // AllOf: all specified keys must be held simultaneously
       for (const interaction of entry.interactions) {
@@ -839,7 +845,8 @@ export class PlayerInput {
         }
       }
 
-      const ends = endsTaken(this, entry, rawPressed);
+      // Only what the last frame read as down can end: a short press of this frame is one.
+      const ends = endsTaken(this, entry, rawPressed) && ip._canEnd;
 
       // Chosen by a press that is still down.
       const chosen = this._chosen.has(entry);
@@ -851,9 +858,10 @@ export class PlayerInput {
       if (chosen || locked) pp.rest();
       if (locked) {
         // A release in this frame ends the lock, even when the key is down again. A key that a menu
-        // takes reads at rest here, and keeps its lock: `endHeldLocks` sees when it is up.
-        if (both) locked.delete(entry);
-        else rawPressed = false;
+        // takes reads at rest here, and keeps its lock: `endHeldLocks` sees when it is up. It also
+        // sees when the keys of a composite are: a short press of one does not wake the others.
+        if (both && !isComposite(entry.source)) locked.delete(entry);
+        else rawPressed = both = false;
       }
 
       let result: InteractionResult;

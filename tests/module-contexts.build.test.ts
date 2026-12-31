@@ -8,9 +8,25 @@ import { gwen } from "@gwenjs/vite";
 import { build, type Plugin } from "vite";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
-import { InputPlugin } from "../src/index.js";
+import {
+  bind,
+  defineAction,
+  defineInputContext,
+  GamepadStick,
+  InputPlugin,
+  Keys,
+} from "../src/index.js";
 import type { InputPluginConfig, InputService } from "../src/index.js";
-import { Dash, driving, Jump, kitMenu, menu, Ok } from "./fixtures/module-contexts.js";
+import {
+  Dash,
+  driving,
+  flight,
+  gameplay,
+  Jump,
+  kitMenu,
+  menu,
+  Ok,
+} from "./fixtures/module-contexts.js";
 
 const root = path.resolve(import.meta.dirname, "..");
 const FRAME = 1 / 60;
@@ -54,7 +70,7 @@ async function declared(options: string): Promise<InputPluginConfig> {
     "package.json": `{ "name": "fixture-${seq}", "private": true, "type": "module" }\n`,
     "index.html": `<!doctype html>\n<html><body><script type="module" src="/@gwenjs/gwen-entry"></script></body></html>\n`,
     "gwen.config.ts":
-      `import input from "@gwenjs/input/module";\nimport { controls, gameplay, kitMenu, menu, vehicle } from ${fixture};\n\n` +
+      `import input from "@gwenjs/input/module";\nimport { controls, flight, gameplay, kitMenu, menu, vehicle } from ${fixture};\n\n` +
       `export default {\n  modules: [input(${options})],\n  engine: { variant: "light", maxEntities: 64 },\n};\n`,
   };
   for (const [file, text] of Object.entries(files)) {
@@ -114,6 +130,19 @@ async function loadError(options: string): Promise<string> {
   return declared(options).then(
     () => "loaded",
     (error: unknown) => (error instanceof Error ? error.message : String(error)),
+  );
+}
+
+/** The message of `engine.use(InputPlugin({ contexts }))`, `"used"` when it is accepted. */
+async function useError(contexts: unknown): Promise<string> {
+  const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
+  opened.push(handle);
+  // From JavaScript: the types refuse a list.
+  const options: InputPluginConfig = { eventTarget: new EventTarget() };
+  Object.assign(options, { contexts });
+  return handle.engine.use(InputPlugin(options)).then(
+    () => "used",
+    (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)),
   );
 }
 
@@ -236,19 +265,6 @@ describe("contexts by name in input({ contexts }) (gwenjs/input#59)", () => {
     expect(message).toContain("contexts: { menu: MenuContext }");
   });
 
-  /** The message of `engine.use(InputPlugin({ contexts }))`, `"used"` when it is accepted. */
-  async function useError(contexts: unknown): Promise<string> {
-    const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
-    opened.push(handle);
-    // From JavaScript: the types refuse a list.
-    const options: InputPluginConfig = { eventTarget: new EventTarget() };
-    Object.assign(options, { contexts });
-    return handle.engine.use(InputPlugin(options)).then(
-      () => "used",
-      (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)),
-    );
-  }
-
   it("engine.use(InputPlugin()) refuses two contexts with one name", async () => {
     const message = await useError({ menu, pause: kitMenu });
     expect(message).toContain(
@@ -265,6 +281,76 @@ describe("contexts by name in input({ contexts }) (gwenjs/input#59)", () => {
       expect(message).toContain("contexts: { menu: MenuContext }");
       expect(message).toContain("CORE:PLUGIN_OPTIONS_INVALID");
     }
+  });
+});
+
+describe("two actions of the same name and of different types (#95)", () => {
+  const refusal = (second: string, first: string, from: string, received: string) =>
+    `contexts.${second}.bindings.0" expected one type for the action "Jump", ${from} in contexts.${first}: ` +
+    `give one of them another name, such as "my-package:Jump", received ${received}`;
+
+  it("fail the config load, active or not, with both types, both contexts and what to do", async () => {
+    const active = `defaultActiveContexts: ["gameplay"]`;
+    expect(await loadError(`{ contexts: { gameplay, flight }, ${active} }`)).toContain(
+      refusal("flight", "gameplay", '"button"', '"axis1d"'),
+    );
+    expect(await loadError(`{ contexts: { flight, gameplay }, ${active} }`)).toContain(
+      refusal("gameplay", "flight", '"axis1d"', '"button"'),
+    );
+  });
+
+  it("engine.use(InputPlugin()) refuses them with CORE:PLUGIN_OPTIONS_INVALID", async () => {
+    const message = await useError({ gameplay, menu, flight });
+    expect(message).toContain(refusal("flight", "gameplay", '"button"', '"axis1d"'));
+    expect(message).toContain("CORE:PLUGIN_OPTIONS_INVALID");
+  });
+
+  it("two of them in one context are refused too, once for each type and context", async () => {
+    const axis = defineAction("Jump", { type: "axis1d" });
+    const two = defineAction("Jump", { type: "axis2d" });
+    const mixed = [bind(Jump, Keys.Space), bind(axis, Keys.W), bind(axis, Keys.Z)];
+    const other = [bind(axis, Keys.W), bind(axis, Keys.Z), bind(two, GamepadStick.Left)];
+    const message = await useError({
+      mixed: defineInputContext("mixed", { priority: 0, bindings: mixed }),
+      other: defineInputContext("other", { priority: 0, bindings: other }),
+    });
+    // Each one gives the type and the place of the first `Jump`, never those of the one before.
+    const refused = message.matchAll(/contexts\.(\w+\.bindings\.\d)" expected one type (.*?):/g);
+    const first = 'for the action "Jump", "button" in contexts.mixed';
+    expect(Array.from(refused, ([, place, text]) => [place, text])).toEqual([
+      ["mixed.bindings.1", first],
+      ["other.bindings.0", first],
+      ["other.bindings.2", first],
+    ]);
+  });
+
+  it("with one type they are one action, on the keys of the active contexts", async () => {
+    const other = defineAction("Jump", { type: "button" });
+    const bindings = [bind(other, Keys.W)];
+    const kit = defineInputContext("kit", { priority: 5, bindings });
+    const g = await game({ contexts: { gameplay, kit } });
+    const player = g.input.player(0);
+    const press = async (code: string) => {
+      g.key("keydown", code);
+      await frame(g);
+      const seen = [player.action(Jump).isPressed, player.action(other).isPressed];
+      g.key("keyup", code);
+      await frame(g);
+      return [...seen, player.action(Jump).isPressed, player.action(other).isPressed];
+    };
+    const works = [true, true, false, false];
+    expect([await press("Space"), await press("KeyW")]).toEqual([works, works]);
+    player.deactivateContext("kit");
+    const nothing = [false, false, false, false];
+    expect([await press("Space"), await press("KeyW")]).toEqual([works, nothing]);
+  });
+
+  it("fail the config load for an entry that is no binding, with its place", async () => {
+    const kit = `{ name: "kit", priority: 0, bindings: [null] }`;
+    const message = await loadError(`{ contexts: { gameplay, kit: ${kit} } }`);
+    expect(message).toContain(
+      'contexts.kit.bindings.0" expected a binding, from bind(), with an action from defineAction(), received null',
+    );
   });
 });
 

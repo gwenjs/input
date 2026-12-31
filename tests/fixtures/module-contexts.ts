@@ -25,6 +25,11 @@ export const menu = defineInputContext("menu", { priority: 10, bindings: [bind(O
 export const controls = { gameplay };
 /** The menu of a kit: another context, with the name of the menu of the game. */
 export const kitMenu = defineInputContext("menu", { priority: 5, bindings: [bind(Dash, Keys.D)] });
+/** The controls of a second kit: a `Jump` too, on an axis. */
+export const flight = defineInputContext("flight", {
+  priority: 0,
+  bindings: [bind(defineAction("Jump", { type: "axis1d" }), Keys.W)],
+});
 /** Actions and context in one declaration: a key, a source object, a source with an interaction. */
 export const { actions: driving, context: vehicle } = defineInputSchema("vehicle", {
   priority: 0,

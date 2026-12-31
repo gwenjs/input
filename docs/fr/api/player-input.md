@@ -18,7 +18,7 @@ class PlayerInput {
 activateContext(name: string): void
 ```
 
-Active un contexte d'entrée enregistré par son nom.
+Active un contexte d'entrée enregistré par son nom. Une touche ou un bouton déjà enfoncé n'est pas un appui pour ses actions bouton avant d'être relâché une fois.
 
 | Paramètre | Type | Description |
 |-----------|------|-------------|
@@ -37,7 +37,7 @@ player.activateContext('ui-pause-menu')
 deactivateContext(name: string): void
 ```
 
-Désactive un contexte d'entrée par son nom. Sans effet s'il n'est pas actif.
+Désactive un contexte d'entrée par son nom. Sans effet s'il n'est pas actif. Ses actions s'arrêtent, sans front plus tard.
 
 | Paramètre | Type | Description |
 |-----------|------|-------------|

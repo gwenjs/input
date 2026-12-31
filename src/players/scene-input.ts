@@ -11,33 +11,13 @@ import { getCurrentScope } from "@gwenjs/kit";
 import type { GwenScopeState, IGwenScope } from "@gwenjs/schema";
 import type { BindingEntry } from "../contexts/binding.js";
 import type { ButtonStateMachine } from "../devices/button-state-machine.js";
-import { chordHeld, resolveSource } from "./binding-resolver.js";
+import { rawPressed } from "./held-lock.js";
 import type { PlayerInput } from "./player-input.js";
 
 // Build flags set by `gwen:features`. No define (tests, a plain bundler) means on.
 const SCENE_STACK = typeof __GWEN_SCENE_STACK__ !== "undefined" ? __GWEN_SCENE_STACK__ : true;
 const SCENE_KEEPALIVE =
   typeof __GWEN_SCENE_KEEPALIVE__ !== "undefined" ? __GWEN_SCENE_KEEPALIVE__ : true;
-
-/**
- * True when the source of a button binding is down, after its processors and its AllOf gate.
- * The same reading as `PlayerInput._evaluateButtonBindings`, kept here so the frame path of a game
- * with no scene is unchanged.
- */
-function rawPressed(player: PlayerInput, entry: BindingEntry, slot: number): boolean {
-  const devices = player._devices;
-  const processed = player
-    ._getOrCreatePP(entry)
-    .process(resolveSource(entry.source, devices, slot), entry.processors);
-  const down =
-    typeof processed === "boolean"
-      ? processed
-      : typeof processed === "number"
-        ? processed !== 0
-        : Math.sqrt(processed.x ** 2 + processed.y ** 2) > 0;
-  if (!down) return false;
-  return entry.interactions.every((interaction) => chordHeld(interaction, devices, slot));
-}
 
 /**
  * The scene stack changed: every button binding whose source is down now (as of the last frame)
@@ -48,8 +28,6 @@ export function lockHeldActions(players: readonly PlayerInput[]): void {
   for (const player of players) {
     const slot = player._deviceAssignment.slot;
     const locked = (player._locked ??= new Set());
-    // A lock whose source went up while its context was inactive is stale.
-    for (const entry of locked) if (!rawPressed(player, entry, slot)) locked.delete(entry);
     const lock = (entry: BindingEntry): void => {
       if (entry.action.type !== "button" || !rawPressed(player, entry, slot)) return;
       locked.add(entry);
@@ -152,6 +130,15 @@ function release(player: PlayerInput, name: string, scope: IGwenScope): void {
     return;
   }
   player.deactivateContext(name);
+}
+
+/**
+ * `lockHeldOnSceneChange: false`: a context that a scene opens before `scene:enter` keeps what is
+ * held. `player._entered` has the scenes that entered; without it, every opened context locks.
+ */
+export function opensWithScene(player: PlayerInput): boolean {
+  const scene = getCurrentScope()?.scene;
+  return player._entered !== undefined && typeof scene === "string" && !player._entered.has(scene);
 }
 
 /** `deactivateContext` in a game with scenes: nobody owns `name` any more. */

@@ -22,8 +22,9 @@ import {
   type DeviceType,
 } from "./binding-resolver.js";
 import type { BindingsSnapshot } from "./bindings-snapshot.js";
+import { endHeldLocks, openAtRest, readContexts } from "./held-lock.js";
 import { endLocks, lockChosen, type RebindLocks } from "./rebind-lock.js";
-import { activateOwned, forgetOwners, type ContextOwners } from "./scene-input.js";
+import { activateOwned, forgetOwners, opensWithScene, type ContextOwners } from "./scene-input.js";
 
 // Build flags set by `gwen:features`. No define (tests, a plain bundler) means on.
 const SCENES = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;
@@ -122,8 +123,12 @@ export class PlayerInput {
   /** @internal */
   readonly _bindingOverrides = new Map<string, Map<number, BindingEntry>>();
 
-  /** Bindings made by `rebind()` whose source was down, until it is released once. */
-  private readonly _chosen: RebindLocks = new Map();
+  /**
+   * Bindings made by `rebind()`, or of a context that opened, whose source was down, until it is
+   * released once.
+   * @internal
+   */
+  readonly _chosen: RebindLocks = new Map();
 
   /** Latest button action results keyed by ActionRef.id. */
   private readonly _currentStates = new Map<string, InteractionResult>();
@@ -182,8 +187,8 @@ export class PlayerInput {
 
   /**
    * Button bindings that read "not pressed" until their source is released once. Written by
-   * `scene-input.ts` on a scene change. Declared only: no field is emitted, so a game with no
-   * scene carries nothing.
+   * `held-lock.ts` when a context opens, and by `scene-input.ts` on a scene change. Declared only:
+   * no field is emitted before the first lock.
    * @internal
    */
   declare _locked: Set<BindingEntry> | undefined;
@@ -201,6 +206,12 @@ export class PlayerInput {
    * @internal
    */
   declare _suspended: Set<string> | undefined;
+
+  /**
+   * With `lockHeldOnSceneChange: false`, the scenes that entered. Declared only, like `_locked`.
+   * @internal
+   */
+  declare _entered: ReadonlySet<string> | undefined;
 
   constructor(
     index: number,
@@ -226,6 +237,9 @@ export class PlayerInput {
    * that activated it ends, and its actions read idle while every owner is covered by a modal or
    * asleep. Called outside any scene, it stays active until `deactivateContext`.
    *
+   * A key or a button that is down when the context opens is not a press of its button actions: they
+   * read rest until it is released once. An axis action reads its value at once.
+   *
    * @param name - The context name as defined in `defineInputContext({ name })`.
    * @throws {Error} If the context was never registered.
    *
@@ -237,8 +251,11 @@ export class PlayerInput {
    */
   activateContext(name: string): void {
     try {
+      const open = readContexts(this).includes(name);
       if (SCENES) activateOwned(this, name);
       else this._context.activate(name);
+      if (!open && readContexts(this).includes(name))
+        openAtRest(this, name, SCENES ? opensWithScene(this) : false);
       this._onHookContextActivated?.(name, this._context.getPriorityOf(name) ?? 0);
     } catch (err) {
       this._log?.warn(`[@gwenjs/input] player ${this.index}: cannot activate context "${name}"`, {
@@ -249,7 +266,8 @@ export class PlayerInput {
   }
 
   /**
-   * Deactivates an input context by name. No-op if not currently active.
+   * Deactivates an input context by name. No-op if not currently active. Its actions end: they
+   * start at rest when the context opens again. What a `Toggle` turned on stays on.
    *
    * @param name - The context name to deactivate.
    *
@@ -354,8 +372,7 @@ export class PlayerInput {
 
     // Collect all unique action refs from every registered context so actions
     // defined in currently-inactive contexts resolve to safe defaults.
-    // Note: inactive context bindings are NOT evaluated — their pipeline state
-    // freezes until the context is reactivated.
+    // Note: inactive context bindings are NOT evaluated. `openAtRest` puts them back to rest.
     const allActions = new Map<string, ActionRef<ActionType>>();
     for (const ctx of this._context.getAllRegistered()) {
       for (const entry of ctx.bindings) {
@@ -369,6 +386,7 @@ export class PlayerInput {
     this._axis2dStates.clear();
 
     const slot = this._deviceAssignment.slot;
+    endHeldLocks(this);
 
     const evaluateAction = (ref: ActionRef<ActionType>, bindings: BindingEntry[]): void => {
       if (ref.type === "button") {
@@ -793,14 +811,12 @@ export class PlayerInput {
       // Chosen by a press that is still down.
       if (this._chosen.has(entry)) rawPressed = both = false;
 
-      // Locked at a scene change: reads "not pressed" until the source is released once.
-      if (SCENES) {
-        const locked = this._locked;
-        if (locked !== undefined && locked.size > 0 && locked.has(entry)) {
-          // A release in this frame ends the lock, even when the key is down again.
-          if (rawPressed && !both) rawPressed = false;
-          else locked.delete(entry);
-        }
+      // Locked at a scene change, or when its context opened: "not pressed" until released once.
+      const locked = this._locked;
+      if (locked !== undefined && locked.size > 0 && locked.has(entry)) {
+        // A release in this frame ends the lock, even when the key is down again.
+        if (rawPressed && !both) rawPressed = false;
+        else locked.delete(entry);
       }
 
       const getState = (id: string): InteractionResult | null =>

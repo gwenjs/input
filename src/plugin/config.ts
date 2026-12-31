@@ -131,7 +131,7 @@ export interface InputPluginConfig {
    *   blur clears the lock. Gamepad, touch and virtual controls are not locked. Side effects: a
    *   movement axis held through a door reads 0 until its key is pressed again; Ctrl held across
    *   the change disables Ctrl+S until Ctrl is pressed again.
-   * - `false`: nothing is locked.
+   * - `false`: nothing is locked. A context that the game opens by hand still asks for the release.
    */
   lockHeldOnSceneChange?: boolean | "actions" | "all";
   /**

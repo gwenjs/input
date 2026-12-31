@@ -55,6 +55,16 @@ player.activateContext('menu')
 player.deactivateContext('menu')
 ```
 
+### Une touche maintenue quand un contexte s'ouvre ou se ferme
+
+La touche qui ouvre ou ferme un menu agit une seule fois. Le joueur peut la garder enfoncée : elle ne fait rien dans le contexte suivant.
+
+- Quand un contexte s'ouvre, une touche ou un bouton déjà enfoncé n'est pas un appui pour ses actions bouton. Elles se lisent au repos, sans front, jusqu'à ce qu'il soit relâché une fois. La touche Entrée qui ferme le menu ne fait donc pas sauter le héros. Un `ChordedWith` sur une telle action attend aussi le nouvel appui ; `AllOf` lit la touche elle-même.
+- Quand un contexte se ferme, ses actions s'arrêtent. Une touche relâchée plus tard ne donne pas de `isJustReleased` quand le contexte s'ouvre de nouveau. Ce qu'un `Toggle` a activé reste activé.
+- Une action axe lit sa valeur tout de suite : un joueur qui tient encore D à la fermeture du menu marche de nouveau.
+
+Un contexte qu'une scène ouvre à son démarrage suit `lockHeldOnSceneChange` : avec `false`, une touche maintenue est un appui pour lui, sauf si elle attend déjà son relâchement. Une touche enfoncée à la fermeture du contexte, et enfoncée à son ouverture, continue : `isPressed`, sans nouveau `isJustTriggered`. Voir [Boutons maintenus pendant un changement de scène](./actions.md#boutons-maintenus-pendant-un-changement-de-scene). Un contexte ouvert à la main demande toujours le relâchement.
+
 ## Empilement par priorité
 
 Plusieurs contextes peuvent être actifs simultanément. Lorsque la même action est liée dans plusieurs contextes actifs, celui avec la plus haute priorité gagne. En cas d'égalité, le contexte activé le plus récemment gagne.

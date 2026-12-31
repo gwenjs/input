@@ -106,6 +106,23 @@ export class InputContext {
   }
 
   /**
+   * Returns the bindings in use of one registered context.
+   *
+   * @param overrides - What replaces a binding, by action id, then by its number.
+   */
+  getEntriesOf(
+    name: string,
+    overrides: ReadonlyMap<string, ReadonlyMap<number, BindingEntry>>,
+  ): BindingEntry[] {
+    const numbers = new Map(this._firstNumbers.get(name));
+    return (this.registered.get(name)?.bindings ?? []).map((entry) => {
+      const number = numbers.get(entry.action.id) ?? 0;
+      numbers.set(entry.action.id, number + 1);
+      return overrides.get(entry.action.id)?.get(number) ?? entry;
+    });
+  }
+
+  /**
    * Returns every binding of the action, in the order of the declared contexts, active or not.
    * The index in this list is the number of the binding: no context that opens or closes moves it.
    */

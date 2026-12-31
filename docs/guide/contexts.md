@@ -55,6 +55,16 @@ player.activateContext('menu')
 player.deactivateContext('menu')
 ```
 
+### A key held while a context opens or closes
+
+The key that opens or closes a menu acts once. The player can hold it: it does nothing in the next context.
+
+- When a context opens, a key or a button that is already down is not a press of its button actions. They read rest, with no edge, until it is released once. So Enter that closes the menu does not make the hero jump. A `ChordedWith` on such an action waits for the new press too; `AllOf` reads the key itself.
+- When a context closes, its actions end. A key released later gives no `isJustReleased` when the context opens again. What a `Toggle` turned on stays on.
+- An axis action reads its value at once: a player who still holds D when the menu closes walks again.
+
+A context that a scene opens as it starts follows `lockHeldOnSceneChange`: with `false`, a held key is a press for it, unless it already waits for its release. A key that was down when the context closed, and is down when it opens, goes on: `isPressed`, with no new `isJustTriggered`. See [Buttons held across a scene change](./actions.md#buttons-held-across-a-scene-change). A context opened by hand always asks for the release.
+
 ## Context priority stacking
 
 Multiple contexts can be active simultaneously. When the same action is bound in multiple active contexts, the context with the highest `priority` wins. On ties, the most recently activated context wins.

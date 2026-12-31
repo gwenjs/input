@@ -476,3 +476,126 @@ describe("#157 two opposite keys are held", () => {
     expect(await run("!m.xy.!.Y.y.", { menu, lock: false })).toBe("--- PJ- --- --- PJ-");
   });
 });
+
+describe("#156 the menu has A, then A and D are held, and the menu closes", () => {
+  const onSides = bind(jump, sides);
+  const onWasd = bind(jump, wasd);
+  const onTap = bind(jump, sides, { interactions: [Tap()] });
+
+  it("D holds the action, and A waits until it is released once: nothing starts", async () => {
+    const read: string[] = [];
+    for (const interaction of [Press(), Tap(), Release(), Toggle()]) {
+      const entry = bind(jump, sides, { interactions: [interaction] });
+      read.push(await play(entry, "mad..M..A.D.d.D."));
+    }
+    expect(read).toEqual([
+      "PJ-> P--> P-- P-- P--> --R PJ-> --R",
+      // The player lets D go: it is the `Tap`, or the `Release`.
+      "---> ---> --- --- ---> -J- --R> -J-",
+      "--R> ---> --- --- ---> PJ- --R> PJ-",
+      "PJ-> P--> P-- P-- P--> P-- --R> ---",
+    ]);
+    // The keys were held before the menu opened: the two wait.
+    for (const interaction of [Press(), Tap(), Release()]) {
+      const entry = bind(jump, sides, { interactions: [interaction] });
+      expect(await play(entry, "ad.m.M..A.D..")).toBe("--- ---> --- --- ---> --- ---");
+    }
+  });
+
+  it("the same for `Composite2D`, with W held, and when Ctrl gives A back in a frame", async () => {
+    const read = [
+      await play(onWasd, "mad.M.A.D.d."),
+      // W holds the action first, then D.
+      await play(onWasd, "mwad.M.W.A."),
+      await play(onSides, "cad.C.A.D.d.", { menu: withCtrl, active: both }),
+      await play(onTap, "cad.C.A.D.", { menu: withCtrl, active: both }),
+    ];
+    expect(read).toEqual([
+      "PJ-> P-- P--> --R PJ->",
+      "PJ-> P-- P-- P-->",
+      "PJ-> P-- P--> --R PJ->",
+      "---> --- ---> -J-",
+    ]);
+  });
+
+  it("Ctrl gives A back, and D waited: the two wait, as when the player closes the menu", async () => {
+    const game = { menu: withCtrl, active: both };
+    const read = [
+      await play(onSides, "ad.c.C..A.D.d.", game),
+      await play(onWasd, "adw.W.c.C..A.", game),
+      // D goes down in the frame that gives A back: a new press.
+      await play(onSides, "ca.Cd.D.", game),
+      // D alone, with Ctrl down for the menu that opens in the same frame.
+      await play(onSides, "c.dm..D.", { menu: withCtrl }),
+      await play(onSides, "c.d1..D.", { menu: withCtrl, lock: true }),
+    ];
+    expect(read).toEqual([
+      "--- ---> --- --- ---> --- PJ->",
+      "PJ- --R ---> --- --- --->",
+      "--- PJ- --R",
+      "--- PJ-> P--> --R",
+      "--- PJ-> P--> --R",
+    ]);
+  });
+
+  it("A is pressed for the menu, that closes before a frame sees it: A waits too", async () => {
+    const read = [
+      await play(onTap, "md.aM..A..D."),
+      await play(onTap, "md.aMAa.A.D."),
+      // Up again too: D goes on, and the next press of A hides it.
+      await play(onSides, "md.aAM..a."),
+      await play(onSides, "md.aMA.."),
+      // Pressed after the menu closed: it hides D, as with no menu.
+      await play(onSides, "md.aAMa.A."),
+      await play(onSides, "cd.Ca.A.", { menu: withCtrl, active: both }),
+    ];
+    expect(read).toEqual([
+      "---> --- --- ---> ---> -J-",
+      "---> --- ---> -J-",
+      "PJ-> P--> P--> --R",
+      "PJ-> P--> P-->",
+      "PJ-> --R PJ->",
+      "PJ-> --R PJ->",
+    ]);
+  });
+
+  it("with a scene change: what waits already goes on waiting", async () => {
+    const game = { lock: true, menu: bind(ok, Keys.W) };
+    const read = [
+      // D waits since the scene change. S holds the action, and W is for the menu.
+      await play(onWasd, "ad.2.A.msw.M.S.D.d.", game),
+      // The menu opens and gives nothing back: D alone waits for the scene, as with no menu.
+      await play(onWasd, "d.m2.s.", game),
+      await play(onWasd, "d.2.s.", game),
+      // The menu closes and the scene changes before a frame: A was for the menu, up or not.
+      await play(onSides, "md.aM2..A.a.", { lock: true }),
+      await play(onSides, "md.aAM2..a.", { lock: true }),
+    ];
+    expect(read).toEqual([
+      "--- --- ---> PJ-> P--> --R> --- PJ->",
+      "PJ-> ---> --->",
+      "PJ-> ---> --->",
+      "PJ-> --- --- ---> PJ-",
+      "PJ-> ---> ---> PJ-",
+    ]);
+  });
+
+  it("A alone waits: it acts when it is pressed again, and D too", async () => {
+    const read = [
+      await play(onSides, "mad.M.D.A.a."),
+      await play(onSides, "mad.M.D.d."),
+      // Another menu has A at once, or one frame later.
+      await play(onSides, "mad.Mn.."),
+      await play(onTap, "mad.M.n.."),
+      // A goes down after the menu closed: it hides D, as with no menu.
+      await play(onSides, "md.Ma.A."),
+    ];
+    expect(read).toEqual([
+      "PJ-> P-- --R --- PJ-",
+      "PJ-> P-- --R PJ-",
+      "PJ-> P--> P-->",
+      "---> --- ---> --->",
+      "PJ-> --R PJ->",
+    ]);
+  });
+});

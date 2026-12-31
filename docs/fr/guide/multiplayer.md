@@ -182,6 +182,28 @@ p2.rebind(Jump, 0, Keys.Z)
 p2.activateAccessibilityProfile('one-handed-left')
 ```
 
+### Les noms dans un menu de contrôles
+
+`getRemappableActions()` donne chaque binding avec un `displayName` à montrer au joueur :
+
+```ts
+for (const { name, bindings } of p2.getRemappableActions())
+  for (const { displayName } of bindings) addRow(name, displayName) // "Jump", "Left Shift"
+```
+
+| Source | Nom |
+|--------|-----|
+| `Keys.W`, `Keys.Digit1`, `Keys.Semicolon` | `W`, `1`, `;` |
+| `Keys.Space`, `Keys.ArrowUp`, `Keys.ShiftLeft`, `Keys.PageUp` | `Space`, `Up Arrow`, `Left Shift`, `Page Up` |
+| `Keys.Numpad0`, `Keys.NumpadAdd` | `Numpad 0`, `Numpad +` |
+| `MouseButton.Left`, `MouseWheel()` | `Left Button (Mouse)`, `Mouse Wheel` |
+| `GamepadButtons.South`, `GamepadButtons.DPadUp` | `South (Gamepad)`, `DPad Up (Gamepad)` |
+| `GamepadStick.Left`, `GamepadStick.LeftX` | `Left Stick (Gamepad)`, `Left Stick X (Gamepad)` |
+| `GyroAxis.RotationRate`, `MotionGesture.Shake()` | `Gyro Rotation Rate`, `Shake` |
+| `Composite2D({ up: Keys.W, down: Keys.S, left: Keys.A, right: Keys.D })` | `W / S / A / D` |
+
+Les noms sont en anglais. Le nom d'une touche est celui qu'elle porte sur un clavier américain. Un code est une place sur le clavier : sur un clavier français AZERTY, `Keys.W` affiche `W`, alors que la touche porte `Z`. Une touche qui n'est pas dans `Keys` affiche son code.
+
 ## Persister les bindings
 
 Utilisez `exportBindings` et `importBindings` pour sauvegarder et restaurer les réglages par joueur :

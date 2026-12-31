@@ -1,5 +1,6 @@
 import { Keys } from "../constants/keys.js";
 import type { BindingEntry } from "./binding.js";
+import { KEY_SIGNS } from "./key-signs.js";
 
 // Two functions and not two constants: a production build drops them with the check.
 
@@ -32,19 +33,9 @@ const keyNames = (): Readonly<Record<string, string>> => ({
 });
 
 /** The signs of a key, without and with Shift, on the US keyboard that names the codes. */
-const keySigns = (): readonly (readonly [signs: string, code: string])[] => [
-  [";:", Keys.Semicolon],
-  ["'\"", Keys.Quote],
-  ["`~", Keys.Backquote],
-  ["[{", Keys.BracketLeft],
-  ["]}", Keys.BracketRight],
-  ["\\|", Keys.Backslash],
-  [",<", Keys.Comma],
-  [".>", Keys.Period],
-  ["/?", Keys.Slash],
-  ["-_", Keys.Minus],
-  ["=+", Keys.Equal],
-  ...[..."!@#$%^&*()"].map((sign, i) => [sign, `Digit${(i + 1) % 10}`] as const),
+const keySigns = (): readonly (readonly [code: string, signs: string])[] => [
+  ...Object.entries(KEY_SIGNS),
+  ...[..."!@#$%^&*()"].map((sign, i) => [`Digit${(i + 1) % 10}`, sign] as const),
 ];
 
 /**
@@ -59,7 +50,7 @@ function fixFor(source: string): string | undefined {
   const single = [...source].length === 1;
   const code =
     (Object.hasOwn(names, name) ? names[name] : undefined) ??
-    (single ? keySigns().find(([signs]) => signs.includes(source))?.[1] : undefined) ??
+    (single ? keySigns().find(([, signs]) => signs.includes(source))?.[0] : undefined) ??
     codes.find((known) => [name, `key${name}`, `digit${name}`].includes(known.toLowerCase()));
   if (code !== undefined) return JSON.stringify(code);
   return single ? "a code of Keys, such as Keys.Q" : undefined;

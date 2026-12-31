@@ -154,7 +154,9 @@ bind(ToutSelectionner, Keys.A, {
 })
 ```
 
-La touche du binding (`Keys.Z`) est le déclencheur principal ; les touches passées à `AllOf` sont les modificateurs requis. Un bouton de souris marche aussi : `[AllOf(MouseButton.Right), Press()]`.
+La touche du binding (`Keys.Z`) est le déclencheur principal ; les touches passées à `AllOf` sont les modificateurs requis. Un bouton de souris marche aussi : `[AllOf(MouseButton.Right)]`.
+
+Seul, `AllOf` démarre l'action comme `Press()`. Ajoutez une autre interaction, comme `Repeat()`, pour changer cela.
 
 ---
 
@@ -181,6 +183,8 @@ bind(Parade, Keys.P, {
 |----------|------|-------------|
 | `actionRef` | `ActionRef` | L'action qui doit satisfaire `condition`. |
 | `condition` | `'isPressed' \| 'isJustTriggered'` | L'état requis de cette action. |
+
+Seul, `ChordedWith` démarre l'action comme `Press()`, comme `AllOf`.
 
 ---
 

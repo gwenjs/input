@@ -59,13 +59,17 @@ interface RepeatState {
   started: boolean;
 }
 
+/** `AllOf` and `ChordedWith` say when the other interactions of the binding can run. */
+const isCondition = ({ _type }: InteractionDescriptor): boolean =>
+  _type === "allof" || _type === "chordedwith";
+
 // ─── InteractionPipeline ─────────────────────────────────────────────────────
 
 /**
  * Stateful interaction runtime for a single binding.
  * Each binding gets one instance, persisting across frames.
  *
- * When no descriptors are provided, `Press()` behaviour is used as the default.
+ * With no descriptor, or with conditions only (`AllOf`, `ChordedWith`), `Press()` behaviour is added.
  *
  * @example
  * ```typescript
@@ -87,7 +91,10 @@ export class InteractionPipeline {
   private repeatStates: RepeatState[] = [];
 
   constructor(descriptors: readonly InteractionDescriptor[]) {
-    this.descriptors = descriptors.length > 0 ? descriptors : [{ _type: "press" }];
+    // A condition never starts an action: alone, it would be silence.
+    this.descriptors = descriptors.every(isCondition)
+      ? [...descriptors, { _type: "press" }]
+      : descriptors;
     this.initStates();
   }
 

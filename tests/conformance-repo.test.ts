@@ -62,6 +62,11 @@ describe("the gates read the whole tests folder", () => {
     ]);
   });
 
+  it("the CI runs the lint, the format check and the types", () => {
+    for (const gate of ["format:check", "lint", "typecheck"])
+      expect(ci).toMatch(new RegExp(`^[^#\\n]*--cmd "pnpm ${gate}"`, "m"));
+  });
+
   it("no configuration takes a file away from oxfmt or oxlint", () => {
     const taken = Object.entries(ignores).filter(
       ([file, text]) => file.endsWith("ignore") || text.includes("ignorePatterns"),

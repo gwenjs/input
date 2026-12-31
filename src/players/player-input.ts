@@ -24,7 +24,8 @@ import { bindingsOf, changesSince, settleBindings, type Changed } from "./change
 import { type FramePlan, planOf } from "./frame-plan.js";
 import { FrameStates } from "./frame-states.js";
 import type { GamepadOwners } from "./gamepad-owner.js";
-import { endHeldLocks, isPress, openAtRest, readContexts } from "./held-lock.js";
+import { endHeldLocks, isPress, openAtRest } from "./held-lock.js";
+import { readContexts } from "./read-contexts.js";
 import { endLocks, lockChosen, type RebindLocks } from "./rebind-lock.js";
 import { activateOwned, forgetOwners, opensWithScene, type ContextOwners } from "./scene-input.js";
 import { endsTaken, readSource, updateTaken, type Taken } from "./taken.js";
@@ -360,7 +361,7 @@ export class PlayerInput {
    */
   _updateFrame(dt: number): void {
     // First: a frame that ends a capture reads no binding, and can hold the release.
-    endLocks(this._chosen, this._devices, this._deviceAssignment.slot);
+    endLocks(this);
 
     // Tick captureNextInput timeout and scan for first just-pressed input
     if (this._captureResolve !== null) {
@@ -411,13 +412,15 @@ export class PlayerInput {
       }
     }
 
+    // What a `ChordedWith` takes is read in the results of the last frame.
+    endHeldLocks(this);
+
     // Clear previous frame results
     this._currentStates.clear();
     this._axis1dStates.clear();
     this._axis2dStates.clear();
 
     const slot = this._deviceAssignment.slot;
-    endHeldLocks(this);
 
     // Every action, so that one of a closed context reads rest. The bindings of a closed context are
     // not read: `openAtRest` puts them back to rest.

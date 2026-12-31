@@ -4,8 +4,9 @@
  * `rebind()`. A binding that keeps its source goes on, though its object is another one.
  */
 import type { BindingEntry } from "../contexts/binding.js";
-import { readContexts, sourceDown } from "./held-lock.js";
+import { sourceDown } from "./held-lock.js";
 import type { PlayerInput } from "./player-input.js";
+import { readContexts } from "./read-contexts.js";
 import { lockChosen } from "./rebind-lock.js";
 
 /** A binding with its context. */
@@ -59,7 +60,7 @@ function lockHeld(player: PlayerInput, entry: BindingEntry): void {
   const { slot } = player._deviceAssignment;
   // Keys and buttons, with the press that waits for a frame. Then a source with a value.
   lockChosen(player._chosen, entry, player._devices, slot);
-  if (sourceDown(player, entry, slot)) (player._locked ??= new Set()).add(entry);
+  if (sourceDown(player, entry)) (player._locked ??= new Set()).add(entry);
 }
 
 /** What is kept for each binding: a `Map` or a `WeakMap`. */

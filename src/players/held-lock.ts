@@ -5,15 +5,11 @@
  */
 import type { BindingEntry } from "../contexts/binding.js";
 import { ProcessorPipeline, type RawValue } from "../processors/pipeline.js";
-import { chordHeld, pressedAndReleased, resolveSource } from "./binding-resolver.js";
+import { chordHeld, resolveSource } from "./binding-resolver.js";
 import type { PlayerInput } from "./player-input.js";
-import { lockChosen } from "./rebind-lock.js";
-
-// Build flags set by `gwen:features`. No define (tests, a plain bundler) means on.
-const SCENE_STACK = typeof __GWEN_SCENE_STACK__ !== "undefined" ? __GWEN_SCENE_STACK__ : true;
-const SCENE_KEEPALIVE =
-  typeof __GWEN_SCENE_KEEPALIVE__ !== "undefined" ? __GWEN_SCENE_KEEPALIVE__ : true;
-const SUSPENDS = SCENE_STACK || SCENE_KEEPALIVE;
+import { readContexts } from "./read-contexts.js";
+import { lockChosen, pressedAgain } from "./rebind-lock.js";
+import { valueLeft } from "./taken.js";
 
 /** Keeps nothing: it reads with no `Smooth`. */
 const STEADY = new ProcessorPipeline();
@@ -24,37 +20,37 @@ export const isPress = (value: RawValue): boolean =>
     ? Math.sqrt(value.x ** 2 + value.y ** 2) > 0
     : value !== 0 && value !== false;
 
+const pressOf = ({ processors }: BindingEntry, value: RawValue): boolean =>
+  isPress(STEADY.process(value, processors, true));
+
 /**
  * The source is down as of the last frame, its `AllOf` met or not: what a lock waits for. A held
- * stick is down before `Smooth` lets it through.
+ * stick is down before `Smooth` lets it through. Without the keys that a higher context takes: see
+ * `valueLeft`.
  */
-export const sourceDown = (
-  player: PlayerInput,
-  { source, processors }: BindingEntry,
-  slot: number,
-): boolean =>
-  isPress(STEADY.process(resolveSource(source, player._devices, slot), processors, true));
+export const sourceDown = (player: PlayerInput, entry: BindingEntry): boolean =>
+  pressOf(entry, valueLeft(player, entry));
+
+/** The same, with the keys that a higher context takes: the last frame can have read them. */
+export const wholeDown = (player: PlayerInput, entry: BindingEntry): boolean =>
+  pressOf(entry, resolveSource(entry.source, player._devices, player._deviceAssignment.slot));
 
 /** The source is up, and what `Smooth` has left of it is still a press. */
-export function onlySmoothed(player: PlayerInput, entry: BindingEntry, slot: number): boolean {
+export function onlySmoothed(player: PlayerInput, entry: BindingEntry): boolean {
   const smoothed = player._processorPipelines.get(entry)?._smoothed;
-  return smoothed !== undefined && isPress(smoothed) && !sourceDown(player, entry, slot);
+  return smoothed !== undefined && isPress(smoothed) && !sourceDown(player, entry);
 }
+
+/** The keys of its `AllOf` are down. */
+export const chordMet = (player: PlayerInput, { interactions }: BindingEntry, slot: number) =>
+  interactions.every((interaction) => chordHeld(interaction, player._devices, slot));
 
 /**
  * True when the source of a button binding is down, after its processors and its AllOf gate.
  * The same reading as `PlayerInput._evaluateButtonBindings`, as of the last frame, with no `Smooth`.
  */
-export function rawPressed(player: PlayerInput, entry: BindingEntry, slot: number): boolean {
-  if (!sourceDown(player, entry, slot)) return false;
-  return entry.interactions.every((interaction) => chordHeld(interaction, player._devices, slot));
-}
-
-/** The contexts of the player whose bindings are read: active, and not suspended by a scene. */
-export function readContexts(player: PlayerInput): readonly string[] {
-  const names = player._context.activeContextNames;
-  return SUSPENDS ? names.filter((name) => !player._suspended?.has(name)) : names;
-}
+export const rawPressed = (player: PlayerInput, entry: BindingEntry, slot: number): boolean =>
+  sourceDown(player, entry) && chordMet(player, entry, slot);
 
 const inUse = (player: PlayerInput, contexts: readonly string[]): BindingEntry[] =>
   contexts.flatMap((name) => player._context.getEntriesOf(name, player._bindingOverrides));
@@ -117,7 +113,7 @@ export function openAtRest(player: PlayerInput, name: string, keep: boolean): vo
     if (keep) continue;
     // A key or a button, with the press that waits for a frame. Then what is down with a value.
     lockChosen(player._chosen, entry, player._devices, slot);
-    if (sourceDown(player, entry, slot)) locked.add(entry);
+    if (sourceDown(player, entry)) locked.add(entry);
   }
 }
 
@@ -128,8 +124,6 @@ export function openAtRest(player: PlayerInput, name: string, keep: boolean): vo
 export function endHeldLocks(player: PlayerInput): void {
   const locked = player._locked;
   if (locked === undefined || locked.size === 0) return;
-  const slot = player._deviceAssignment.slot;
   for (const entry of locked)
-    if (!sourceDown(player, entry, slot) || pressedAndReleased(entry.source, player._devices))
-      locked.delete(entry);
+    if (!sourceDown(player, entry) || pressedAgain(player, entry)) locked.delete(entry);
 }

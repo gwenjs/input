@@ -5,11 +5,11 @@
  */
 import type { ActionRef, ActionType } from "../types.js";
 import type { BindingEntry, BindingSource } from "../contexts/binding.js";
-import { conditionInputs, inputsOf, isConditional } from "../contexts/inputs.js";
+import { conditionInputs, inputsOf, isComposite, isConditional } from "../contexts/inputs.js";
 import { chordHeld, resolveSource } from "./binding-resolver.js";
-import { readContexts } from "./held-lock.js";
 import { KeptInputs } from "./kept-inputs.js";
 import type { PlayerInput } from "./player-input.js";
+import { readContexts } from "./read-contexts.js";
 import { lockChosen, pendingPress } from "./rebind-lock.js";
 
 type Value = ReturnType<typeof resolveSource>;
@@ -219,6 +219,19 @@ function restOf(
   };
 }
 
+/**
+ * The value of the source of `entry` for a lock. A composite is read without the keys that a higher
+ * context takes: two opposite ones give 0. Another source is read whole: the lock waits for the
+ * key, though another context has it.
+ */
+export function valueLeft(player: PlayerInput, entry: BindingEntry): Value {
+  const { source } = entry;
+  const taken = takenNow(player, entry);
+  const free = (input: string): boolean => !taken.includes(input);
+  if (taken.length > 0 && isComposite(source)) return readerOf(player, source, free)();
+  return resolveSource(source, player._devices, player._deviceAssignment.slot);
+}
+
 /** `true` when the source of `entry` is down without the inputs in `taken`. */
 function isHeld(player: PlayerInput, entry: BindingEntry, taken: readonly string[]): boolean {
   if (share(conditionInputs(entry), taken)) return false;
@@ -259,8 +272,12 @@ function giveBack(
   held: readonly string[],
 ): void {
   const back = before.filter((input) => !now.includes(input));
+  const more = now.some((input) => !before.includes(input));
+  // Read down by the last frame, or down now: two contexts can change before the next frame.
+  const wasDown = player._interactionPipelines.get(entry)?._down === true;
+  const goesOn = !player._locked?.has(entry) && (wasDown || isHeld(player, entry, before));
   // Another input of the source holds the action: it goes on.
-  if (back.length === 0 || isHeld(player, entry, [...before, ...now])) return;
+  if (goesOn && (back.length === 0 || isHeld(player, entry, [...before, ...now]))) return;
   const { _devices: devices, _deviceAssignment: assigned } = player;
   const down = (key: string | number): boolean =>
     resolveSource(key, devices, assigned.slot) === true || pendingPress(key, devices) !== undefined;
@@ -271,9 +288,13 @@ function giveBack(
     entry.interactions.every(
       (each) => each._type !== "allof" || !Array.isArray(each.keys) || each.keys.every(down),
     );
-  if (!free.some((input) => starts || back.includes(input))) return;
-  // Keys and buttons, then a source with a value.
-  lockChosen(player._chosen, entry, devices, assigned.slot);
+  const comes = free.some((input) => starts || back.includes(input));
+  // Two opposite keys gave 0, and one of them is taken: the other one is down, and is no press.
+  const left = more && free.length > 0 && isHeld(player, entry, now);
+  if (!comes && !left) return;
+  // Keys and buttons, then a source with a value. With `left` only, no lock for the key that is
+  // taken: another context has it.
+  if (comes) lockChosen(player._chosen, entry, devices, assigned.slot);
   (player._locked ??= new Set()).add(entry);
 }
 
@@ -316,6 +337,10 @@ export function updateTaken(player: PlayerInput, keep: boolean): void {
   );
   player._taken = compute(player);
   player._plan = undefined;
+  const known = new Set(before.map(([entry]) => entry));
+  for (const entry of player._taken?.from.keys() ?? [])
+    // No frame wrote its `held` either.
+    if (!known.has(entry)) before.push([entry, ALL_FREE, inputsOf(entry.source)]);
   for (const [entry, taken, always] of before) {
     const now = takenNow(player, entry);
     const down = inputsDown(player, entry.source);

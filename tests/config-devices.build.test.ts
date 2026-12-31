@@ -70,12 +70,13 @@ describe("the devices bound in gwen.config.ts (#58)", { timeout: 120_000 }, () =
     expect((await built(`{ keys, pads: ${pads} }`)).on).toEqual(["inputGamepad"]);
   });
 
-  it("an entry with no source does not stop the build", async () => {
+  it("an entry with no source stops the build with its place (#113)", async () => {
     const entry = "{ action: Jump, interactions: [], processors: [] }";
     const raw = `{ name: "raw", priority: 0, bindings: [${entry}] }`;
-    expect(
-      (await built(`{ raw: ${raw}, pads: context("pads", bind(Jump, GamepadButtons.South)) }`)).on,
-    ).toEqual(["inputGamepad"]);
+    const pads = `context("pads", bind(Jump, GamepadButtons.South))`;
+    await expect(built(`{ raw: ${raw}, pads: ${pads} }`)).rejects.toThrow(
+      /contexts\.raw\.bindings\.0" expected a source, such as Keys\.Space, received undefined/,
+    );
   });
 
   it("a gamepad button of defineInputSchema keeps the gamepad", async () => {

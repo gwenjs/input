@@ -462,12 +462,13 @@ describe("MotionGesture.Tilt() (#65)", () => {
 
 describe("a saved binding that is no source (#65)", () => {
   it.each([
-    {},
-    { foo: 1 },
-    { _type: 5 },
-    { _type: { toString: 1 } },
-    { _type: "motion:tilt", axis: "roll", degrees: { toString: 1 } },
-  ])("%j reads idle and stops no other action", async (raw) => {
+    [{}, 0],
+    [{ foo: 1 }, 0],
+    [{ _type: 5 }, 0],
+    [{ _type: { toString: 1 } }, 0],
+    // A type that is one: the binding is changed.
+    [{ _type: "motion:tilt", axis: "roll", degrees: { toString: 1 } }, 1],
+  ])("%j reads idle and stops no other action, and %i binding is changed", async (raw, count) => {
     const { input, step } = await open(MotionGesture.Shake(), "Space", {
       eventTarget: window,
     });
@@ -481,7 +482,7 @@ describe("a saved binding that is no source (#65)", () => {
       }),
     );
     input.player(0).importBindings(saved);
-    expect(input.player(0).exportBindings().overrides).toHaveLength(1);
+    expect(input.player(0).exportBindings().overrides).toHaveLength(count);
     window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space" }));
     expect([await step(), input.player(0).action(Other).isPressed]).toEqual(["idle", true]);
   });

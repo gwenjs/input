@@ -39,6 +39,12 @@ export class InputPlayback {
   /** Fractional frame position, advanced by `_tick`. */
   private _framePosition = 0;
 
+  /** `true` until a step shows frame 0: the next one does it, and does not advance. */
+  private _atStart = true;
+
+  /** `true` once a step has shown the last frame: only then can the playback end or loop. */
+  private _lastShown = false;
+
   /**
    * Accumulated per-player, per-actionIndex values as of the current playback head.
    * Updated incrementally as frames are crossed.
@@ -109,8 +115,9 @@ export class InputPlayback {
   }
 
   /**
-   * Starts or resumes playback. Pushes the current accumulated state to all
-   * players immediately so the first frame is visible right away.
+   * Starts or resumes playback. The players stop reading the live input at once, and the next step
+   * shows the first frame. After `pause()` or `seek()`, playback goes on from there. After `stop()` or
+   * the end, it starts again from the first frame.
    *
    * @throws {Error} If no recording has been loaded via `load()`.
    */
@@ -120,6 +127,7 @@ export class InputPlayback {
         "[@gwenjs/input] InputPlayback.play(): no recording loaded — call load() first",
       );
     }
+    if (this._atStart) this._framePosition = 0;
     this._state = "playing";
     this._pushPlaybackStates();
     this._onStateChanged?.("playing");
@@ -148,6 +156,8 @@ export class InputPlayback {
 
     const clamped = Math.max(0, Math.min(frameIndex, this._recording.frameCount - 1));
     this._framePosition = clamped;
+    this._atStart = false;
+    this._lastShown = false;
 
     this._resetAccumulated();
 
@@ -176,8 +186,8 @@ export class InputPlayback {
   // ── Callbacks ───────────────────────────────────────────────────────────────
 
   /**
-   * Registers a callback invoked when playback reaches the final frame
-   * (only when `loop` is `false`).
+   * Registers a callback invoked once when playback ends, at the step after the one that showed the
+   * last frame (only when `loop` is `false`). The live input is back.
    *
    * Must be called inside an active engine context (inside `defineSystem()`,
    * `engine.run()`, or a plugin lifecycle hook).
@@ -193,8 +203,8 @@ export class InputPlayback {
   }
 
   /**
-   * Registers a callback invoked each time the playback head crosses a frame
-   * boundary. The argument is the new integer frame index.
+   * Registers a callback invoked each time playback shows a new frame, the first and the last ones
+   * too. The argument is the index of the frame.
    *
    * Must be called inside an active engine context (inside `defineSystem()`,
    * `engine.run()`, or a plugin lifecycle hook).
@@ -233,47 +243,58 @@ export class InputPlayback {
       return;
     }
 
-    const rec = this._recording;
-    const prevFrameInt = Math.floor(this._framePosition);
-    this._framePosition += dt * rec.targetFps * this.speed;
-    const newFrameInt = Math.floor(this._framePosition);
+    const { frameCount, targetFps } = this._recording;
+    if (frameCount === 0) return this._end();
 
-    if (newFrameInt >= rec.frameCount) {
-      if (this.loop) {
-        this._framePosition = 0;
-        this._resetAccumulated();
-        this._applyFramesUpTo(0);
-        // Suppress edge events on first looped frame (same as seek()).
-        this._settleEdges();
-        this._notifyFrame(0);
-        this._pushPlaybackStates();
-      } else {
-        this._framePosition = rec.frameCount - 1;
-        this._applyFramesInRange(prevFrameInt + 1, rec.frameCount - 1);
-        this._pushPlaybackStates();
-        this._notifyFrame(rec.frameCount - 1);
-        this._state = "idle";
-        this._clearPlaybackStates();
-        this._notifyComplete();
+    const last = frameCount - 1;
+    let from = this.currentFrame;
+    let atFirst = this._atStart;
+    if (!atFirst) {
+      this._framePosition += dt * targetFps * this.speed;
+      if (this.currentFrame > last) {
+        if (!this._lastShown) {
+          // At high speed too, a step shows the last frame before the end.
+          this._framePosition = last;
+        } else if (this.loop) {
+          atFirst = true;
+        } else {
+          return this._end();
+        }
       }
-      return;
+    }
+    if (atFirst) {
+      this._atStart = false;
+      this._framePosition = 0;
+      this._resetAccumulated();
+      from = -1;
     }
 
-    if (newFrameInt > prevFrameInt) {
-      this._applyFramesInRange(prevFrameInt + 1, newFrameInt);
-      this._pushPlaybackStates();
-      this._notifyFrame(newFrameInt);
-    } else {
-      this._pushPlaybackStates();
-    }
+    const head = this.currentFrame;
+    this._applyFramesInRange(from + 1, head);
+    if (atFirst) this._settleFirstFrame();
+    this._pushPlaybackStates();
+    const isNew = head > from || (head === last && !this._lastShown);
+    this._lastShown = head === last;
+    if (isNew) this._notifyFrame(head);
   }
 
   // ── Private helpers ─────────────────────────────────────────────────────────
+
+  /** Gives the live input back. The next `play()` starts again from the first frame. */
+  private _end(): void {
+    this._state = "idle";
+    this._framePosition = Math.max(0, this.frameCount - 1);
+    this._atStart = true;
+    this._resetAccumulated();
+    this._clearPlaybackStates();
+    this._notifyComplete();
+  }
 
   private _stop(clearStates: boolean): void {
     const wasPlaying = this._state !== "idle";
     this._state = "idle";
     this._framePosition = 0;
+    this._atStart = true;
     this._resetAccumulated();
     if (clearStates) {
       this._clearPlaybackStates();
@@ -293,18 +314,21 @@ export class InputPlayback {
     });
   }
 
+  /** On frame 0, a button is held with no press reported, unless the recorder saw the press there. */
+  private _settleFirstFrame(): void {
+    this._settleEdges();
+    for (const { index, changes } of this._recording?.frames ?? []) {
+      if (index > 0) return;
+      for (const { player, actionIndex, isJustTriggered } of changes) {
+        if (isJustTriggered === true) this._prevAccumulated[player]?.delete(actionIndex);
+      }
+    }
+  }
+
   private _applyFramesInRange(fromInclusive: number, toInclusive: number): void {
     if (!this._recording) return;
     for (const frame of this._recording.frames) {
       if (frame.index < fromInclusive) continue;
-      if (frame.index > toInclusive) break;
-      this._applyFrame(frame);
-    }
-  }
-
-  private _applyFramesUpTo(toInclusive: number): void {
-    if (!this._recording) return;
-    for (const frame of this._recording.frames) {
       if (frame.index > toInclusive) break;
       this._applyFrame(frame);
     }

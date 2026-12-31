@@ -22,6 +22,8 @@ export interface InputRecordingChange {
   readonly actionIndex: number;
   /** Recorded action value — `boolean` for buttons, `number` for axis1d, `{x,y}` for axis2d. */
   readonly value: InputRecordingChangeValue;
+  /** On frame 0 only: the game read `isJustTriggered` there. Without it, the button was already down. */
+  readonly isJustTriggered?: true;
 }
 
 // ─── InputRecordingFrame ─────────────────────────────────────────────────────
@@ -182,6 +184,7 @@ export namespace InputRecording {
           player: ch["player"] as number,
           actionIndex: ch["actionIndex"] as number,
           value: v as InputRecordingChangeValue,
+          ...(ch["isJustTriggered"] === true && ({ isJustTriggered: true } as const)),
         };
       });
       return { index: fr["index"] as number, changes };

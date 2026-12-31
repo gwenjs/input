@@ -64,18 +64,18 @@ if (json) {
 | Méthode / Propriété | Description |
 |---------------------|-------------|
 | `load(recording)` | Charge un enregistrement et réinitialise la tête de lecture à la frame 0. |
-| `play()` | Démarre la lecture. Surpasse les entrées des périphériques en direct pour tous les joueurs. |
+| `play()` | Démarre la lecture. Surpasse les entrées des périphériques en direct pour tous les joueurs. Le pas suivant montre la première frame. |
 | `pause()` | Met la lecture en pause à la frame courante. |
 | `stop()` | Arrête la lecture et restaure les entrées en direct. |
-| `seek(frame)` | Saute à un index de frame spécifique. |
+| `seek(frame)` | Saute à un index de frame spécifique. La lecture continue à partir de là. |
 | `state` | État courant : `'idle'`, `'playing'` ou `'paused'`. |
 | `isPlaying` | `true` pendant que la lecture est active et non en pause. |
 | `currentFrame` | Index de frame entier de la tête de lecture. |
 | `frameCount` | Nombre total de frames dans l'enregistrement chargé. |
 | `loop` | Quand `true`, la lecture redémarre après la dernière frame. Défaut : `false`. |
 | `speed` | Multiplicateur de vitesse. `1` = temps réel, `0.5` = demi-vitesse, `2` = double. Défaut : `1`. |
-| `onFrame(cb)` | Enregistre un callback appelé à chaque frame avec l'index courant. |
-| `onComplete(cb)` | Enregistre un callback appelé quand la lecture se termine. |
+| `onFrame(cb)` | Enregistre un callback appelé avec l'index de chaque nouvelle frame montrée, la première et la dernière aussi. |
+| `onComplete(cb)` | Enregistre un callback appelé une fois quand la lecture se termine, au pas qui suit la dernière frame. |
 
 ### Positionnement
 
@@ -92,13 +92,21 @@ playback.speed = 0.5
 playback.play()
 ```
 
+### Première et dernière frames
+
+Le jeu voit la première frame enregistrée et la dernière, chacune pendant au moins un pas, quelle que soit la vitesse. Au pas qui suit la dernière frame, les entrées en direct reviennent et `onComplete` est appelé.
+
+Un appui qui a eu lieu dans la première frame est signalé au premier pas. Un bouton déjà enfoncé au début de l'enregistrement se lit maintenu, sans appui signalé. Un enregistrement fait avant que cette différence soit écrite se lit maintenu aussi : refaites-le pour avoir l'appui.
+
+`play()` après la fin ou après `stop()` repart de la première frame. Pour revenir au début pendant une lecture, appelez `stop()` puis `play()` : après `seek(0)`, le pas suivant avance déjà depuis la frame 0.
+
 ### Appuis et relâchements
 
-`isJustTriggered` et `isJustReleased` sont vrais pendant un seul pas pour chaque appui et chaque relâchement enregistrés, à toute vitesse. Rien de nouveau n'est signalé pendant une pause : un bouton maintenu reste maintenu.
+`isJustTriggered` et `isJustReleased` sont vrais pendant un seul pas pour chaque appui et chaque relâchement enregistrés, quelle que soit la vitesse. Rien de nouveau n'est signalé pendant une pause : un bouton maintenu reste maintenu.
 
 Au-dessus d'une vitesse de 1, la lecture saute des frames enregistrées. Un appui qui commence et finit dans des frames sautées n'est pas vu, et son relâchement non plus.
 
-Après `seek()`, et quand une boucle revient à la frame 0, les boutons prennent leur valeur enregistrée sans appui ni relâchement signalé. Un `load()` pendant une lecture les fait lire relâchés jusqu'à `play()`, et `stop()` rend les entrées en direct.
+Après `seek()`, les boutons prennent leur valeur enregistrée sans appui ni relâchement signalé. C'est pareil quand une boucle revient à la première frame, sauf pour un appui qui a eu lieu dans cette frame. Un `load()` pendant une lecture les fait lire relâchés jusqu'à `play()`, et `stop()` rend les entrées en direct.
 
 ## Lecture automatique au démarrage
 

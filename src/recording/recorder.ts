@@ -1,6 +1,10 @@
 import type { ActionRef, ActionType } from "../types.js";
 import type { PlayerInput } from "../players/player-input.js";
-import type { InputRecordingChangeValue, InputRecordingFrame } from "./types.js";
+import type {
+  InputRecordingChange,
+  InputRecordingChangeValue,
+  InputRecordingFrame,
+} from "./types.js";
 import { type InputRecording, type InputRecordingState } from "./types.js";
 
 /**
@@ -164,11 +168,7 @@ export class InputRecorder {
   _captureFrame(_frameIndex: number): void {
     if (this._state !== "recording") return;
 
-    const changes: {
-      player: number;
-      actionIndex: number;
-      value: InputRecordingChangeValue;
-    }[] = [];
+    const changes: InputRecordingChange[] = [];
 
     for (let pi = 0; pi < this._players.length; pi++) {
       const player = this._players[pi];
@@ -188,7 +188,10 @@ export class InputRecorder {
 
         const prev = prevMap.get(ai);
         if (!_valuesEqual(prev, value)) {
-          changes.push({ player: pi, actionIndex: ai, value });
+          const change = { player: pi, actionIndex: ai, value };
+          // Frame 0 has no frame before it: only the player knows if the button was already down.
+          const isPress = this._frameCount === 0 && value === true && _isLivePress(player, ref);
+          changes.push(isPress ? { ...change, isJustTriggered: true } : change);
           prevMap.set(ai, value);
         }
       }
@@ -203,6 +206,15 @@ export class InputRecorder {
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/** Reads the live input, as the recorded values do: during a playback, `action()` reads the playback. */
+function _isLivePress(player: PlayerInput, ref: ActionRef<ActionType>): boolean {
+  const played = player._playbackStates;
+  player._playbackStates = null;
+  const state = player.action(ref);
+  player._playbackStates = played;
+  return state.type === "button" && state.isJustTriggered;
+}
 
 function _valuesEqual(
   a: InputRecordingChangeValue | undefined,

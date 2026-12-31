@@ -1,8 +1,9 @@
 /**
  * The press that chooses a control is not a press of its action: a binding made by `rebind()` with
- * a source that is down reads idle until that source is released once. For a key, a mouse button, a
- * gamepad button and a virtual button. A composite waits until none of its keys is down. Not part
- * of `scene-input.ts`: a game with no scene has a controls menu too.
+ * a source that is down reads idle until that source is released once. The same for the buttons of
+ * a context that opens (`held-lock.ts`). For a key, a mouse button, a gamepad button and a virtual
+ * button. A composite waits until none of its keys is down. Not part of `scene-input.ts`: a game
+ * with no scene has a controls menu too.
  */
 import type { BindingEntry, BindingSource } from "../contexts/binding.js";
 import { isMouseButton, mouseButtonIndex } from "../contexts/mouse-sources.js";
@@ -18,7 +19,8 @@ export type RebindLocks = Map<BindingEntry, Lock>;
 
 /** The keys and buttons of a composite, none for another source. */
 function partsOf(source: BindingSource): string[] {
-  if (typeof source !== "object" || !source._type.startsWith("composite")) return [];
+  // A context that opens can hold a source written by hand, with no `_type`.
+  if (typeof source !== "object" || !source?._type?.startsWith("composite")) return [];
   const parts: unknown[] = Object.values(source);
   return parts.filter((part) => typeof part === "string");
 }

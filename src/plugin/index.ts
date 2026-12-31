@@ -319,6 +319,14 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
           if (!entered) lockHeld();
           entered = false;
         });
+      } else if (SCENES) {
+        // Nothing is locked: a context that a scene opens as it starts keeps what is held.
+        const entered = new Set<string>();
+        for (const player of players) player._entered = entered;
+        engine.hooks.hook("scene:enter", (name) => void entered.add(name));
+        engine.hooks.hook("scene:leave", (name) => void entered.delete(name));
+        // A kept scene that wakes runs `onEnter` again, then `scene:enter`.
+        engine.hooks.hook("scene:sleep", (name) => void entered.delete(name));
       }
 
       engine.hooks.hook("engine:afterTick", () => {

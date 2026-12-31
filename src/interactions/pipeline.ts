@@ -135,6 +135,21 @@ export class InteractionPipeline {
     }
   }
 
+  /** Back to rest, with no edge now or later. What a `Toggle` turned on stays on. */
+  rest(): void {
+    const toggles = this.toggleStates;
+    this.pressStates = [];
+    this.releaseStates = [];
+    this.tapStates = [];
+    this.holdStates = [];
+    this.doubleTapStates = [];
+    this.toggleStates = [];
+    this.repeatStates = [];
+    this.initStates();
+    this.toggleStates = toggles;
+    for (const toggle of toggles) toggle.wasPressed = false;
+  }
+
   /**
    * Evaluate the interaction for this frame.
    *

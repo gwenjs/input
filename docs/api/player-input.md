@@ -18,7 +18,7 @@ class PlayerInput {
 activateContext(name: string): void
 ```
 
-Activates a registered input context by name.
+Activates a registered input context by name. A key or a button that is already down is not a press of its button actions before it is released once.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -37,7 +37,7 @@ player.activateContext('ui-pause-menu')
 deactivateContext(name: string): void
 ```
 
-Deactivates an input context by name. No-op if not currently active.
+Deactivates an input context by name. No-op if not currently active. Its actions end, with no later edge.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|

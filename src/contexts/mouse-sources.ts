@@ -38,7 +38,7 @@ export const mouseButtonName = (source: MouseButtonSource): string | undefined =
 /**
  * Creates a mouse movement delta source → `axis2d`.
  *
- * Emits the mouse movement delta since the last frame, in canvas pixels.
+ * Emits the mouse movement delta since the last frame, in pixels of the game.
  * Combine with `Scale()` to convert to a sensitivity-adjusted value.
  *
  * @example

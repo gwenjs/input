@@ -112,7 +112,7 @@ Plusieurs sources peuvent commander une même action d'axe : WASD, les flèches 
 - Une touche, un bouton, un stick, un joystick à l'écran et l'angle de l'appareil (`GyroAxis.Roll`, `Pitch`, `Yaw`) sont des **positions**. La plus forte de chaque sens compte. D et la flèche droite donnent 1, pas 2. Gauche et droite donnent 0.
 - `MouseDelta`, `MouseWheel`, `TouchGesture.Pinch`, `TouchGesture.Rotate` et `GyroAxis.RotationRate` sont des **quantités** : de combien quelque chose a bougé, ou sa vitesse. Elles s'additionnent, et s'ajoutent aux positions.
 
-Une touche, un bouton, un stick ou un joystick à l'écran va de -1 à 1. Les autres ont leur unité : des pixels pour la souris et le pincement, un cran pour la molette, des radians pour une rotation, des degrés pour un angle, et des degrés par seconde pour `RotationRate`. Ramenez-les à votre échelle avec `Scale()`. La valeur n'est pas coupée : `Scale(2)` sur un stick donne jusqu'à 2. Ajoutez `Clamp(-1, 1)` pour garder une source dans les limites.
+Une touche, un bouton, un stick ou un joystick à l'écran va de -1 à 1. Les autres ont leur unité : des pixels du jeu pour la souris, des pixels de la page pour le pincement, un cran pour la molette, des radians pour une rotation, des degrés pour un angle, et des degrés par seconde pour `RotationRate`. Ramenez-les à votre échelle avec `Scale()`. La valeur n'est pas coupée : `Scale(2)` sur un stick donne jusqu'à 2. Ajoutez `Clamp(-1, 1)` pour garder une source dans les limites.
 
 Haut et droite au clavier donnent `{ x: 1, y: -1 }`, plus long que 1. `Normalize()` lui donne la longueur d'une seule direction. Il agit sur une source à la fois : haut sur WASD avec droite sur les flèches reste plus long que 1.
 

@@ -2,20 +2,21 @@ import type { InputDevice } from "./index.js";
 import type { GestureSource } from "../contexts/binding.js";
 import { ButtonStateMachine } from "./button-state-machine.js";
 import { OVERLAY_ID } from "./overlay-id.js";
+import { pagePointReader, type PointInGame, type ScreenReader } from "./page-point.js";
 import { forgetUnseen, updateSparse } from "./sparse-machine.js";
 
 /**
  * A single touch point with position, delta, and phase information.
- * Provides canvas-relative coordinates when attached to a canvas element.
+ * The positions are points of the game, in its CSS pixels.
  */
 export interface TouchPoint {
   /** Unique identifier for this touch. */
   readonly id: number;
-  /** Current canvas-relative position. */
+  /** Current position in the game. */
   readonly position: { x: number; y: number };
-  /** Position when the touch began. */
+  /** Position in the game when the touch began. */
   readonly startPosition: { x: number; y: number };
-  /** Position delta from the previous frame. */
+  /** The last move of the finger, in pixels of the game. */
   readonly deltaPosition: { x: number; y: number };
   /** Current phase of this touch. */
   readonly phase: "began" | "moved" | "stationary" | "ended" | "cancelled";
@@ -32,7 +33,9 @@ interface InternalTouchPoint extends TouchPoint {
   deltaPosition: { x: number; y: number };
   phase: "began" | "moved" | "stationary" | "ended" | "cancelled";
   timestamp: number;
-  prevPosition: { x: number; y: number };
+  /** Where the finger is in the page, and where it began: a gesture is measured on the screen. */
+  page: { x: number; y: number };
+  startPage: { x: number; y: number };
   startTimestamp: number;
   startFingerCount: number;
   /** Rank of the finger among the fingers that came down: the lowest is the pointer. */
@@ -65,7 +68,8 @@ function isTouchEvent(e: Event): e is TouchEvent {
  */
 export class TouchDevice implements InputDevice {
   private readonly _points = new Map<number, InternalTouchPoint>();
-  private _canvas: HTMLCanvasElement | null = null;
+  private _toGame = pagePointReader(undefined, undefined);
+  private readonly _point: PointInGame = { x: 0, y: 0, scaleX: 1, scaleY: 1 };
   /** @internal One finger id per key: `wasPressed` and `wasReleased` say what this frame saw. */
   readonly machine = new ButtonStateMachine<number>();
   // The fingers that ended since the last frame: this frame still reads them.
@@ -136,12 +140,13 @@ export class TouchDevice implements InputDevice {
   /**
    * Attach touch event listeners to the target.
    * @param target - The event target (typically window or a canvas)
-   * @param canvas - Optional canvas element for coordinate transformation
+   * @param canvas - Canvas that gives the position when it is not one of the game
+   * @param readScreen - Gives the screen service, which knows where the game is in the page
    */
-  attach(target: EventTarget, canvas?: HTMLCanvasElement): void {
+  attach(target: EventTarget, canvas?: HTMLCanvasElement, readScreen?: ScreenReader): void {
     if (typeof window === "undefined") return;
 
-    this._canvas = canvas ?? null;
+    this._toGame = pagePointReader(canvas, readScreen);
     target.addEventListener("touchstart", this._onTouchStart, { passive: false });
     target.addEventListener("touchmove", this._onTouchMove, { passive: false });
     target.addEventListener("touchend", this._onTouchEnd, { passive: false });
@@ -162,7 +167,7 @@ export class TouchDevice implements InputDevice {
     target.removeEventListener("touchend", this._onTouchEnd);
     target.removeEventListener("touchcancel", this._onTouchCancel);
     if (typeof window !== "undefined") window.removeEventListener("blur", this._onBlur);
-    this._canvas = null;
+    this._toGame = pagePointReader(undefined, undefined);
   }
 
   /**
@@ -325,14 +330,8 @@ export class TouchDevice implements InputDevice {
   }
 
   private _getPos(touch: Touch): { x: number; y: number } {
-    if (this._canvas) {
-      const rect = this._canvas.getBoundingClientRect();
-      return {
-        x: touch.clientX - rect.left,
-        y: touch.clientY - rect.top,
-      };
-    }
-    return { x: touch.clientX, y: touch.clientY };
+    this._toGame(touch.clientX, touch.clientY, this._point);
+    return { x: this._point.x, y: this._point.y };
   }
 
   private _handleTouchStart(e: Event): void {
@@ -362,7 +361,8 @@ export class TouchDevice implements InputDevice {
         deltaPosition: { x: 0, y: 0 },
         phase: "began",
         timestamp: e.timeStamp,
-        prevPosition: { ...pos },
+        page: { x: touch.clientX, y: touch.clientY },
+        startPage: { x: touch.clientX, y: touch.clientY },
         startTimestamp: e.timeStamp,
         startFingerCount: fingerCount,
         order: (this._order += 1),
@@ -395,12 +395,14 @@ export class TouchDevice implements InputDevice {
       if (!point) continue;
 
       const pos = this._getPos(touch);
-      point.prevPosition = { ...point.position };
       point.position = { ...pos };
+      // The move of the finger only: the game can move, or change its size, under it.
       point.deltaPosition = {
-        x: pos.x - point.prevPosition.x,
-        y: pos.y - point.prevPosition.y,
+        x: (touch.clientX - point.page.x) * this._point.scaleX,
+        y: (touch.clientY - point.page.y) * this._point.scaleY,
       };
+      point.page.x = touch.clientX;
+      point.page.y = touch.clientY;
       point.pendDx += point.deltaPosition.x;
       point.pendDy += point.deltaPosition.y;
       point.phase = "moved";
@@ -426,8 +428,8 @@ export class TouchDevice implements InputDevice {
 
       // Tap detection
       const duration = e.timeStamp - point.startTimestamp;
-      const dx = point.position.x - point.startPosition.x;
-      const dy = point.position.y - point.startPosition.y;
+      const dx = point.page.x - point.startPage.x;
+      const dy = point.page.y - point.startPage.y;
       const distance = Math.sqrt(dx * dx + dy * dy);
 
       if (duration < 200 && distance < 10) {
@@ -497,8 +499,8 @@ export class TouchDevice implements InputDevice {
       this._rotatePrevAngle = null;
       return;
     }
-    const dx = b.position.x - a.position.x;
-    const dy = b.position.y - a.position.y;
+    const dx = b.page.x - a.page.x;
+    const dy = b.page.y - a.page.y;
     const dist = Math.sqrt(dx * dx + dy * dy);
     const angle = Math.atan2(dy, dx);
     if (!rebase) {

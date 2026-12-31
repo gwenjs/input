@@ -2,29 +2,29 @@
  * MouseDevice — tracks mouse position, button states, movement delta, and wheel.
  *
  * Button states use the same 4-state machine as `KeyboardDevice`.
- * Position is tracked relative to an optional canvas element; falls back to
- * screen-space coordinates.
+ * Position is the point of the game under the mouse: see `page-point.ts`.
  *
- * Delta is accumulated from `MouseEvent.movementX / movementY` between frames
- * and reset to zero each `update()` call.
+ * Delta is accumulated from `MouseEvent.movementX / movementY` between frames, in pixels of the
+ * game, and reset to zero each `update()` call.
  *
  * Registers a `blur` listener on `window` to reset state when focus is lost.
  */
 
 import type { InputDevice } from "./index.js";
 import { ButtonStateMachine } from "./button-state-machine.js";
+import { pagePointReader, type PointInGame, type ScreenReader } from "./page-point.js";
 import { mouseButtonIndex, type MouseButtonSource } from "../contexts/mouse-sources.js";
 
 export type MouseButtonState = "idle" | "justPressed" | "held" | "justReleased";
 
 export interface MousePosition {
-  /** Canvas-relative X if a canvas was provided, otherwise screen X. */
+  /** X in the game, in its CSS pixels. With a `canvas` of your own, X from its left side. */
   x: number;
-  /** Canvas-relative Y if a canvas was provided, otherwise screen Y. */
+  /** Y in the game, in its CSS pixels. With a `canvas` of your own, Y from its top side. */
   y: number;
-  /** Always screen-space X. */
+  /** X in the window, in pixels of the page. */
   screenX: number;
-  /** Always screen-space Y. */
+  /** Y in the window, in pixels of the page. */
   screenY: number;
 }
 
@@ -52,24 +52,19 @@ export class MouseDevice implements InputDevice {
   private _wheel = 0;
   private _wheelAccumulator = 0;
 
-  private canvas: HTMLCanvasElement | null = null;
+  private toGame = pagePointReader(undefined, undefined);
+  private readonly _point: PointInGame = { x: 0, y: 0, scaleX: 1, scaleY: 1 };
 
   private onMouseMove = (e: Event): void => {
     if (!hasPosition(e)) return;
     this._position.screenX = e.clientX;
     this._position.screenY = e.clientY;
 
-    if (this.canvas) {
-      const rect = this.canvas.getBoundingClientRect();
-      this._position.x = e.clientX - rect.left;
-      this._position.y = e.clientY - rect.top;
-    } else {
-      this._position.x = e.clientX;
-      this._position.y = e.clientY;
-    }
-
-    this._deltaXFrame += e.movementX;
-    this._deltaYFrame += e.movementY;
+    this.toGame(e.clientX, e.clientY, this._point);
+    this._position.x = this._point.x;
+    this._position.y = this._point.y;
+    this._deltaXFrame += e.movementX * this._point.scaleX;
+    this._deltaYFrame += e.movementY * this._point.scaleY;
   };
 
   private onMouseDown = (e: Event): void => {
@@ -91,10 +86,11 @@ export class MouseDevice implements InputDevice {
   /**
    * Attach mouse event listeners.
    * @param target Event target for mouse events (e.g. `window` or the canvas element)
-   * @param canvas Optional canvas for canvas-relative coordinate calculation
+   * @param canvas Canvas that gives the position when it is not one of the game
+   * @param readScreen Gives the screen service, which knows where the game is in the page
    */
-  attach(target: EventTarget, canvas?: HTMLCanvasElement): void {
-    this.canvas = canvas ?? null;
+  attach(target: EventTarget, canvas?: HTMLCanvasElement, readScreen?: ScreenReader): void {
+    this.toGame = pagePointReader(canvas, readScreen);
     target.addEventListener("mousemove", this.onMouseMove);
     target.addEventListener("mousedown", this.onMouseDown);
     target.addEventListener("mouseup", this.onMouseUp);
@@ -140,14 +136,17 @@ export class MouseDevice implements InputDevice {
   }
 
   /**
-   * Current mouse position.
-   * `x`/`y` are canvas-relative if a canvas was provided, otherwise screen-space.
+   * Current mouse position. `x` and `y` are in pixels of the game, `screenX` and `screenY` in
+   * pixels of the page.
    */
   get position(): Readonly<MousePosition> {
     return this._position;
   }
 
-  /** Mouse movement accumulated this frame from `movementX`/`movementY`. Reset each `update()`. */
+  /**
+   * Mouse movement accumulated this frame from `movementX`/`movementY`, in pixels of the game.
+   * Reset each `update()`.
+   */
   get delta(): Readonly<{ x: number; y: number }> {
     return { x: this._deltaX, y: this._deltaY };
   }

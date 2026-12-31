@@ -122,8 +122,9 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
       try {
         if (typeof window !== "undefined") {
           keyboard.attach(cfg.eventTarget);
-          mouse.attach(cfg.eventTarget, cfg.canvas ?? undefined);
-          touch?.attach(cfg.eventTarget, cfg.canvas ?? undefined);
+          const readScreen = () => engine.tryInject("screenService");
+          mouse.attach(cfg.eventTarget, cfg.canvas ?? undefined, readScreen);
+          touch?.attach(cfg.eventTarget, cfg.canvas ?? undefined, readScreen);
           gyro?.attach(window);
 
           if (gamepad) {

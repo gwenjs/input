@@ -26,6 +26,7 @@ import {
   type DeviceType,
 } from "./binding-resolver.js";
 import type { BindingsSnapshot } from "./bindings-snapshot.js";
+import { endLocks, lockChosen, type RebindLocks } from "./rebind-lock.js";
 import { activateOwned, forgetOwners, liveBindings, type ContextOwners } from "./scene-input.js";
 
 // Build flags set by `gwen:features`. No define (tests, a plain bundler) means on.
@@ -118,6 +119,9 @@ export class PlayerInput {
   /** Binding overrides: action.id → (bindingIndex → replacement BindingEntry). */
   /** @internal */
   readonly _bindingOverrides = new Map<string, Map<number, BindingEntry>>();
+
+  /** Bindings made by `rebind()` whose source was down, until it is released once. */
+  private readonly _chosen: RebindLocks = new Map();
 
   /** Latest button action results keyed by ActionRef.id. */
   private readonly _currentStates = new Map<string, InteractionResult>();
@@ -294,6 +298,9 @@ export class PlayerInput {
    * @internal
    */
   _updateFrame(dt: number): void {
+    // First: a frame that ends a capture reads no binding, and can hold the release.
+    endLocks(this._chosen, this._devices, this._deviceAssignment.slot);
+
     // Tick captureNextInput timeout and scan for first just-pressed input
     if (this._captureResolve !== null) {
       // Scan keyboard
@@ -446,6 +453,9 @@ export class PlayerInput {
    * The `bindingIndex` is the zero-based index into the ordered list of
    * bindings returned by the context for that action.
    *
+   * When the key or the button of `newSource` is down now, the action does not read it before it
+   * is released and pressed again: the press that chose the control is not a press of the action.
+   *
    * @param action - The action to rebind.
    * @param bindingIndex - Which binding to replace.
    * @param newSource - The new raw input source.
@@ -462,6 +472,7 @@ export class PlayerInput {
 
     const newEntry: BindingEntry = { ...original, source: newSource };
     this._setOverride(action.id, bindingIndex, newEntry);
+    lockChosen(this._chosen, newEntry, this._devices, this._deviceAssignment.slot);
     this._notifyBindingsChanged(action.name, bindingIndex);
   }
 
@@ -748,6 +759,9 @@ export class PlayerInput {
         }
       }
 
+      // Chosen by a press that is still down.
+      if (this._chosen.has(entry)) rawPressed = both = false;
+
       // Locked at a scene change: reads "not pressed" until the source is released once.
       if (SCENES) {
         const locked = this._locked;
@@ -818,6 +832,7 @@ export class PlayerInput {
     let sumRaw = 0;
 
     for (const entry of bindings) {
+      if (this._chosen.has(entry)) continue;
       const pp = this._getOrCreatePP(entry);
       const rawValue = resolveSource(entry.source, this._devices, slot);
       const processed = pp.process(rawValue, entry.processors);
@@ -843,6 +858,7 @@ export class PlayerInput {
     let sumRawY = 0;
 
     for (const entry of bindings) {
+      if (this._chosen.has(entry)) continue;
       const pp = this._getOrCreatePP(entry);
       const rawValue = resolveSource(entry.source, this._devices, slot);
       const processed = pp.process(rawValue, entry.processors);

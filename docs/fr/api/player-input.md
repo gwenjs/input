@@ -102,6 +102,8 @@ Remplace un binding spécifique pour ce joueur. N'affecte pas les autres joueurs
 player.rebind(Jump, 0, Keys.Z)
 ```
 
+Si la touche ou le bouton de `newSource` est enfoncé, l'action ne le lit pas avant qu'il soit relâché une fois. L'appui qui choisit une commande dans un menu n'est pas un appui de l'action, même si le menu appelle `rebind()` quelques frames plus tard. Cela vaut pour les touches, les boutons de souris, de manette, les boutons virtuels et leurs composites, dans un jeu avec ou sans scènes. Prenez la source avec `captureNextInput()` : votre propre écouteur DOM peut passer avant que le plugin d'entrée connaisse la touche.
+
 ### resetBindings
 
 ```ts

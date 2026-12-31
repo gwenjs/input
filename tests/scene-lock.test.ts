@@ -114,6 +114,21 @@ describe("lockHeldOnSceneChange", () => {
     expect(await frames(w, 3)).toEqual(["---", "---", "---"]);
   });
 
+  it("#67 a key chosen with rebind() and held across scenes.replace reads not pressed until released", async () => {
+    const B = scene();
+    const w = await world([scene(), B]);
+    key(w, "keydown", "KeyF");
+    await frames(w, 1);
+    w.input.player(0).rebind(Jump, 0, "KeyF");
+    await frames(w, 1);
+    await w.scenes.replace(B.sceneName);
+    const held = await frames(w, 3);
+    key(w, "keyup", "KeyF");
+    await frames(w, 1);
+    key(w, "keydown", "KeyF");
+    expect([held, await frames(w, 1)]).toEqual([["---", "---", "---"], ["PJ-"]]);
+  });
+
   it("V1 held 0 frames before the change: a press no frame saw is a fresh press in the next scene", async () => {
     const B = scene();
     const w = await world([scene(), B]);

@@ -631,17 +631,17 @@ export class PlayerInput {
       }
     }
 
-    for (const override of snapshot.overrides) {
+    for (const [place, override] of snapshot.overrides.entries()) {
+      const named =
+        typeof override?.actionId === "string" ? ` of action "${override.actionId}"` : "";
       if (
         !override ||
         typeof override.actionId !== "string" ||
         typeof override.context !== "string" ||
-        typeof override.bindingIndex !== "number" ||
-        override.newBinding === null ||
-        override.newBinding === undefined
+        typeof override.bindingIndex !== "number"
       ) {
         this._log?.warn(
-          `[@gwenjs/input] player ${this.index}: importBindings — malformed override entry, skipping`,
+          `[@gwenjs/input] player ${this.index}: importBindings — malformed override entry ${place}${named}, skipping`,
         );
         continue;
       }

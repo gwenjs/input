@@ -471,6 +471,8 @@ describe("#157 two opposite keys are held", () => {
       });
     };
     expect(await run("!xy.!.X.Y.y.", {})).toBe("--- --- --- --- PJ-");
+    // One button waits alone: the other one acts (#163).
+    expect(await run("!x.!.y.X.Y.", {})).toBe("PJ- --- PJ- P-- --R");
     // The menu has one of the two: the other one does not wait for it.
     const menu = bind(ok, 14);
     expect(await run("!m.xy.!.Y.y.", { menu, lock: false })).toBe("--- PJ- --- --- PJ-");

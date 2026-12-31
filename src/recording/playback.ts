@@ -7,6 +7,7 @@ import type {
   Axis2DActionState,
 } from "../types.js";
 import type { PlayerInput } from "../players/player-input.js";
+import { isAxis2D, isFiniteNumber } from "./values.js";
 import type {
   InputRecording,
   InputRecordingChangeValue,
@@ -57,6 +58,9 @@ export class InputPlayback {
    * several steps show the same frame.
    */
   private _prevAccumulated: Map<number, InputRecordingChangeValue>[] = [];
+
+  /** Names of the actions of this recording already reported by `_tellIgnored`. */
+  private readonly _told = new Set<string>();
 
   private _completeCbs: Set<() => void> = new Set();
   private _frameCbs: Set<(frame: number) => void> = new Set();
@@ -110,6 +114,7 @@ export class InputPlayback {
    */
   load(rec: InputRecording): void {
     this._stop(false);
+    if (rec !== this._recording) this._told.clear();
     this._recording = rec;
     this._state = "paused";
   }
@@ -352,16 +357,32 @@ export class InputPlayback {
       for (let ai = 0; ai < this._recording.actionNames.length; ai++) {
         const name = this._recording.actionNames[ai];
         const ref = nameToRef.get(name);
-        if (!ref) continue;
+        if (!ref) {
+          this._tellIgnored(player, name, "is unknown");
+          continue;
+        }
 
-        const curr = this._accumulated[pi]?.get(ai);
+        const values = this._accumulated[pi];
+        const curr = values?.get(ai);
         const prev = this._prevAccumulated[pi]?.get(ai);
+        const from = _typeOf(curr);
+        if (from !== ref.type && values?.has(ai) && !this._told.has(name)) {
+          const recorded = from === undefined ? "an invalid value" : `"${from}" values`;
+          this._tellIgnored(player, name, `is "${ref.type}", the recording has ${recorded} for it`);
+        }
 
         stateMap.set(ref.id, _synthesizeState(ref, curr, prev));
       }
 
       player._playbackStates = stateMap;
     }
+  }
+
+  /** Says why the recorded values of an action are ignored, once for each action of a recording. */
+  private _tellIgnored(player: PlayerInput, name: string, why: string): void {
+    if (this._told.has(name)) return;
+    this._told.add(name);
+    player._log?.warn(`[@gwenjs/input] playback — action "${name}" ${why}: ignored`);
   }
 
   private _clearPlaybackStates(): void {
@@ -391,14 +412,22 @@ export class InputPlayback {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
+/** The type of action that a recorded value is for, or `undefined` when it is for none. */
+function _typeOf(value: unknown): ActionType | undefined {
+  if (typeof value === "boolean") return "button";
+  if (isFiniteNumber(value)) return "axis1d";
+  return isAxis2D(value) ? "axis2d" : undefined;
+}
+
+/** A value that is not of the type of the action reads as nothing recorded: the action is at rest. */
 function _synthesizeState(
-  ref: ActionRef<ActionType>,
-  curr: InputRecordingChangeValue | undefined,
-  prev: InputRecordingChangeValue | undefined,
+  { type }: ActionRef<ActionType>,
+  curr: unknown,
+  prev: unknown,
 ): ActionState<ActionType> {
-  if (ref.type === "button") {
-    const isPressed = (curr as boolean | undefined) ?? false;
-    const wasPressed = (prev as boolean | undefined) ?? false;
+  if (type === "button") {
+    const isPressed = curr === true;
+    const wasPressed = prev === true;
     return {
       type: "button",
       isPressed,
@@ -408,8 +437,8 @@ function _synthesizeState(
     } satisfies ButtonActionState;
   }
 
-  if (ref.type === "axis1d") {
-    const value = (curr as number | undefined) ?? 0;
+  if (type === "axis1d") {
+    const value = isFiniteNumber(curr) ? curr : 0;
     return {
       type: "axis1d",
       value,
@@ -418,7 +447,7 @@ function _synthesizeState(
   }
 
   // axis2d
-  const value = (curr as { x: number; y: number } | undefined) ?? { x: 0, y: 0 };
+  const value = isAxis2D(curr) ? curr : { x: 0, y: 0 };
   return {
     type: "axis2d",
     value,

@@ -47,17 +47,19 @@ localStorage.setItem('my-recording', json)
 Obtain the playback instance via `useInputPlayback()` or `useInput().playback`:
 
 ```ts
-import { useInputPlayback } from '@gwenjs/input'
+import { InputRecording, useInputPlayback } from '@gwenjs/input'
 
 const playback = useInputPlayback()
 
 // Load a recording
 const json = localStorage.getItem('my-recording')
 if (json) {
-  playback.load(JSON.parse(json))
+  playback.load(InputRecording.fromJSON(JSON.parse(json)))
   playback.play()
 }
 ```
+
+`InputRecording.fromJSON()` throws an error if the file is not a recording, or if a number in it is not finite.
 
 ### Playback API
 
@@ -107,6 +109,10 @@ A press that took place in the first frame is reported on the first step. A butt
 Above a speed of 1, the playback skips recorded frames. A press that starts and ends in skipped frames is not seen, and neither is its release.
 
 After `seek()`, the buttons take their recorded values with no press and no release reported. It is the same when a loop goes back to the first frame, except for a press that took place in that frame. A `load()` during a playback makes them read as up until `play()`, and `stop()` gives the live input back.
+
+### An action that changed since
+
+A recording holds the values, not the types of the actions. If an action has another type now, or a value is damaged, the playback ignores the value: the action is at rest, and the others play. An action that the game no longer has is ignored too. One warning for each action says why. Record the file again to get the action back.
 
 ## Auto-play on boot
 

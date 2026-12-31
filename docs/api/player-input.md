@@ -104,6 +104,8 @@ player.rebind(Jump, 0, Keys.Z)
 
 Returns `true` when the binding changed. Returns `false` when it did not, with the reason in a warning: there is no such binding, or the source cannot drive the action. A whole stick on an `axis1d` action is an example: bind `GamepadStick.LeftX`.
 
+`rebind()` and `importBindings()` do not check the code of a key: `'Q'` passes with no message and never answers, the code is `Keys.Q`. For a key, `captureNextInput()` gives its code.
+
 When the key or the button of `newSource` is down, the action does not read it until it is released once. The press that chooses a control in a menu is not a press of the action, even when the menu calls `rebind()` some frames later. This applies to keys, mouse buttons, gamepad buttons and virtual buttons, in a game with or without scenes. A composite reads 0 until none of its keys is down. Get the source from `captureNextInput()`: a DOM listener of your own can run before the input plugin knows the key.
 
 ### resetBindings

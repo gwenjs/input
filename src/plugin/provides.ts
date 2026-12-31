@@ -1,5 +1,6 @@
 import type { GwenConfigIssue } from "@gwenjs/schema";
 import type { InputContextDef } from "../contexts/define-input-context.js";
+import { keyMistakes } from "../contexts/key-code.js";
 import { axisMistake } from "../contexts/two-axis.js";
 import type { InputPluginConfig } from "./config.js";
 
@@ -50,17 +51,21 @@ export function validateInputOptions(
     });
   }
   issues.push(...misnamedContexts(options), ...unknownContexts(options));
-  if (DEV) issues.push(...wrongAxes(options));
+  if (DEV) issues.push(...deadSources(options));
   return issues;
 }
 
-/** One issue per source that does not have the axes of its action: it would read 0, in silence. */
-function wrongAxes(options: Readonly<InputPluginConfig>): GwenConfigIssue[] {
+/** One issue per source that reads 0 in silence: the wrong axes, or the name of a key. */
+function deadSources(options: Readonly<InputPluginConfig>): GwenConfigIssue[] {
   return contextEntries(options).flatMap(([key, context]) =>
     (isContext(context) ? context.bindings : []).flatMap((binding, index) => {
-      const mistake = axisMistake(binding);
+      const axes = axisMistake(binding);
       const path = `contexts.${key}.bindings.${index}`;
-      return mistake ? [{ path, ...mistake, owner: "@gwenjs/input" }] : [];
+      return (axes ? [axes] : keyMistakes(binding)).map((mistake) => ({
+        path,
+        ...mistake,
+        owner: "@gwenjs/input",
+      }));
     }),
   );
 }

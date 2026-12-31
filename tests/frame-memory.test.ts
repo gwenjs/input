@@ -39,12 +39,23 @@ async function bytesOf(call: () => unknown): Promise<number> {
 }
 
 const first = defineAction("Fm0", { type: "button" });
+const ok = defineAction("FmOk", { type: "button" });
+const help = defineAction("FmHelp", { type: "button" });
+const shift = defineAction("FmShift", { type: "button" });
 const parts = [[], [Hold({ holdTime: 0.2 })], [ChordedWith(first, "isPressed")], [AllOf(Keys.A)]];
 const ad = Composite({ negative: Keys.D, positive: Keys.A });
 const wasd = Composite2D({ up: Keys.W, down: Keys.S, left: Keys.D, right: Keys.A });
 
+/** A menu above the game: it takes nothing, or the key of the game, always or with a condition. */
+const menus = {
+  none: [],
+  always: [bind(ok, Keys.A)],
+  "with a condition": [bind(ok, Keys.A, { interactions: [ChordedWith(shift, "isPressed")] })],
+  "without its own key": [bind(ok, Keys.A, { interactions: [AllOf(Keys.M)] })],
+};
+
 /** What a frame costs with `count` actions: in each ten, eight buttons and two axes. */
-async function frameWith(count: number, held: boolean): Promise<number> {
+async function frameWith(count: number, down: string[], menu: keyof typeof menus): Promise<number> {
   const bindings = Array.from({ length: count }, (_, i) => {
     if (i === 0) return bind(first, Keys.A);
     if (i % 10 === 8) return bind(defineAction(`Fm${i}`, { type: "axis1d" }), ad);
@@ -55,13 +66,23 @@ async function frameWith(count: number, held: boolean): Promise<number> {
   const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
   try {
     const target = new EventTarget();
-    const game = defineInputContext("game", { priority: 0, bindings });
-    await handle.engine.use(InputPlugin({ contexts: { game }, eventTarget: target }));
+    const contexts = {
+      game: defineInputContext("game", {
+        priority: 0,
+        bindings: [bind(shift, Keys.ShiftLeft), ...bindings],
+      }),
+      menu: defineInputContext("menu", { priority: 10, bindings: menus[menu] }),
+      // Takes the key that the last menu needs.
+      dialog: defineInputContext("dialog", { priority: 20, bindings: [bind(help, Keys.M)] }),
+    };
+    const defaultActiveContexts = ["game", "menu", "dialog"];
+    await handle.engine.use(InputPlugin({ contexts, defaultActiveContexts, eventTarget: target }));
     await handle.engine.startExternal();
-    if (held) target.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyA" }));
+    for (const code of down) target.dispatchEvent(new KeyboardEvent("keydown", { code }));
     await handle.engine.advance(16);
     const player = handle.engine.inject("input").player(0);
-    expect(player.action(first).isPressed).toBe(held);
+    const taken = menu === "always" || (menu !== "none" && down.includes(Keys.ShiftLeft));
+    expect(player.action(first).isPressed).toBe(down.includes(Keys.A) && !taken);
     return await bytesOf(() => handle.engine.advance(16));
   } finally {
     await handle.dispose();
@@ -73,13 +94,18 @@ describe("#121 the memory of a frame", () => {
   beforeEach(() => vi.stubEnv("PROD", true));
   afterEach(() => vi.unstubAllEnvs());
 
-  it.each([
-    ["no key is down", false],
-    ["a key is held", true],
+  it.each<[string, string[], keyof typeof menus]>([
+    ["no key is down", [], "none"],
+    ["a key is held", [Keys.A], "none"],
+    ["a menu takes the key, and no key is down", [], "always"],
+    ["a menu takes the key that is held", [Keys.A], "always"],
+    ["a menu takes the key with a condition that is not met", [Keys.A], "with a condition"],
+    ["a menu takes the key with a condition", [Keys.A, Keys.ShiftLeft], "with a condition"],
+    ["a dialog takes the key that the menu needs", [Keys.A, Keys.M], "without its own key"],
   ])(
     "%s: 90 more actions make no 90 more objects",
-    async (_name, held) => {
-      const growth = (await frameWith(100, held)) - (await frameWith(10, held));
+    async (_name, down, menu) => {
+      const growth = (await frameWith(100, down, menu)) - (await frameWith(10, down, menu));
       const kept: object[] = [];
       const objects = await bytesOf(() => {
         for (let i = 0; i < 90; i += 1) kept[i] = { a: i, b: false, c: false, d: false };

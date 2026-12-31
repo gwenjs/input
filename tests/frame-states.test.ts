@@ -7,6 +7,7 @@ import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   bind,
+  ChordedWith,
   Composite,
   Composite2D,
   defineAction,
@@ -72,5 +73,25 @@ describe("#121 the objects that a player writes again", () => {
     key("keydown", Keys.Space);
     await frame();
     expect(player.action(jump)).toMatchObject({ isPressed: true, isJustTriggered: true });
+  });
+
+  it("a key that a menu always takes stays taken when a condition takes another one", async () => {
+    const shift = defineAction("FsShift", { type: "button" });
+    const chord = { interactions: [ChordedWith(shift, "isPressed")] };
+    const contexts = {
+      game: defineInputContext("game", { priority: 0, bindings: [bind(turn, ad)] }),
+      menu: defineInputContext("menu", {
+        priority: 10,
+        bindings: [bind(shift, Keys.ShiftLeft), bind(jump, Keys.A), bind(jump, Keys.D, chord)],
+      }),
+    };
+    const { player, frame, key } = await game(contexts, ["game", "menu"]);
+    key("keydown", Keys.A);
+    key("keydown", Keys.D);
+    await frame();
+    expect(player.action(turn).value).toBe(1);
+    key("keydown", Keys.ShiftLeft);
+    await frame();
+    expect(player.action(turn).value).toBe(0);
   });
 });

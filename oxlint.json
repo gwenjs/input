@@ -46,8 +46,6 @@
         "src/players/input-service.ts",
         "src/players/player-input.ts",
         "src/plugin/index.ts",
-        "src/recording/recorder.ts",
-        "src/recording/types.ts",
         "tests/conformance-composables.test.ts",
         "tests/conformance-module.test.ts",
         "tests/debug.test.ts",

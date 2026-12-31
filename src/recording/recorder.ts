@@ -212,11 +212,6 @@ function _valuesEqual(
   a: InputRecordingChangeValue | undefined,
   b: InputRecordingChangeValue,
 ): boolean {
-  if (a === undefined) return false;
-  if (typeof a !== typeof b) return false;
-  if (typeof a === "boolean" || typeof a === "number") return a === b;
-  // axis2d
-  const bv = b as { x: number; y: number };
-  const av = a as { x: number; y: number };
-  return av.x === bv.x && av.y === bv.y;
+  if (typeof a === "object" && typeof b === "object") return a.x === b.x && a.y === b.y;
+  return a === b;
 }

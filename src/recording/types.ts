@@ -4,7 +4,15 @@
  * @module
  */
 
-import { isAxis2D, isFiniteNumber, valueMistake } from "./values.js";
+import {
+  isAxis2D,
+  isFiniteNumber,
+  isInteger,
+  isList,
+  isRecord,
+  isString,
+  valueMistake,
+} from "./values.js";
 
 // ─── Change value ────────────────────────────────────────────────────────────
 
@@ -84,111 +92,48 @@ export namespace InputRecording {
    * @throws {Error} If `raw` does not match the expected structure.
    */
   export function fromJSON(raw: unknown): InputRecording {
-    if (typeof raw !== "object" || raw === null) {
-      throw new Error("[@gwenjs/input] InputRecording.fromJSON: expected an object");
-    }
+    const fail = (why: string): never => {
+      throw new Error(`[@gwenjs/input] InputRecording.fromJSON: ${why}`);
+    };
+    if (!isRecord(raw)) return fail("expected an object");
 
-    const r = raw as Record<string, unknown>;
+    const { version, frameCount, targetFps, playerCount, actionNames, frames } = raw;
 
-    if (r["version"] !== 1) {
-      throw new Error(
-        `[@gwenjs/input] InputRecording.fromJSON: unsupported version "${String(r["version"])}" (expected 1)`,
-      );
-    }
-    if (
-      typeof r["frameCount"] !== "number" ||
-      !Number.isInteger(r["frameCount"]) ||
-      r["frameCount"] < 0
-    ) {
-      throw new Error(
-        "[@gwenjs/input] InputRecording.fromJSON: frameCount must be a non-negative integer",
-      );
-    }
-    if (!isFiniteNumber(r["targetFps"]) || r["targetFps"] <= 0) {
-      throw new Error("[@gwenjs/input] InputRecording.fromJSON: invalid targetFps");
-    }
-    if (
-      typeof r["playerCount"] !== "number" ||
-      !Number.isInteger(r["playerCount"]) ||
-      r["playerCount"] < 1
-    ) {
-      throw new Error(
-        "[@gwenjs/input] InputRecording.fromJSON: playerCount must be a positive integer",
-      );
-    }
-    if (!Array.isArray(r["actionNames"]) || r["actionNames"].some((n) => typeof n !== "string")) {
-      throw new Error("[@gwenjs/input] InputRecording.fromJSON: actionNames must be a string[]");
-    }
-    if (!Array.isArray(r["frames"])) {
-      throw new Error("[@gwenjs/input] InputRecording.fromJSON: frames must be an array");
-    }
+    if (version !== 1) return fail(`unsupported version "${String(version)}" (expected 1)`);
+    if (!isInteger(frameCount) || frameCount < 0)
+      return fail("frameCount must be a non-negative integer");
+    if (!isFiniteNumber(targetFps) || targetFps <= 0) return fail("invalid targetFps");
+    if (!isInteger(playerCount) || playerCount < 1)
+      return fail("playerCount must be a positive integer");
+    if (!isList(actionNames) || !actionNames.every(isString))
+      return fail("actionNames must be a string[]");
+    if (!isList(frames)) return fail("frames must be an array");
 
-    const actionCount = (r["actionNames"] as string[]).length;
-
-    const frames: InputRecordingFrame[] = (r["frames"] as unknown[]).map((f, fi) => {
-      if (typeof f !== "object" || f === null) {
-        throw new Error(`[@gwenjs/input] InputRecording.fromJSON: frame[${fi}] must be an object`);
-      }
-      const fr = f as Record<string, unknown>;
-      if (!isFiniteNumber(fr["index"])) {
-        throw new Error(
-          `[@gwenjs/input] InputRecording.fromJSON: frame[${fi}].index must be a number, and finite`,
-        );
-      }
-      if (!Array.isArray(fr["changes"])) {
-        throw new Error(
-          `[@gwenjs/input] InputRecording.fromJSON: frame[${fi}].changes must be an array`,
-        );
-      }
-      const changes: InputRecordingChange[] = (fr["changes"] as unknown[]).map((c, ci) => {
-        if (typeof c !== "object" || c === null) {
-          throw new Error(
-            `[@gwenjs/input] InputRecording.fromJSON: frame[${fi}].changes[${ci}] must be an object`,
-          );
-        }
-        const ch = c as Record<string, unknown>;
-        if (typeof ch["player"] !== "number") {
-          throw new Error(
-            `[@gwenjs/input] InputRecording.fromJSON: changes[${ci}].player must be a number`,
-          );
-        }
-        if (ch["player"] < 0 || ch["player"] >= (r["playerCount"] as number)) {
-          throw new Error(
-            `[@gwenjs/input] InputRecording.fromJSON: change.player ${ch["player"] as number} out of bounds`,
-          );
-        }
-        if (
-          typeof ch["actionIndex"] !== "number" ||
-          ch["actionIndex"] < 0 ||
-          ch["actionIndex"] >= actionCount
-        ) {
-          throw new Error(
-            `[@gwenjs/input] InputRecording.fromJSON: changes[${ci}].actionIndex out of range`,
-          );
-        }
-        const v = ch["value"];
-        if (typeof v !== "boolean" && !isFiniteNumber(v) && !isAxis2D(v)) {
-          throw new Error(
-            `[@gwenjs/input] InputRecording.fromJSON: frame[${fi}].changes[${ci}].value${valueMistake(v)}`,
-          );
-        }
-        return {
-          player: ch["player"] as number,
-          actionIndex: ch["actionIndex"] as number,
-          value: v as InputRecordingChangeValue,
-          ...(ch["isJustTriggered"] === true && ({ isJustTriggered: true } as const)),
-        };
-      });
-      return { index: fr["index"] as number, changes };
-    });
+    const readChange = (change: unknown, fi: number, ci: number): InputRecordingChange => {
+      if (!isRecord(change)) return fail(`frame[${fi}].changes[${ci}] must be an object`);
+      const { player, actionIndex, value, isJustTriggered } = change;
+      if (typeof player !== "number") return fail(`changes[${ci}].player must be a number`);
+      if (player < 0 || player >= playerCount) return fail(`change.player ${player} out of bounds`);
+      if (typeof actionIndex !== "number" || actionIndex < 0 || actionIndex >= actionNames.length)
+        return fail(`changes[${ci}].actionIndex out of range`);
+      if (typeof value !== "boolean" && !isFiniteNumber(value) && !isAxis2D(value))
+        return fail(`frame[${fi}].changes[${ci}].value${valueMistake(value)}`);
+      return { player, actionIndex, value, ...(isJustTriggered === true && { isJustTriggered }) };
+    };
 
     return {
-      version: 1,
-      frameCount: r["frameCount"] as number,
-      targetFps: r["targetFps"] as number,
-      playerCount: r["playerCount"] as number,
-      actionNames: r["actionNames"] as string[],
-      frames,
+      version,
+      frameCount,
+      targetFps,
+      playerCount,
+      actionNames,
+      frames: frames.map((frame, fi) => {
+        if (!isRecord(frame)) return fail(`frame[${fi}] must be an object`);
+        const { index, changes } = frame;
+        if (!isFiniteNumber(index)) return fail(`frame[${fi}].index must be a number, and finite`);
+        if (!isList(changes)) return fail(`frame[${fi}].changes must be an array`);
+        return { index, changes: changes.map((change, ci) => readChange(change, fi, ci)) };
+      }),
     };
   }
 

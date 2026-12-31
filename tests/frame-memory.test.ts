@@ -3,8 +3,6 @@
  * plugin and DOM key events. No number of one machine: the memory of a frame with 10 actions and of
  * one with 100 are measured in the same run, beside the memory of one small object for each action.
  */
-import { setFlagsFromString } from "node:v8";
-import { runInNewContext } from "node:vm";
 import { createRealEngine } from "@gwenjs/core/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -19,24 +17,7 @@ import {
   InputPlugin,
   Keys,
 } from "../src/index.js";
-
-setFlagsFromString("--expose_gc");
-const gc: () => void = runInNewContext("gc");
-
-const FRAMES = 40;
-
-/** The bytes of one call, once warm: the median of 15 rounds, so that a collection hides none. */
-async function bytesOf(call: () => unknown): Promise<number> {
-  for (let i = 0; i < 3000; i += 1) await call();
-  const rounds: number[] = [];
-  for (let round = 0; round < 15; round += 1) {
-    gc();
-    const before = process.memoryUsage().heapUsed;
-    for (let i = 0; i < FRAMES; i += 1) await call();
-    rounds.push((process.memoryUsage().heapUsed - before) / FRAMES);
-  }
-  return rounds.sort((a, b) => a - b)[7];
-}
+import { bytesOf } from "./fixtures/bytes-of.js";
 
 const first = defineAction("Fm0", { type: "button" });
 const ok = defineAction("FmOk", { type: "button" });
@@ -90,7 +71,7 @@ async function frameWith(count: number, down: string[], menu: keyof typeof menus
 }
 
 describe("#121 the memory of a frame", () => {
-  // The game of a player: in development, `input.debug` copies every action in each frame.
+  // The game of a player: `input.debug` is in a development build only.
   beforeEach(() => vi.stubEnv("PROD", true));
   afterEach(() => vi.unstubAllEnvs());
 

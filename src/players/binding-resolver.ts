@@ -1,10 +1,8 @@
 import type {
   BindingSource,
-  CompositeSource,
-  Composite1DSource,
   GestureSource,
   InteractionDescriptor,
-  VirtualSource,
+  MotionGestureSource,
 } from "../contexts/binding.js";
 import { InputDeviceDisabledError } from "../errors.js";
 import { isMouseButton, mouseButtonIndex } from "../contexts/mouse-sources.js";
@@ -76,15 +74,15 @@ export function pressedAndReleased(source: BindingSource, devices: DeviceSet): b
   return typeof source === "string" && devices.keyboard.machine.both.has(source);
 }
 
-const isMotion = (source: BindingSource): source is GestureSource =>
+const isMotion = (source: BindingSource): source is MotionGestureSource =>
   // A saved binding can hold anything.
   typeof source === "object" &&
   typeof source?._type === "string" &&
   source._type.startsWith("motion:");
 
 /** Dev builds: the motion gestures already told as cut, one message for each binding. */
-const told = new WeakSet<GestureSource>();
-function tellCut(source: GestureSource, feature: "gyro" | "motion"): void {
+const told = new WeakSet<MotionGestureSource>();
+function tellCut(source: MotionGestureSource, feature: "gyro" | "motion"): void {
   if (told.has(source)) return;
   told.add(source);
   console.warn(new InputDeviceDisabledError(feature, "MotionGesture").message);
@@ -179,19 +177,17 @@ export function resolveSource(
     return false;
   }
   if (source && typeof source === "object" && "_type" in source) {
-    switch ((source as { _type: string })._type) {
-      case "composite2d": {
-        const s = source as CompositeSource;
+    switch (source._type) {
+      case "composite2d":
         return {
-          x: part(s.right, devices, gamepadSlot) - part(s.left, devices, gamepadSlot),
-          y: part(s.down, devices, gamepadSlot) - part(s.up, devices, gamepadSlot),
+          x: part(source.right, devices, gamepadSlot) - part(source.left, devices, gamepadSlot),
+          y: part(source.down, devices, gamepadSlot) - part(source.up, devices, gamepadSlot),
         };
-      }
 
-      case "composite1d": {
-        const s = source as Composite1DSource;
-        return part(s.positive, devices, gamepadSlot) - part(s.negative, devices, gamepadSlot);
-      }
+      case "composite1d":
+        return (
+          part(source.positive, devices, gamepadSlot) - part(source.negative, devices, gamepadSlot)
+        );
 
       case "mouse:delta":
         return devices.mouse.delta;
@@ -215,20 +211,20 @@ export function resolveSource(
       case "gesture:tap":
       case "gesture:swipe":
       case "gesture:pinch":
-      case "gesture:rotate": {
-        const gs = source as GestureSource;
-        return devices.touch?.isGestureActive(gs) ? devices.touch.getGestureValue(gs) : false;
-      }
+      case "gesture:rotate":
+        return devices.touch?.isGestureActive(source)
+          ? devices.touch.getGestureValue(source)
+          : false;
 
       // Virtual control sources
       case "virtual:joystick": {
-        const { id, axis } = source as VirtualSource;
+        const { id, axis } = source;
         const stick = devices.virtualControls?.getJoystickValue(id) ?? ZERO_2D;
         return axis === undefined ? stick : stick[axis];
       }
 
       case "virtual:button":
-        return devices.virtualControls?.isButtonDown((source as VirtualSource).id) ?? false;
+        return devices.virtualControls?.isButtonDown(source.id) ?? false;
     }
   }
 

@@ -8,6 +8,7 @@ import {
 } from "../contexts/mouse-sources.js";
 import { sourceRefusal } from "../contexts/two-axis.js";
 import { AxisSum, isAmount } from "./axis-sum.js";
+import { isRecord } from "../recording/values.js";
 import type { ActionRef, ActionType, ActionState } from "../types.js";
 import { ProcessorPipeline } from "../processors/pipeline.js";
 import { InteractionPipeline, type InteractionResult } from "../interactions/pipeline.js";
@@ -981,16 +982,15 @@ export class PlayerInput {
  * @param source - The raw binding source value.
  * @returns A short label string, e.g. `"Space"`, `"Button 0 (Gamepad)"`, `"Tap (Touch)"`.
  */
-function _getSourceDisplayName(source: BindingSource): string {
+function _getSourceDisplayName(source: unknown): string {
   if (isMouseButton(source)) {
     const name = mouseButtonName(source);
     return name ? `${name} Button (Mouse)` : `Button ${mouseButtonIndex(source)} (Mouse)`;
   }
   if (typeof source === "string") return source;
   if (typeof source === "number") return `Button ${source} (Gamepad)`;
-  if (source && typeof source === "object") {
-    const s = source as Record<string, unknown>;
-    const type = String(s["_type"] ?? "");
+  if (isRecord(source)) {
+    const type = String(source["_type"] ?? "");
     switch (type) {
       case "mouse:delta":
         return "Mouse Delta";
@@ -1001,17 +1001,17 @@ function _getSourceDisplayName(source: BindingSource): string {
       case "composite1d":
         return "Composite";
       case "gesture:tap":
-        return `Tap (Touch, ${String(s["fingers"] ?? 1)}F)`;
+        return `Tap (Touch, ${String(source["fingers"] ?? 1)}F)`;
       case "gesture:swipe":
-        return `Swipe ${String(s["direction"] ?? "")} (Touch)`;
+        return `Swipe ${String(source["direction"] ?? "")} (Touch)`;
       case "gesture:pinch":
         return "Pinch (Touch)";
       case "gesture:rotate":
         return "Rotate (Touch)";
       case "virtual:joystick":
-        return `Virtual Joystick ${s["axis"] ? `${String(s["axis"]).toUpperCase()} ` : ""}(${String(s["id"])})`;
+        return `Virtual Joystick ${source["axis"] ? `${String(source["axis"]).toUpperCase()} ` : ""}(${String(source["id"])})`;
       case "virtual:button":
-        return `Virtual Button (${String(s["id"])})`;
+        return `Virtual Button (${String(source["id"])})`;
       case "gyro:roll":
         return "Gyro Roll";
       case "gyro:pitch":
@@ -1023,7 +1023,7 @@ function _getSourceDisplayName(source: BindingSource): string {
       case "motion:shake":
         return "Shake";
       case "motion:tilt":
-        return `Tilt ${String(s["axis"] ?? "")} ${String(s["degrees"] ?? "")}°`;
+        return `Tilt ${String(source["axis"] ?? "")} ${String(source["degrees"] ?? "")}°`;
       default:
         return type || String(source);
     }

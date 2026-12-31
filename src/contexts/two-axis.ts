@@ -15,6 +15,7 @@ type TwoAxisSource =
   | "gamepad:stick:left"
   | "gamepad:stick:right"
   | "gyro:rotation-rate"
+  | { readonly _type: "gyro:rotation-rate" }
   | CompositeSource
   | MouseDeltaSource
   | JoystickSource;

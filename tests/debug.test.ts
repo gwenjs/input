@@ -730,7 +730,6 @@ describe("getBindingMap — additional formatSource coverage", () => {
   it("formats unknown _type object in default branch (line 301)", () => {
     const { debug, player, context } = makeDebugAPI();
     const action = defineAction("custom", { type: "button" });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const source = { _type: "custom:widget" } as any;
     const binding = bind(action, source);
     const def = defineInputContext("gameplay", { priority: 10, bindings: [binding] });

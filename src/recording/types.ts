@@ -73,7 +73,6 @@ export interface InputRecording {
   readonly frames: ReadonlyArray<InputRecordingFrame>;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-namespace
 export namespace InputRecording {
   /**
    * Validates and parses a raw (unknown) value into an `InputRecording`.

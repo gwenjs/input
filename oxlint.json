@@ -1,1 +1,94 @@
-{ "extends": ["oxlint:recommended"] }
+{
+  "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/npm/oxlint/configuration_schema.json",
+  "rules": {
+    "no-unused-vars": "error",
+    "no-var": "error",
+    "prefer-const": "error",
+    "eqeqeq": "error",
+    "no-console": "warn",
+    "typescript/no-explicit-any": "error",
+    "typescript/consistent-type-assertions": [
+      "error",
+      {
+        "assertionStyle": "never"
+      }
+    ],
+    "typescript/no-non-null-assertion": "error",
+    "typescript/ban-ts-comment": [
+      "error",
+      {
+        "ts-ignore": true,
+        "ts-expect-error": "allow-with-description"
+      }
+    ]
+  },
+  "env": {
+    "browser": true,
+    "node": true
+  },
+  "overrides": [
+    {
+      "files": ["src/devices/gamepad.ts"],
+      "rules": {
+        "eqeqeq": "off"
+      }
+    },
+    {
+      "files": [
+        "tests/debug.test.ts",
+        "tests/players.test.ts",
+        "tests/sources.test.ts",
+        "tests/touch.test.ts"
+      ],
+      "rules": {
+        "typescript/no-explicit-any": "off"
+      }
+    },
+    {
+      "files": [
+        "src/actions/define-input-schema.ts",
+        "src/debug/debug-api.ts",
+        "src/devices/gamepad.ts",
+        "src/devices/gyro.ts",
+        "src/devices/keyboard.ts",
+        "src/devices/mouse.ts",
+        "src/devices/touch.ts",
+        "src/interactions/pipeline.ts",
+        "src/players/binding-resolver.ts",
+        "src/players/input-service.ts",
+        "src/players/player-input.ts",
+        "src/plugin/index.ts",
+        "src/processors/pipeline.ts",
+        "src/recording/playback.ts",
+        "src/recording/recorder.ts",
+        "src/recording/types.ts",
+        "tests/conformance-composables.test.ts",
+        "tests/conformance-module.test.ts",
+        "tests/debug.test.ts",
+        "tests/dev-overlay.test.ts",
+        "tests/devices.test.ts",
+        "tests/players.test.ts",
+        "tests/processors.test.ts",
+        "tests/sources.test.ts",
+        "tests/touch.test.ts",
+        "tests/virtual.test.ts"
+      ],
+      "rules": {
+        "typescript/consistent-type-assertions": "off"
+      }
+    },
+    {
+      "files": [
+        "src/plugin/index.ts",
+        "tests/dev-overlay.test.ts",
+        "tests/integration.test.ts",
+        "tests/recording.test.ts",
+        "tests/touch.test.ts",
+        "tests/virtual.test.ts"
+      ],
+      "rules": {
+        "typescript/no-non-null-assertion": "off"
+      }
+    }
+  ]
+}

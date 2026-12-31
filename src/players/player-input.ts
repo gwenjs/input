@@ -586,8 +586,7 @@ export class PlayerInput {
    * drive its action are left out, with a warning: the binding keeps its default, and the rest applies.
    *
    * @param snapshot - The snapshot to restore.
-   * @remarks Action names must be unique across all registered contexts.
-   * If two actions share the same `.name` string, only the first-registered action will be matched.
+   * @remarks An override says its action, its context and its place, and changes that binding only.
    */
   importBindings(snapshot: BindingsSnapshot): void {
     // Validate snapshot shape to guard against malformed or adversarial data

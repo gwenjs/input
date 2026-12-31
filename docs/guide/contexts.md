@@ -112,6 +112,8 @@ input({
 
 Write your contexts before the spread. If the package also has a `menu`, TypeScript then reports yours as overwritten. After the spread, yours replaces it with no error, and so does a second package: when two spreads share a key, the last one wins. So a package gives its contexts names of its own, such as `platformer`, never `menu`.
 
+A package also puts its name in front of the names of its actions, such as `platformer:jump`. Two actions of the same name and type are one action, and it answers to the keys of the active contexts. With two types, it is an error that names the action, the types and the contexts.
+
 A package that calls `input()` for the game types its options with `InputModuleConfig`, from `@gwenjs/input/module`.
 
 No context is added at runtime: declare them all, then activate them per player with `player.activateContext(name)`.

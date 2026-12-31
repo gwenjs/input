@@ -112,6 +112,8 @@ input({
 
 Écrivez vos contextes avant l'étalement. Si le paquet a aussi un `menu`, TypeScript signale alors que le vôtre est écrasé. Après l'étalement, le vôtre le remplace sans erreur, et un second paquet aussi : quand deux étalements ont la même clé, le dernier gagne. Un paquet donne donc à ses contextes des noms à lui, comme `platformer`, jamais `menu`.
 
+Un paquet met aussi son nom devant celui de ses actions, comme `platformer:jump`. Deux actions du même nom et du même type n'en font qu'une, qui répond aux touches des contextes actifs. Avec deux types, c'est une erreur qui nomme l'action, les types et les contextes.
+
 Un paquet qui appelle `input()` pour le jeu type ses options avec `InputModuleConfig`, de `@gwenjs/input/module`.
 
 Aucun contexte n'est ajouté à l'exécution : déclarez-les tous, puis activez-les par joueur avec `player.activateContext(name)`.

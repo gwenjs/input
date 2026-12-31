@@ -15,7 +15,7 @@ Crée une référence d'action typée. Son identité est son nom : deux évaluat
 
 | Paramètre | Type | Description |
 |-----------|------|-------------|
-| `name` | `string` | Nom lisible. Utilisé dans la sérialisation et la sortie de debug. Doit être unique dans le jeu. |
+| `name` | `string` | Nom lisible. Utilisé dans la sérialisation et la sortie de debug. Deux actions du même nom n'en font qu'une : elles doivent avoir le même type. |
 | `config.type` | `ActionType` | Type de valeur de l'action : `'button'`, `'axis1d'` ou `'axis2d'`. |
 
 **Retourne** `ActionRef<T>` — un objet avec un `id` (le nom), une chaîne `name` et le `type` littéral.

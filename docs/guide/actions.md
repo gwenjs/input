@@ -11,7 +11,7 @@ function defineAction<T extends ActionType>(
 ): ActionRef<T>
 ```
 
-Creates a typed action reference with a stable symbol identity.
+Creates a typed action reference whose identity is its name.
 
 ```ts
 import { defineAction } from '@gwenjs/input'
@@ -35,13 +35,13 @@ Each call to `defineAction` returns an `ActionRef<T>`:
 
 ```ts
 interface ActionRef<T extends ActionType> {
-  readonly id: symbol     // unique identity — no name collisions
+  readonly id: string     // the name: it is the identity of the action
   readonly name: string   // used in debug output and serialization
   readonly type: T        // literal type preserved for full TS inference
 }
 ```
 
-Export `ActionRef` objects from a shared module. Do not call `defineAction` more than once for the same logical action — the `id` symbol must be stable.
+Export `ActionRef` objects from a shared module. Two actions of one name are one action, and they must have the same type: `input({ contexts })` refuses two types.
 
 ## bind
 

@@ -15,7 +15,7 @@ Creates a typed action reference. Its identity is its name: two evaluations of `
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `name` | `string` | Human-readable name. Used in serialization and debug output. Must be unique within the game. |
+| `name` | `string` | Human-readable name. Used in serialization and debug output. Two actions of one name are one action: they must have the same type. |
 | `config.type` | `ActionType` | Action value type: `'button'`, `'axis1d'`, or `'axis2d'`. |
 
 **Returns** `ActionRef<T>` — an object with an `id` (the name), a `name` string, and the literal `type`.

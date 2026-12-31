@@ -31,7 +31,7 @@ import { endHeldParts, type HeldParts } from "./held-parts.js";
 import { readContexts } from "./read-contexts.js";
 import { endLocks, type RebindLocks } from "./rebind-lock.js";
 import { activateOwned, forgetOwners, opensWithScene, type ContextOwners } from "./scene-input.js";
-import { readSource, takesMore, type Taken, updateTaken } from "./taken.js";
+import { readSource, takesMore, type Taken, updateTaken, waitsNow } from "./taken.js";
 
 // Build flags set by `gwen:features`. No define (tests, a plain bundler) means on.
 const SCENES = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;
@@ -853,9 +853,6 @@ export class PlayerInput {
         }
       }
 
-      // Only what the last frame read as down can end: a short press of this frame is one.
-      const ends = more && !rawPressed && ip._canEnd;
-
       // Chosen by a press that is still down.
       const chosen = this._chosen.has(entry);
       if (chosen) rawPressed = both = false;
@@ -866,6 +863,9 @@ export class PlayerInput {
       if (locked) pp.rest();
       // `endHeldLocks` ended it, if the source was let go: under a menu that takes the key too.
       if (locked) rawPressed = false;
+
+      // Only what the last frame read as down can end: a short press of this frame is one.
+      const ends = !rawPressed && ip._canEnd && (more || locked || waitsNow(this, entry));
 
       let result: InteractionResult;
       if (both) {
@@ -883,7 +883,8 @@ export class PlayerInput {
         result = ip.evaluate(rawPressed, dt, this._stateOf, (RESULTS[place] ??= restResult()));
       }
       if (ends && result.isJustTriggered) {
-        // A `Tap` or a `Release` that ends because a context took its key starts nothing.
+        // A `Tap` or a `Release` that ends because a context took its key starts nothing, though the
+        // context closed since.
         ip.rest();
         result = { ...ip.evaluate(false, 0), isJustReleased: result.isJustReleased };
       }

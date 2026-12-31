@@ -171,6 +171,10 @@ const takenNow = (player: PlayerInput, entry: BindingEntry): readonly string[] =
 export const waitingIn = (player: PlayerInput, entry: BindingEntry): readonly string[] =>
   player._parts?.get(entry)?.inputs ?? ALL_FREE;
 
+/** `true` when an input of `entry` counted in the last frame, and a menu made it wait since. */
+export const waitsNow = (player: PlayerInput, entry: BindingEntry): boolean =>
+  share(waitingIn(player, entry), player._counted?.get(entry) ?? ALL_FREE);
+
 /** Reads `source` with only the inputs that `reads` accepts. The others are at rest. */
 function readerOf(
   player: PlayerInput,

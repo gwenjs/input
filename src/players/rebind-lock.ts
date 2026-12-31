@@ -1,8 +1,8 @@
 /**
  * The press that chooses a control is not a press of its action: a binding made by `rebind()` with
  * a source that is down reads idle until that source is released once. For a key, a mouse button, a
- * gamepad button, a virtual button, and a composite of them. Not part of `scene-input.ts`: a game
- * with no scene has a controls menu too.
+ * gamepad button and a virtual button. A composite waits until none of its keys is down. Not part
+ * of `scene-input.ts`: a game with no scene has a controls menu too.
  */
 import type { BindingEntry, BindingSource } from "../contexts/binding.js";
 import { isMouseButton, mouseButtonIndex } from "../contexts/mouse-sources.js";

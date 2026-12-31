@@ -274,7 +274,7 @@ describe("what the rule keeps (#67)", () => {
     expect([held, await game.next(save)]).toEqual(["---", "PT-"]);
   });
 
-  it("a composite with the chosen key reads 0 until the key is released", async () => {
+  it("a composite with the chosen key reads 0 until none of its keys is down", async () => {
     const game = await boot();
     const arrows = { down: Keys.ArrowDown, left: Keys.ArrowLeft, right: Keys.ArrowRight };
     const up = await game.choose(() => game.key("keydown", Keys.I));
@@ -288,11 +288,16 @@ describe("what the rule keeps (#67)", () => {
       return [x, y, game.player.action(throttle).value];
     };
     const held = [await read(), await read()];
-    for (const code of [Keys.I, Keys.K]) game.key("keyup", code);
+    // The player goes from the chosen key to another one of the composite: still waiting.
+    game.key("keydown", Keys.ArrowLeft);
+    game.key("keyup", Keys.I);
+    held.push(await read());
+    for (const code of [Keys.ArrowLeft, Keys.K]) game.key("keyup", code);
     const released = await read();
     for (const code of [Keys.I, Keys.K]) game.key("keydown", code);
     expect({ held, released, pressed: await read() }).toEqual({
       held: [
+        [0, 0, 0],
         [0, 0, 0],
         [0, 0, 0],
       ],

@@ -214,6 +214,15 @@ describe("a saved file", () => {
     );
   });
 
+  it("of version 1 at the start: the menu still takes its key from the game (#98)", async () => {
+    vi.spyOn(console, "warn").mockReturnValue();
+    const below = context("game", 0, [bind(Run, Keys.Enter)]);
+    const { w } = await start([below, menu], [], { initialBindings: [{ ...saved(), version: 1 }] });
+    key("keydown", Keys.Enter);
+    await frame(w);
+    expect([read(w, Run), read(w, Jump)]).toEqual(["---", "PT-"]);
+  });
+
   it("is the form of `initialBindings` and of an accessibility profile", async () => {
     const config = {
       initialBindings: [saved(inGame)],

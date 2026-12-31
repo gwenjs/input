@@ -117,8 +117,10 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
       keyboard = new KeyboardDevice();
       mouse = new MouseDevice();
       gamepad = GAMEPAD ? new GamepadDevice() : undefined;
-      touch = TOUCH ? new TouchDevice() : undefined;
-      gyro = GYRO ? new GyroDevice(cfg.gyro.smoothing, cfg.gyro.deadZone) : undefined;
+      touch = TOUCH ? new TouchDevice(cfg.touch.enabled) : undefined;
+      gyro = GYRO
+        ? new GyroDevice(cfg.gyro.smoothing, cfg.gyro.deadZone, cfg.gyro.enabled)
+        : undefined;
 
       try {
         if (typeof window !== "undefined") {

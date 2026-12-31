@@ -121,8 +121,8 @@ Use `exportBindings` and `importBindings` to save and restore per-player setting
 const snapshot = p1.exportBindings()
 localStorage.setItem('bindings-p0', JSON.stringify(snapshot))
 
-// Restore on next boot: `initialBindings` is not an option of `input({ ... })`,
-// it goes through `InputPlugin` (without the module)
+// Restore on next boot. With the module, call `importBindings()` in the game: see below.
+// Without it, `InputPlugin` takes the saved keys
 await engine.use(InputPlugin({
   initialBindings: [JSON.parse(localStorage.getItem('bindings-p0') ?? 'null')],
 }))

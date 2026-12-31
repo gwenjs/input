@@ -101,7 +101,7 @@ gp.isButtonJustPressed(0, 0)   // rising edge
 gp.isButtonJustReleased(0, 0)  // falling edge
 gp.getButtonValue(0, 0)        // analog value 0–1 (for triggers)
 
-// Axes — deadzone applied (default 0.15, configurable via InputPlugin({ gamepad: { deadzone } }))
+// Axes — a dead zone of 0.15 is applied. For a larger one, put DeadZone() on the binding
 gp.getAxis(0, 0)               // pad 0, axis index 0
 gp.getLeftStick(0)             // { x, y } — axes 0 and 1
 gp.getRightStick(0)            // { x, y } — axes 2 and 3
@@ -170,6 +170,8 @@ const Gameplay = defineInputContext('gameplay', {
 })
 ```
 
+To read no touch, write `input({ touch: { enabled: false } })`: the gestures and the virtual controls are off too. The browser then does as on any page: a tap is a left click, which the mouse reads, and a finger that moves can scroll the page.
+
 ## GyroDevice
 
 Reads device orientation (roll, pitch, yaw) and rotation rate from the `DeviceOrientationEvent` API.
@@ -197,3 +199,5 @@ button.onclick = async () => {
 ```
 
 See [`InputService.requestMotionPermission()`](/api/input-service#requestmotionpermission) for details.
+
+To read no gyroscope, write `input({ gyro: { enabled: false } })`: the motion gestures are off too, and the player is not asked for the permission.

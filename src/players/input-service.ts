@@ -190,7 +190,8 @@ export class InputService {
    * Calling from `onUpdate()` or autostart will fail silently on iOS.
    *
    * On platforms that do not require an explicit permission grant, this
-   * resolves immediately with `'granted'`.
+   * resolves immediately with `'granted'`. With `gyro: { enabled: false }`, it asks nothing and
+   * resolves with `'unavailable'`.
    *
    * @returns `'granted'` | `'denied'` | `'unavailable'`
    *
@@ -203,9 +204,9 @@ export class InputService {
    * ```
    */
   async requestMotionPermission(): Promise<"granted" | "denied" | "unavailable"> {
-    // The build cut the gyroscope: nothing to grant.
+    // The build cut the gyroscope, or `gyro.enabled` is false: nothing to grant.
     const gyro = this._devices.gyro;
-    if (gyro === undefined) return "unavailable";
+    if (!gyro?._enabled) return "unavailable";
     // `requestPermission` is iOS 13+ only and absent from the DOM types.
     const doe = typeof window !== "undefined" ? window.DeviceOrientationEvent : undefined;
     if (doe && "requestPermission" in doe && typeof doe.requestPermission === "function") {

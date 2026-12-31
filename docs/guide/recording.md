@@ -116,13 +116,13 @@ A recording holds the values, not the types of the actions. If an action has ano
 
 ## Auto-play on boot
 
-`recording` is not an option of `input({ ... })`. Without the module, pass the recording to `InputPlugin` to start playback immediately when the engine boots:
+Pass a recording of `InputRecording.fromJSON()` to `input({ recording })` in `gwen.config.ts`, or to `InputPlugin` in code, to start playback immediately when the engine boots. In `gwen.config.ts`, the recording goes into the code of the game: keep it short.
 
 ```ts
-import { InputPlugin } from '@gwenjs/input'
+import { InputPlugin, InputRecording } from '@gwenjs/input'
 import myRecording from './recordings/tutorial.json'
 
-await engine.use(InputPlugin({ recording: myRecording }))
+await engine.use(InputPlugin({ recording: InputRecording.fromJSON(myRecording) }))
 ```
 
 ## Notes

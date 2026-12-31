@@ -101,7 +101,7 @@ gp.isButtonJustPressed(0, 0)   // front montant
 gp.isButtonJustReleased(0, 0)  // front descendant
 gp.getButtonValue(0, 0)        // valeur analogique 0–1 (pour les gâchettes)
 
-// Axes — zone morte appliquée (défaut 0.15, configurable via InputPlugin({ gamepad: { deadzone } }))
+// Axes — une zone morte de 0.15 est appliquée. Pour une plus grande, mettez DeadZone() sur le binding
 gp.getAxis(0, 0)               // pad 0, index d'axe 0
 gp.getLeftStick(0)             // { x, y } — axes 0 et 1
 gp.getRightStick(0)            // { x, y } — axes 2 et 3
@@ -170,6 +170,8 @@ const Gameplay = defineInputContext('gameplay', {
 })
 ```
 
+Pour ne pas lire le tactile, écrivez `input({ touch: { enabled: false } })` : les gestes et les contrôles virtuels sont coupés aussi. Le navigateur fait alors comme sur toute page : un tap est un clic gauche, que la souris lit, et un doigt qui bouge peut faire défiler la page.
+
 ## GyroDevice
 
 Lit l'orientation de l'appareil (roulis, tangage, lacet) et la vitesse de rotation via l'API `DeviceOrientationEvent`.
@@ -197,3 +199,5 @@ button.onclick = async () => {
 ```
 
 Consultez [`InputService.requestMotionPermission()`](/fr/api/input-service#requestmotionpermission) pour les détails.
+
+Pour ne pas lire le gyroscope, écrivez `input({ gyro: { enabled: false } })` : les gestes de mouvement sont coupés aussi, et la permission n'est pas demandée au joueur.

@@ -116,13 +116,13 @@ Un enregistrement garde les valeurs, pas les types des actions. Si une action a 
 
 ## Lecture automatique au démarrage
 
-`recording` n'est pas une option de `input({ ... })`. Sans le module, passez l'enregistrement à `InputPlugin` pour démarrer la lecture immédiatement au démarrage du moteur :
+Passez un enregistrement d'`InputRecording.fromJSON()` à `input({ recording })` dans `gwen.config.ts`, ou à `InputPlugin` dans le code, pour démarrer la lecture immédiatement au démarrage du moteur. Dans `gwen.config.ts`, l'enregistrement va dans le code du jeu : gardez-le court.
 
 ```ts
-import { InputPlugin } from '@gwenjs/input'
+import { InputPlugin, InputRecording } from '@gwenjs/input'
 import myRecording from './recordings/tutorial.json'
 
-await engine.use(InputPlugin({ recording: myRecording }))
+await engine.use(InputPlugin({ recording: InputRecording.fromJSON(myRecording) }))
 ```
 
 ## Notes

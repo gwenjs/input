@@ -121,8 +121,8 @@ Utilisez `exportBindings` et `importBindings` pour sauvegarder et restaurer les 
 const snapshot = p1.exportBindings()
 localStorage.setItem('bindings-p0', JSON.stringify(snapshot))
 
-// Restaurer au prochain démarrage : `initialBindings` n'est pas une option de `input({ ... })`,
-// il passe par `InputPlugin` (sans le module)
+// Restaurer au prochain démarrage. Avec le module, appelez `importBindings()` dans le jeu : voir
+// plus bas. Sans lui, `InputPlugin` prend les touches sauvées
 await engine.use(InputPlugin({
   initialBindings: [JSON.parse(localStorage.getItem('bindings-p0') ?? 'null')],
 }))

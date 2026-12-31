@@ -78,6 +78,8 @@ export class GyroDevice implements InputDevice {
   constructor(
     private smoothing = 0.1,
     private deadZone = 0.02,
+    /** `false`: `attach()` does nothing. @internal */
+    readonly _enabled = true,
   ) {
     if (MOTION) this._gestures = new MotionGestures();
   }
@@ -87,7 +89,7 @@ export class GyroDevice implements InputDevice {
    * The `target` parameter is ignored — these events only fire on `window`.
    */
   attach(_target: EventTarget): void {
-    if (typeof window !== "undefined") {
+    if (this._enabled && typeof window !== "undefined") {
       window.addEventListener("deviceorientation", this.onOrientation);
       window.addEventListener("devicemotion", this.onMotion);
     }

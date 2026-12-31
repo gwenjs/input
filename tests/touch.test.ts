@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { TouchDevice } from "../src/devices/touch.js";
+import type { GestureSource } from "../src/contexts/binding.js";
+import { TouchDevice, type TouchPoint } from "../src/devices/touch.js";
 
 // Helper to create Touch objects
 function makeTouch(id: number, x: number, y: number, target = document.body): Touch {
@@ -16,11 +17,21 @@ function makeTouch(id: number, x: number, y: number, target = document.body): To
     rotationAngle: 0,
     force: 1,
     target,
-  } as Touch;
+  };
 }
 
+/** The finger `id`, which the device must know. */
+function pointOf(touch: TouchDevice, id: number): TouchPoint {
+  const point = touch.getPoint(id);
+  if (point === undefined) throw new Error(`no finger ${id} on the screen`);
+  return point;
+}
+
+const PINCH: GestureSource = { _type: "gesture:pinch" };
+const ROTATE: GestureSource = { _type: "gesture:rotate" };
+
 // Helper to dispatch TouchEvent
-function fireTouchEvent(target: EventTarget, type: string, touches: Touch[]): void {
+function fireTouchEvent(target: EventTarget, type: string, touches: Touch[], time?: number): void {
   const event = new TouchEvent(type, {
     bubbles: true,
     cancelable: true,
@@ -28,6 +39,8 @@ function fireTouchEvent(target: EventTarget, type: string, touches: Touch[]): vo
     targetTouches: type === "touchend" || type === "touchcancel" ? [] : touches,
     changedTouches: touches,
   });
+  // The device reads the speed of a swipe from it.
+  if (time !== undefined) Object.defineProperty(event, "timeStamp", { value: time });
   target.dispatchEvent(event);
 }
 
@@ -55,17 +68,16 @@ describe("TouchDevice", () => {
     expect(touch.pointCount).toBe(1);
     expect(touch.isTouching()).toBe(true);
 
-    const point = touch.getPoint(0);
-    expect(point).toBeDefined();
-    expect(point!.id).toBe(0);
-    expect(point!.position.x).toBe(100);
-    expect(point!.position.y).toBe(200);
-    expect(point!.phase).toBe("began");
+    const point = pointOf(touch, 0);
+    expect(point.id).toBe(0);
+    expect(point.position.x).toBe(100);
+    expect(point.position.y).toBe(200);
+    expect(point.phase).toBe("began");
 
     // After update, began -> stationary
     touch.update();
-    const pointAfter = touch.getPoint(0);
-    expect(pointAfter!.phase).toBe("stationary");
+    const pointAfter = pointOf(touch, 0);
+    expect(pointAfter.phase).toBe("stationary");
   });
 
   it("tracks touch move", () => {
@@ -76,12 +88,12 @@ describe("TouchDevice", () => {
     const t2 = makeTouch(0, 150, 250);
     fireTouchEvent(window, "touchmove", [t2]);
 
-    const point = touch.getPoint(0);
-    expect(point!.phase).toBe("moved");
-    expect(point!.position.x).toBe(150);
-    expect(point!.position.y).toBe(250);
-    expect(point!.deltaPosition.x).toBe(50);
-    expect(point!.deltaPosition.y).toBe(50);
+    const point = pointOf(touch, 0);
+    expect(point.phase).toBe("moved");
+    expect(point.position.x).toBe(150);
+    expect(point.position.y).toBe(250);
+    expect(point.deltaPosition.x).toBe(50);
+    expect(point.deltaPosition.y).toBe(50);
   });
 
   it("tracks touch end", () => {
@@ -92,9 +104,8 @@ describe("TouchDevice", () => {
     const t2 = makeTouch(0, 100, 200);
     fireTouchEvent(window, "touchend", [t2]);
 
-    const point = touch.getPoint(0);
-    expect(point).toBeDefined();
-    expect(point!.phase).toBe("ended");
+    const point = pointOf(touch, 0);
+    expect(point.phase).toBe("ended");
   });
 
   it("removes ended touches after update", () => {
@@ -128,11 +139,11 @@ describe("TouchDevice", () => {
     fireTouchEvent(window, "touchstart", [t1, t2]);
     touch.update();
 
-    const point0 = touch.getPoint(0);
-    const point1 = touch.getPoint(1);
+    const point0 = pointOf(touch, 0);
+    const point1 = pointOf(touch, 1);
 
-    expect(point0!.position.x).toBe(100);
-    expect(point1!.position.x).toBe(300);
+    expect(point0.position.x).toBe(100);
+    expect(point1.position.x).toBe(300);
   });
 
   it("transitions moved to stationary", () => {
@@ -145,8 +156,8 @@ describe("TouchDevice", () => {
     touch.update();
     touch.update();
 
-    const point = touch.getPoint(0);
-    expect(point!.phase).toBe("stationary");
+    const point = pointOf(touch, 0);
+    expect(point.phase).toBe("stationary");
   });
 
   it("transitions began to stationary", () => {
@@ -155,8 +166,8 @@ describe("TouchDevice", () => {
     touch.update();
     touch.update();
 
-    const point = touch.getPoint(0);
-    expect(point!.phase).toBe("stationary");
+    const point = pointOf(touch, 0);
+    expect(point.phase).toBe("stationary");
   });
 
   it("resets delta position for stationary touches", () => {
@@ -169,9 +180,9 @@ describe("TouchDevice", () => {
     touch.update();
     touch.update();
 
-    const point = touch.getPoint(0);
-    expect(point!.deltaPosition.x).toBe(0);
-    expect(point!.deltaPosition.y).toBe(0);
+    const point = pointOf(touch, 0);
+    expect(point.deltaPosition.x).toBe(0);
+    expect(point.deltaPosition.y).toBe(0);
   });
 
   it("stores start position", () => {
@@ -183,9 +194,9 @@ describe("TouchDevice", () => {
     fireTouchEvent(window, "touchmove", [t2]);
     touch.update();
 
-    const point = touch.getPoint(0);
-    expect(point!.startPosition.x).toBe(100);
-    expect(point!.startPosition.y).toBe(200);
+    const point = pointOf(touch, 0);
+    expect(point.startPosition.x).toBe(100);
+    expect(point.startPosition.y).toBe(200);
   });
 
   it("handles touch cancel", () => {
@@ -196,9 +207,8 @@ describe("TouchDevice", () => {
     const t2 = makeTouch(0, 100, 200);
     fireTouchEvent(window, "touchcancel", [t2]);
 
-    const point = touch.getPoint(0);
-    expect(point).toBeDefined();
-    expect(point!.phase).toBe("cancelled");
+    const point = pointOf(touch, 0);
+    expect(point.phase).toBe("cancelled");
   });
 
   it("removes cancelled touches after update", () => {
@@ -293,8 +303,8 @@ describe("TouchDevice - Gesture Detection", () => {
     const t2 = makeTouch(0, 200, 200);
     fireTouchEvent(window, "touchmove", [t2]);
 
-    const point = touch.getPoint(0);
-    expect(point!.position.x).toBe(200);
+    const point = pointOf(touch, 0);
+    expect(point.position.x).toBe(200);
   });
 
   it("calculates distance traveled", () => {
@@ -304,10 +314,10 @@ describe("TouchDevice - Gesture Detection", () => {
     const t2 = makeTouch(0, 200, 200);
     fireTouchEvent(window, "touchmove", [t2]);
 
-    const point = touch.getPoint(0);
+    const point = pointOf(touch, 0);
     const distance = Math.hypot(
-      point!.position.x - point!.startPosition.x,
-      point!.position.y - point!.startPosition.y,
+      point.position.x - point.startPosition.x,
+      point.position.y - point.startPosition.y,
     );
 
     expect(distance).toBeCloseTo(100, 1);
@@ -330,10 +340,9 @@ describe("TouchDevice - Position Access", () => {
     const t1 = makeTouch(0, 100, 200);
     fireTouchEvent(window, "touchstart", [t1]);
 
-    const point = touch.getPoint(0);
-    expect(point).toBeDefined();
-    expect(point!.position.x).toBe(100);
-    expect(point!.position.y).toBe(200);
+    const point = pointOf(touch, 0);
+    expect(point.position.x).toBe(100);
+    expect(point.position.y).toBe(200);
   });
 
   it("returns finger delta via getPoint", () => {
@@ -344,9 +353,9 @@ describe("TouchDevice - Position Access", () => {
     const t2 = makeTouch(0, 150, 250);
     fireTouchEvent(window, "touchmove", [t2]);
 
-    const point = touch.getPoint(0);
-    expect(point!.deltaPosition.x).toBe(50);
-    expect(point!.deltaPosition.y).toBe(50);
+    const point = pointOf(touch, 0);
+    expect(point.deltaPosition.x).toBe(50);
+    expect(point.deltaPosition.y).toBe(50);
   });
 
   it("returns undefined for non-existent finger", () => {
@@ -382,8 +391,7 @@ describe("Touch pinch and rotate gestures", () => {
     const t6 = makeTouch(1, 350, 200);
     fireTouchEvent(window, "touchmove", [t5, t6]);
 
-    const gestureSource = { _type: "gesture:pinch" as const };
-    expect(touch.isGestureActive(gestureSource as any)).toBe(true);
+    expect(touch.isGestureActive(PINCH)).toBe(true);
   });
 
   it("provides pinch delta value", () => {
@@ -395,9 +403,9 @@ describe("Touch pinch and rotate gestures", () => {
     const t4 = makeTouch(1, 350, 200);
     fireTouchEvent(window, "touchmove", [t3, t4]);
 
-    const gestureSource = { _type: "gesture:pinch" as const };
-    const value = touch.getGestureValue(gestureSource as any);
-    expect(typeof value).toBe("number");
+    const value = touch.getGestureValue(PINCH);
+    // 200 pixels between the fingers, then 300.
+    expect(value).toBeCloseTo(100);
   });
 
   it("activates rotate gesture with two fingers moving in arc", () => {
@@ -415,8 +423,7 @@ describe("Touch pinch and rotate gestures", () => {
     const t6 = makeTouch(1, 300, 200);
     fireTouchEvent(window, "touchmove", [t5, t6]);
 
-    const gestureSource = { _type: "gesture:rotate" as const };
-    expect(touch.isGestureActive(gestureSource as any)).toBe(true);
+    expect(touch.isGestureActive(ROTATE)).toBe(true);
   });
 
   it("provides rotate delta value", () => {
@@ -428,9 +435,8 @@ describe("Touch pinch and rotate gestures", () => {
     const t4 = makeTouch(1, 300, 200);
     fireTouchEvent(window, "touchmove", [t3, t4]);
 
-    const gestureSource = { _type: "gesture:rotate" as const };
-    const value = touch.getGestureValue(gestureSource as any);
-    expect(typeof value).toBe("number");
+    const value = touch.getGestureValue(ROTATE);
+    expect(value).toBeCloseTo(Math.atan2(100, 200));
   });
 
   it("handles touchcancel event", () => {
@@ -461,9 +467,9 @@ describe("Touch pinch and rotate gestures", () => {
     const t6 = makeTouch(1, 340, 200);
     fireTouchEvent(window, "touchmove", [t5, t6]);
 
-    const gestureSource = { _type: "gesture:pinch" as const };
-    const value = touch.getGestureValue(gestureSource as any);
-    expect(typeof value).toBe("number");
+    const value = touch.getGestureValue(PINCH);
+    // The two moves wait for the frame: 200 pixels, 240, then 280.
+    expect(value).toBeCloseTo(80);
   });
 
   it("second rotate move uses prevAngle (covers rotatePrevAngle !== null branch)", () => {
@@ -481,8 +487,9 @@ describe("Touch pinch and rotate gestures", () => {
     const t6 = makeTouch(1, 300, 200);
     fireTouchEvent(window, "touchmove", [t5, t6]);
 
-    const gestureSource = { _type: "gesture:rotate" as const };
-    expect(touch.isGestureActive(gestureSource as any)).toBe(true);
+    expect(touch.isGestureActive(ROTATE)).toBe(true);
+    // The two moves wait for the frame.
+    expect(touch.getGestureValue(ROTATE)).toBeCloseTo(Math.atan2(100, 200));
   });
 });
 
@@ -498,80 +505,50 @@ describe("Touch swipe gestures - direction coverage", () => {
     touch.detach(window);
   });
 
-  function fireSwipe(fromX: number, fromY: number, toX: number, toY: number, fingerId = 0): void {
-    const tStart = makeTouch(fingerId, fromX, fromY);
-    // Use a timeStamp-aware event
-    const startEvent = new TouchEvent("touchstart", {
-      bubbles: true,
-      cancelable: true,
-      touches: [tStart],
-      targetTouches: [tStart],
-      changedTouches: [tStart],
-      timeStamp: 0,
-    } as any);
-    window.dispatchEvent(startEvent);
+  type Direction = "up" | "down" | "left" | "right";
+  const DIRECTIONS: readonly Direction[] = ["up", "down", "left", "right"];
 
-    const tEnd = makeTouch(fingerId, toX, toY);
-    const endEvent = new TouchEvent("touchend", {
-      bubbles: true,
-      cancelable: true,
-      touches: [],
-      targetTouches: [],
-      changedTouches: [tEnd],
-      timeStamp: 100, // 100ms later — fast enough for velocity
-    } as any);
-    window.dispatchEvent(endEvent);
+  /** One finger goes from a point to another in `duration` ms, with a move before it ends. */
+  function fireSwipe(from: [number, number], to: [number, number], duration = 100): void {
+    fireTouchEvent(window, "touchstart", [makeTouch(0, ...from)], 1000);
+    fireTouchEvent(window, "touchmove", [makeTouch(0, ...to)], 1000 + duration / 2);
+    fireTouchEvent(window, "touchend", [makeTouch(0, ...to)], 1000 + duration);
   }
+  const swipes = (): Direction[] =>
+    DIRECTIONS.filter((direction) => touch.isGestureActive({ _type: "gesture:swipe", direction }));
 
   it("detects right swipe", () => {
-    const tStart = makeTouch(0, 100, 200);
-    const startEvent = new TouchEvent("touchstart", {
-      bubbles: true,
-      cancelable: true,
-      touches: [tStart],
-      targetTouches: [tStart],
-      changedTouches: [tStart],
-    });
-    window.dispatchEvent(startEvent);
-
-    // Move far right in quick succession
-    for (let x = 100; x <= 300; x += 50) {
-      const t = makeTouch(0, x, 200);
-      fireTouchEvent(window, "touchmove", [t]);
-    }
-
-    const tEnd = makeTouch(0, 300, 200);
-    const endEvent = new TouchEvent("touchend", {
-      bubbles: true,
-      cancelable: true,
-      touches: [],
-      targetTouches: [],
-      changedTouches: [tEnd],
-    });
-    window.dispatchEvent(endEvent);
-
-    const gestureSource = { _type: "gesture:swipe" as const, direction: "right" };
-    // May or may not fire depending on timing — just verify no throw
-    expect(typeof touch.isGestureActive(gestureSource as any)).toBe("boolean");
+    fireSwipe([100, 200], [300, 200]);
+    expect(swipes()).toEqual(["right"]);
   });
 
   it("detects swipe direction - left", () => {
-    fireSwipe(300, 200, 100, 200); // move left
-    const gestureSource = { _type: "gesture:swipe" as const, direction: "left" };
-    expect(typeof touch.isGestureActive(gestureSource as any)).toBe("boolean");
+    fireSwipe([300, 200], [100, 200]);
+    expect(swipes()).toEqual(["left"]);
   });
 
   it("detects swipe direction - up", () => {
-    fireSwipe(200, 300, 200, 100); // move up
-    const gestureSource = { _type: "gesture:swipe" as const, direction: "up" };
-    expect(typeof touch.isGestureActive(gestureSource as any)).toBe("boolean");
+    fireSwipe([200, 300], [200, 100]);
+    expect(swipes()).toEqual(["up"]);
   });
 
   it("detects swipe direction - down", () => {
-    fireSwipe(200, 100, 200, 300); // move down
-    const gestureSource = { _type: "gesture:swipe" as const, direction: "down" };
-    expect(typeof touch.isGestureActive(gestureSource as any)).toBe("boolean");
+    fireSwipe([200, 100], [200, 300]);
+    expect(swipes()).toEqual(["down"]);
   });
+
+  it.each([
+    [50, 100, ["right"]],
+    [49, 100, []],
+    [60, 200, ["right"]],
+    [60, 201, []],
+  ])(
+    "a move of %i pixels in %i ms gives %j: 50 pixels at least, 0.3 for each ms",
+    (x, ms, seen) => {
+      fireSwipe([0, 0], [x, 0], ms);
+      expect(swipes()).toEqual(seen);
+    },
+  );
 
   it("touch with canvas uses canvas-relative position", () => {
     const canvas = document.createElement("canvas");
@@ -593,44 +570,8 @@ describe("Touch swipe gestures - direction coverage", () => {
   });
 
   it("detects vertical swipe (absY > absX)", () => {
-    // Vertical swipe: need a touchmove to update position, then touchend
-    // dx=10, dy=200 → absY > absX → should detect down swipe
-    const tStart = makeTouch(0, 150, 100);
-    const startEvent = new TouchEvent("touchstart", {
-      bubbles: true,
-      cancelable: true,
-      touches: [tStart],
-      targetTouches: [tStart],
-      changedTouches: [tStart],
-      timeStamp: 0,
-    } as any);
-    window.dispatchEvent(startEvent);
-
-    // Move primarily downward via touchmove (so point.position gets updated)
-    const tMove = makeTouch(0, 160, 300); // dx=10, dy=200
-    const moveEvent = new TouchEvent("touchmove", {
-      bubbles: true,
-      cancelable: true,
-      touches: [tMove],
-      targetTouches: [tMove],
-      changedTouches: [tMove],
-      timeStamp: 50,
-    } as any);
-    window.dispatchEvent(moveEvent);
-
-    const tEnd = makeTouch(0, 160, 300);
-    const endEvent = new TouchEvent("touchend", {
-      bubbles: true,
-      cancelable: true,
-      touches: [],
-      targetTouches: [],
-      changedTouches: [tEnd],
-      timeStamp: 100,
-    } as any);
-    window.dispatchEvent(endEvent);
-
-    const downSource = { _type: "gesture:swipe" as const, direction: "down" };
-    expect(touch.isGestureActive(downSource as any)).toBe(true);
+    fireSwipe([150, 100], [160, 300]);
+    expect(swipes()).toEqual(["down"]);
   });
 });
 
@@ -647,12 +588,14 @@ describe("TouchDevice - unknown gesture type fallback", () => {
   });
 
   it("isGestureActive returns false for unknown gesture type", () => {
-    const result = touch.isGestureActive({ _type: "gesture:unknown" } as any);
+    // @ts-expect-error -- the types refuse this gesture, JavaScript can give it
+    const result = touch.isGestureActive({ _type: "gesture:unknown" });
     expect(result).toBe(false);
   });
 
   it("getGestureValue returns 0 for unknown gesture type", () => {
-    const result = touch.getGestureValue({ _type: "gesture:unknown" } as any);
+    // @ts-expect-error -- the types refuse this gesture, JavaScript can give it
+    const result = touch.getGestureValue({ _type: "gesture:unknown" });
     expect(result).toBe(0);
   });
 });

@@ -406,21 +406,32 @@ describe("MouseDevice", () => {
   });
 });
 
-interface MockGamepad {
-  connected: boolean;
-  buttons: { pressed: boolean; value: number; touched: boolean }[];
+/** A gamepad that the test moves. */
+interface TestPad extends Gamepad {
+  readonly buttons: GamepadButton[];
   axes: number[];
-  index: number;
-  id: string;
-  mapping: GamepadMappingType;
-  timestamp: number;
-  hapticActuators: GamepadHapticActuator[];
-  vibrationActuator: GamepadHapticActuator | null;
+}
+
+/** A connected gamepad at rest, with 17 buttons and 4 axes. */
+function makePad(index: number): TestPad {
+  return {
+    connected: true,
+    buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0, touched: false })),
+    axes: [0, 0, 0, 0],
+    index,
+    id: "Mock Gamepad",
+    mapping: "standard",
+    timestamp: 0,
+    vibrationActuator: {
+      playEffect: async () => "complete",
+      reset: async () => "complete",
+    },
+  };
 }
 
 describe("GamepadDevice", () => {
   let gamepad: GamepadDevice;
-  let mockGamepad: MockGamepad;
+  let mockGamepad: TestPad;
 
   beforeEach(() => {
     // jsdom doesn't define getGamepads — define it so vi.spyOn works
@@ -435,17 +446,7 @@ describe("GamepadDevice", () => {
     gamepad = new GamepadDevice(0.15);
     gamepad.attach(window);
 
-    mockGamepad = {
-      connected: true,
-      buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0, touched: false })),
-      axes: [0, 0, 0, 0],
-      index: 0,
-      id: "Mock Gamepad",
-      mapping: "standard",
-      timestamp: 0,
-      hapticActuators: [],
-      vibrationActuator: null,
-    };
+    mockGamepad = makePad(0);
   });
 
   afterEach(() => {
@@ -461,7 +462,7 @@ describe("GamepadDevice", () => {
   });
 
   it("detects connected gamepad", () => {
-    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad as Gamepad, null, null, null]);
+    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad, null, null, null]);
     gamepad.update();
 
     expect(gamepad.connectedCount()).toBe(1);
@@ -471,7 +472,7 @@ describe("GamepadDevice", () => {
 
   it("detects button press", () => {
     mockGamepad.buttons[0] = { pressed: true, value: 1, touched: true };
-    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad as Gamepad, null, null, null]);
+    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad, null, null, null]);
 
     gamepad.update();
 
@@ -481,7 +482,7 @@ describe("GamepadDevice", () => {
 
   it("detects button held", () => {
     mockGamepad.buttons[0] = { pressed: true, value: 1, touched: true };
-    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad as Gamepad, null, null, null]);
+    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad, null, null, null]);
 
     gamepad.update();
     gamepad.update();
@@ -492,7 +493,7 @@ describe("GamepadDevice", () => {
 
   it("detects button release", () => {
     mockGamepad.buttons[0] = { pressed: true, value: 1, touched: true };
-    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad as Gamepad, null, null, null]);
+    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad, null, null, null]);
 
     gamepad.update();
     gamepad.update();
@@ -506,7 +507,7 @@ describe("GamepadDevice", () => {
 
   it("reads button analog value", () => {
     mockGamepad.buttons[0] = { pressed: true, value: 0.75, touched: true };
-    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad as Gamepad, null, null, null]);
+    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad, null, null, null]);
 
     gamepad.update();
 
@@ -515,7 +516,7 @@ describe("GamepadDevice", () => {
 
   it("reads axis value", () => {
     mockGamepad.axes = [0.5, -0.3, 0, 0];
-    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad as Gamepad, null, null, null]);
+    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad, null, null, null]);
 
     gamepad.update();
 
@@ -525,7 +526,7 @@ describe("GamepadDevice", () => {
 
   it("applies deadzone to axes", () => {
     mockGamepad.axes = [0.1, -0.1, 0, 0]; // below 0.15 deadzone
-    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad as Gamepad, null, null, null]);
+    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad, null, null, null]);
 
     gamepad.update();
 
@@ -535,7 +536,7 @@ describe("GamepadDevice", () => {
 
   it("reads left stick", () => {
     mockGamepad.axes = [0.5, -0.3, 0, 0];
-    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad as Gamepad, null, null, null]);
+    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad, null, null, null]);
 
     gamepad.update();
 
@@ -546,7 +547,7 @@ describe("GamepadDevice", () => {
 
   it("reads right stick", () => {
     mockGamepad.axes = [0, 0, 0.7, -0.4];
-    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad as Gamepad, null, null, null]);
+    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad, null, null, null]);
 
     gamepad.update();
 
@@ -556,13 +557,8 @@ describe("GamepadDevice", () => {
   });
 
   it("handles multiple gamepads", () => {
-    const mockGamepad2 = { ...mockGamepad, index: 1 };
-    vi.spyOn(navigator, "getGamepads").mockReturnValue([
-      mockGamepad as Gamepad,
-      mockGamepad2 as Gamepad,
-      null,
-      null,
-    ]);
+    const mockGamepad2 = makePad(1);
+    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad, mockGamepad2, null, null]);
 
     gamepad.update();
 
@@ -572,7 +568,7 @@ describe("GamepadDevice", () => {
 
   it("resets all state", () => {
     mockGamepad.buttons[0] = { pressed: true, value: 1, touched: true };
-    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad as Gamepad, null, null, null]);
+    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad, null, null, null]);
 
     gamepad.update();
     gamepad.reset();
@@ -594,7 +590,7 @@ describe("GamepadDevice", () => {
     gp.onConnect = connectFn;
     gp.attach(window);
 
-    const mockPad = { index: 2 } as Gamepad;
+    const mockPad = makePad(2);
     window.dispatchEvent(Object.assign(new Event("gamepadconnected"), { gamepad: mockPad }));
 
     expect(connectFn).toHaveBeenCalledWith(2);
@@ -607,7 +603,7 @@ describe("GamepadDevice", () => {
     gp.onDisconnect = disconnectFn;
     gp.attach(window);
 
-    const mockPad = { index: 1 } as Gamepad;
+    const mockPad = makePad(1);
     window.dispatchEvent(Object.assign(new Event("gamepaddisconnected"), { gamepad: mockPad }));
 
     expect(disconnectFn).toHaveBeenCalledWith(1);
@@ -624,7 +620,7 @@ describe("GamepadDevice", () => {
   });
 
   it("getButtonCount returns button count for connected pad", () => {
-    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad as Gamepad, null, null, null]);
+    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad, null, null, null]);
     gamepad.update();
 
     expect(gamepad.getButtonCount(0)).toBe(17); // mockGamepad has 17 buttons

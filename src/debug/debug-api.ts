@@ -13,6 +13,7 @@
 import { isRecord } from "../recording/values.js";
 import { isMouseButton, mouseButtonIndex, mouseButtonName } from "../contexts/mouse-sources.js";
 import type { ActionType } from "../types.js";
+import { FollowedPlayer } from "./followed-player.js";
 import type { PlayerInput } from "../players/player-input.js";
 import type { InputService, InputServiceDevices } from "../players/input-service.js";
 import type { DeviceAssignment } from "../players/binding-resolver.js";
@@ -125,7 +126,7 @@ export interface RecordingStateEvent {
 
 /**
  * A point-in-time snapshot of the entire input system state.
- * Produced each frame by `InputDebugAPIImpl._tick()`.
+ * Made when `getSnapshot()` is called, and in each frame that `onFrame()` listens to.
  */
 export interface InputDebugSnapshot {
   /** Wall-clock timestamp (ms) of the snapshot. */
@@ -361,6 +362,7 @@ export class InputDebugAPIImpl implements InputDebugAPI {
   private readonly _prevDevices: (DeviceAssignment | null)[] = [];
   /** Previous binding fingerprint per player (JSON of exportBindings). */
   private readonly _prevBindingFingerprints: string[] = [];
+  private readonly _followed: readonly FollowedPlayer[];
   /** Previous recording state. */
   private _prevRecordingState: InputRecordingState = "idle";
 
@@ -369,6 +371,7 @@ export class InputDebugAPIImpl implements InputDebugAPI {
     private readonly _devices: InputServiceDevices,
     private readonly _service: InputService,
   ) {
+    this._followed = _players.map((player) => new FollowedPlayer(player));
     for (let i = 0; i < _players.length; i++) {
       this._prevContexts[i] = [];
       this._prevDevices[i] = null;
@@ -379,9 +382,8 @@ export class InputDebugAPIImpl implements InputDebugAPI {
   // ── Internal tick ─────────────────────────────────────────────────────────
 
   /**
-   * Called each frame by the plugin's `engine:afterTick` hook (after
-   * `recorder._captureFrame`). Builds the snapshot, fires per-frame
-   * listeners, and detects state changes.
+   * Called each frame by the plugin's `engine:afterTick` hook (after `recorder._captureFrame`).
+   * Gives a snapshot to who listens to the frames, and tells the changes.
    *
    * @param frameIndex - Absolute frame counter from the plugin.
    * @internal
@@ -389,17 +391,25 @@ export class InputDebugAPIImpl implements InputDebugAPI {
   _tick(frameIndex: number): void {
     this._frame = frameIndex;
     const now = Date.now();
-    const snap = this.getSnapshot(now);
 
-    // Fire frame listeners
-    for (const cb of this._frameListeners) cb(snap);
+    // The contexts, the device and the playback of this frame, before a listener changes them.
+    for (const followed of this._followed) followed.read();
 
-    for (const playerSnap of snap.players) {
-      const playerIdx = playerSnap.index;
+    // A copy of every action, only for a listener that asks for it (#148).
+    if (this._frameListeners.size > 0) {
+      const snap = this.getSnapshot(now);
+      for (const cb of this._frameListeners) cb(snap);
+    }
+
+    for (const followed of this._followed) {
+      const { player, activeContexts, device: currDev } = followed;
+      const playerIdx = player.index;
 
       // ── Action history + onActionTriggered ────────────────────────────────
-      for (const action of playerSnap.actions) {
-        if (action.isJustTriggered) {
+      for (const action of followed.buttons) {
+        const state = followed.stateOf(action);
+        if (state === undefined) continue;
+        if (state.isJustTriggered) {
           const event: ActionEvent = {
             frame: frameIndex,
             timestamp: now,
@@ -413,11 +423,11 @@ export class InputDebugAPIImpl implements InputDebugAPI {
               frame: frameIndex,
               player: playerIdx,
               actionName: action.name,
-              value: action.value,
+              value: state.isPressed,
             });
           }
         }
-        if (action.isJustReleased) {
+        if (state.isJustReleased) {
           this._appendHistory(action.name, {
             frame: frameIndex,
             timestamp: now,
@@ -430,20 +440,15 @@ export class InputDebugAPIImpl implements InputDebugAPI {
 
       // ── onContextChanged ─────────────────────────────────────────────────
       const prev = this._prevContexts[playerIdx] ?? [];
-      if (!arraysEqual(prev, playerSnap.activeContexts)) {
-        this._prevContexts[playerIdx] = [...playerSnap.activeContexts];
+      if (!arraysEqual(prev, activeContexts)) {
+        this._prevContexts[playerIdx] = [...activeContexts];
         for (const cb of this._contextChangedListeners) {
-          cb({
-            frame: frameIndex,
-            player: playerIdx,
-            activeContexts: [...playerSnap.activeContexts],
-          });
+          cb({ frame: frameIndex, player: playerIdx, activeContexts: [...activeContexts] });
         }
       }
 
       // ── onDeviceChanged ──────────────────────────────────────────────────
       const prevDev = this._prevDevices[playerIdx];
-      const currDev = playerSnap.device;
       if (prevDev === null || prevDev.type !== currDev.type || prevDev.slot !== currDev.slot) {
         this._prevDevices[playerIdx] = { ...currDev };
         if (prevDev !== null) {
@@ -454,8 +459,7 @@ export class InputDebugAPIImpl implements InputDebugAPI {
       }
 
       // ── onBindingChanged ─────────────────────────────────────────────────
-      const player = this._players[playerIdx];
-      if (player) {
+      if (followed.takeChange()) {
         const fingerprint = JSON.stringify(player.exportBindings().overrides);
         const prevFp = this._prevBindingFingerprints[playerIdx] ?? "";
         if (fingerprint !== prevFp) {
@@ -513,14 +517,6 @@ export class InputDebugAPIImpl implements InputDebugAPI {
             isJustTriggered: state.isJustTriggered,
             isJustReleased: state.isJustReleased,
             holdTime: state.holdTime,
-          });
-        } else if (state.type === "axis1d") {
-          actions.push({
-            name: ref.name,
-            type: ref.type,
-            value: state.value,
-            isJustTriggered: false,
-            isJustReleased: false,
           });
         } else {
           actions.push({

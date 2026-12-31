@@ -6,7 +6,7 @@
  * without it: A and D are held, and the menu has A. Another source waits whole: `held-lock.ts`.
  */
 import type { BindingEntry, BindingSource } from "../contexts/binding.js";
-import { inputsOf } from "../contexts/inputs.js";
+import { inputsOf, partsOf } from "../contexts/inputs.js";
 import { resolveSource } from "./binding-resolver.js";
 import type { PlayerInput } from "./player-input.js";
 import { isNewPress, type Lock, pendingPress } from "./rebind-lock.js";
@@ -32,14 +32,6 @@ export interface HeldParts {
 
 const isDown = (player: PlayerInput, part: BindingSource): boolean =>
   resolveSource(part, player._devices, player._deviceAssignment.slot) === true;
-
-/** Two by two. In a saved file, one can be a button on the screen, a tilt, or nothing. */
-export function partsOf(source: BindingSource): BindingSource[] {
-  if (typeof source !== "object") return [];
-  if (source?._type === "composite1d") return [source.negative, source.positive];
-  if (source?._type !== "composite2d") return [];
-  return [source.left, source.right, source.up, source.down];
-}
 
 /**
  * What waits in `entry` from now on: each of its keys that `lockOf` gives a state, from the one that

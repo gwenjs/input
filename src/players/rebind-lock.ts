@@ -8,10 +8,10 @@
  * scene has a controls menu too.
  */
 import type { BindingEntry, BindingSource } from "../contexts/binding.js";
-import { inputsOf } from "../contexts/inputs.js";
+import { partInputs, partsOf } from "../contexts/inputs.js";
 import { isMouseButton, mouseButtonIndex } from "../contexts/mouse-sources.js";
 import type { ButtonStateMachine } from "../devices/button-state-machine.js";
-import { pressedAndReleased, resolveSource, type DeviceSet } from "./binding-resolver.js";
+import { type DeviceSet, isPulse, pressedAndReleased, resolveSource } from "./binding-resolver.js";
 import type { PlayerInput } from "./player-input.js";
 
 // Set by `gwen:features`. A game with no scene has nothing of this.
@@ -24,17 +24,11 @@ const SCENES = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;
 export type Lock = "unseen" | "tapped" | "held" | "over";
 export type RebindLocks = Map<BindingEntry, Lock>;
 
-/** The keys and buttons of a composite, none for another source. A saved one can hold numbers. */
-export function partsOf(source: BindingSource): (string | number)[] {
-  // A context that opens can hold a source written by hand, with no `_type`.
-  if (typeof source !== "object" || !source?._type?.startsWith("composite")) return [];
-  const parts = Object.entries(source).map(([name, part]): unknown => name !== "_type" && part);
-  return parts.filter((part) => typeof part === "string" || typeof part === "number");
-}
-
 const isDown = (source: BindingSource, devices: DeviceSet, slot: number): boolean =>
-  resolveSource(source, devices, slot) === true ||
-  partsOf(source).some((part) => isDown(part, devices, slot));
+  resolveSource(source, devices, slot) === true;
+
+/** A source and its parts. One level: a source from JavaScript can hold itself. */
+const wholeOf = (source: BindingSource): BindingSource[] => [source, ...partsOf(source)];
 
 function pending<K extends string | number>(m: ButtonStateMachine<K>, key: K): Lock | undefined {
   if (!m.pendingDown.has(key)) return undefined;
@@ -71,13 +65,19 @@ export function lockChosen(
   const lock = pendingPress(source, devices);
   if (lock !== undefined) locks.set(entry, lock);
   else if (partsOf(source).some((part) => pendingPress(part, devices))) locks.set(entry, "unseen");
-  else if (isDown(source, devices, slot)) locks.set(entry, "held");
+  else if (wholeOf(source).some((part) => isDown(part, devices, slot))) locks.set(entry, "held");
 }
 
-/** The keys of a composite without those that a higher context takes. */
-export function partsLeft(player: PlayerInput, entry: BindingEntry): (string | number)[] {
+/**
+ * The keys of a composite without those that a higher context takes. A saved one can have a part
+ * that is nothing, a composite, a tap or a swipe: it never counts as down, and is left out.
+ */
+export function partsLeft(player: PlayerInput, entry: BindingEntry): BindingSource[] {
   const taken = player._taken?.from.get(entry)?.taken.now() ?? [];
-  const isLeft = (part: string | number) => !inputsOf(part).some((each) => taken.includes(each));
+  const isLeft = (part: BindingSource): boolean => {
+    const inputs = partInputs(part);
+    return inputs.length > 0 && !isPulse(part) && !inputs.some((each) => taken.includes(each));
+  };
   return partsOf(entry.source).filter(isLeft);
 }
 
@@ -85,7 +85,7 @@ export function partsLeft(player: PlayerInput, entry: BindingEntry): (string | n
 function pressedAgain(
   player: PlayerInput,
   entry: BindingEntry,
-  parts: readonly (string | number)[],
+  parts: readonly BindingSource[],
 ): boolean {
   const { _devices: devices, _deviceAssignment: assigned } = player;
   if (isNewPress(entry.source, devices)) return true;
@@ -97,7 +97,7 @@ function pressedAgain(
  * The keys of a composite that a chosen lock waits for. A scene that gives a key back locks nothing
  * with `lockHeldOnSceneChange: false`: there, a key that waits is waited for, though a menu has it.
  */
-function partsToWait(player: PlayerInput, entry: BindingEntry): (string | number)[] {
+function partsToWait(player: PlayerInput, entry: BindingEntry): BindingSource[] {
   if (SCENES && player._entered !== undefined) return partsOf(entry.source);
   return partsLeft(player, entry);
 }
@@ -108,7 +108,7 @@ export function endLocks(player: PlayerInput): void {
   for (const [entry, lock] of locks) {
     const parts = partsToWait(player, entry);
     // No key left: the whole source, though a menu has it.
-    const read = parts.length > 0 ? parts : [entry.source];
+    const read = parts.length > 0 ? parts : wholeOf(entry.source);
     const down = read.some((part) => isDown(part, devices, assigned.slot));
     const again =
       (lock === "tapped" && down) || (lock === "held" && pressedAgain(player, entry, parts));

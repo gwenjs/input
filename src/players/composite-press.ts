@@ -36,7 +36,9 @@ export function changedBetween(
 ): boolean {
   const { _devices: devices, _deviceAssignment: assigned } = player;
   // Most frames end here: no list is made.
-  if (devices.keyboard.machine.both.size + devices.mouse.buttons.both.size === 0) return false;
+  const { keyboard, mouse, virtualControls } = devices;
+  const onScreen = virtualControls?.machine.both.size ?? 0;
+  if (keyboard.machine.both.size + mouse.buttons.both.size + onScreen === 0) return false;
   const waits = waitingIn(player, entry);
   const short = partsLeft(player, entry).filter(
     (part) => pressedAndReleased(part, devices) && !waits.includes(inputsOf(part)[0]),

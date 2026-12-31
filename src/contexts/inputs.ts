@@ -13,7 +13,20 @@ export const isComposite = (source: BindingSource): boolean =>
   typeof source === "object" &&
   (source?._type === "composite1d" || source?._type === "composite2d");
 
-const partInputs = (part: BindingSource): string[] => (isComposite(part) ? [] : inputsOf(part));
+/**
+ * The parts of a composite, two by two, and none for another source. In a saved file, one can be a
+ * number, a button on the screen, a tilt, or nothing.
+ */
+export function partsOf(source: BindingSource): BindingSource[] {
+  if (typeof source !== "object") return [];
+  if (source?._type === "composite1d") return [source.negative, source.positive];
+  if (source?._type !== "composite2d") return [];
+  return [source.left, source.right, source.up, source.down];
+}
+
+/** The inputs of one part. A composite in a composite is never read: it has none. */
+export const partInputs = (part: BindingSource): string[] =>
+  isComposite(part) ? [] : inputsOf(part);
 
 /** The inputs of a source: the keys of a composite, the two axes of a stick, else itself. */
 export function inputsOf(source: BindingSource): string[] {

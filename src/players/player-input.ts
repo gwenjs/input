@@ -214,9 +214,6 @@ export class PlayerInput {
   /** @internal The keys that the last frame counted, once a context changes: see `taken.ts`. */
   declare _counted: Map<BindingEntry, readonly string[]> | undefined;
 
-  /** @internal The last frame was cut by `captureNextInput()`: it read no binding. */
-  declare _cut: boolean;
-
   /**
    * Who keeps each context active (scene scopes, or global). Written by `scene-input.ts`.
    * Declared only, like `_locked`.
@@ -381,7 +378,6 @@ export class PlayerInput {
     endLocks(this);
     endHeldLocks(this);
     endHeldParts(this);
-    this._cut = true;
 
     // Tick captureNextInput timeout and scan for first just-pressed input
     if (this._captureResolve !== null) {
@@ -447,7 +443,6 @@ export class PlayerInput {
       else this._evaluateAxis2DBindings(ref, bindings);
     }
     this._counted = undefined;
-    this._cut = false;
   }
 
   /**
@@ -868,7 +863,7 @@ export class PlayerInput {
       // Locked at a scene change, or when its context opened: "not pressed" until released once.
       const locked = this._locked?.has(entry);
       // `Smooth` starts from 0 when the lock ends: nothing is left of what was held.
-      if (chosen || locked) pp.rest();
+      if (locked) pp.rest();
       // `endHeldLocks` ended it, if the source was let go: under a menu that takes the key too.
       if (locked) rawPressed = false;
 

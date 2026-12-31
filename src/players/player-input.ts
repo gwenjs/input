@@ -8,14 +8,7 @@ import {
 } from "../contexts/mouse-sources.js";
 import { sourceRefusal } from "../contexts/two-axis.js";
 import { AxisSum, isAmount } from "./axis-sum.js";
-import type {
-  ActionRef,
-  ActionType,
-  ActionState,
-  ButtonActionState,
-  Axis1DActionState,
-  Axis2DActionState,
-} from "../types.js";
+import type { ActionRef, ActionType, ActionState } from "../types.js";
 import { ProcessorPipeline } from "../processors/pipeline.js";
 import { InteractionPipeline, type InteractionResult } from "../interactions/pipeline.js";
 import {
@@ -414,12 +407,13 @@ export class PlayerInput {
    * const { isJustTriggered } = player.action(Jump)
    * ```
    */
-  action<T extends ActionType>(ref: ActionRef<T>): ActionState<T> {
+  action<T extends ActionType>(ref: ActionRef<T>): ActionState<T>;
+  action(ref: ActionRef<ActionType>): ActionState<ActionType> {
     // Playback takes precedence over live device state.
     if (this._playbackStates !== null) {
       const ps = this._playbackStates.get(ref.id);
       // The recording knows an action by its name: another one of this name can have another type.
-      if (ps?.type === ref.type) return ps as ActionState<T>;
+      if (ps?.type === ref.type) return ps;
     }
 
     if (ref.type === "button") {
@@ -430,7 +424,7 @@ export class PlayerInput {
         isJustTriggered: r?.isJustTriggered ?? false,
         isJustReleased: r?.isJustReleased ?? false,
         holdTime: r?.holdTime ?? 0,
-      } as ButtonActionState as ActionState<T>;
+      };
     }
 
     if (ref.type === "axis1d") {
@@ -439,7 +433,7 @@ export class PlayerInput {
         type: "axis1d",
         value: s?.value ?? 0,
         rawValue: s?.rawValue ?? 0,
-      } as Axis1DActionState as ActionState<T>;
+      };
     }
 
     // axis2d
@@ -451,7 +445,7 @@ export class PlayerInput {
       value,
       rawValue,
       magnitude: Math.sqrt(value.x ** 2 + value.y ** 2),
-    } as Axis2DActionState as ActionState<T>;
+    };
   }
 
   // ── Rebinding ───────────────────────────────────────────────────────────────

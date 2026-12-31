@@ -10,7 +10,7 @@ const DEV = typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true;
 /** The service keys the input plugin provides. */
 export type InputServiceKey = "input" | "player:0" | "player:1" | "player:2" | "player:3";
 
-const PLAYER_KEYS = ["player:0", "player:1", "player:2", "player:3"] as const;
+export const PLAYER_KEYS = ["player:0", "player:1", "player:2", "player:3"] as const;
 
 function isPlayerCount(players: number): boolean {
   return Number.isInteger(players) && players >= 1 && players <= PLAYER_KEYS.length;

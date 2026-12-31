@@ -93,8 +93,8 @@ const FIRST: Readonly<Record<string, readonly string[]>> = {
 /** How many files still fail each rule. A number only goes down. */
 const LEFT = {
   "typescript/no-explicit-any": 4,
-  "typescript/consistent-type-assertions": 16,
-  "typescript/no-non-null-assertion": 6,
+  "typescript/consistent-type-assertions": 13,
+  "typescript/no-non-null-assertion": 5,
 };
 
 interface Finding {

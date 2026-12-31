@@ -40,12 +40,9 @@
     },
     {
       "files": [
-        "src/actions/define-input-schema.ts",
         "src/debug/debug-api.ts",
         "src/players/binding-resolver.ts",
-        "src/players/input-service.ts",
         "src/players/player-input.ts",
-        "src/plugin/index.ts",
         "tests/conformance-composables.test.ts",
         "tests/conformance-module.test.ts",
         "tests/debug.test.ts",
@@ -63,7 +60,6 @@
     },
     {
       "files": [
-        "src/plugin/index.ts",
         "tests/dev-overlay.test.ts",
         "tests/integration.test.ts",
         "tests/recording.test.ts",

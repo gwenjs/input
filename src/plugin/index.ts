@@ -2,7 +2,7 @@ import { definePlugin } from "@gwenjs/kit/plugin";
 import type { GwenPluginEngine } from "@gwenjs/schema";
 import { normalizeConfig } from "./config.js";
 import type { InputPluginConfig } from "./config.js";
-import { inputProvides, validateInputOptions } from "./provides.js";
+import { inputProvides, PLAYER_KEYS, validateInputOptions } from "./provides.js";
 import { InputService } from "../players/input-service.js";
 import { PlayerInput } from "../players/player-input.js";
 import type { DeviceAssignment, DeviceSet } from "../players/binding-resolver.js";
@@ -15,7 +15,6 @@ import { GyroDevice } from "../devices/gyro.js";
 import { VirtualControlsOverlay } from "../virtual/virtual-controls-overlay.js";
 import { InputRecorder } from "../recording/recorder.js";
 import { InputPlayback } from "../recording/playback.js";
-import type { InputRecording } from "../recording/types.js";
 import { InputDebugAPIImpl } from "../debug/debug-api.js";
 import { DevOverlay } from "../debug/dev-overlay.js";
 import { dropUnseenTaps, lockHeldActions, lockHeldRaw } from "../players/scene-input.js";
@@ -188,9 +187,10 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
 
         const deviceSet: DeviceSet = { keyboard, mouse, gamepad, touch, gyro, virtualControls };
 
-        const bindingsChangedCb = cfg.onBindingsChanged
+        const { onBindingsChanged } = cfg;
+        const bindingsChangedCb = onBindingsChanged
           ? (snapshot: import("../players/bindings-snapshot.js").BindingsSnapshot) =>
-              cfg.onBindingsChanged!(i, snapshot)
+              onBindingsChanged.call(cfg, i, snapshot)
           : undefined;
 
         const player = new PlayerInput(i, ctx, deviceSet, assignment, bindingsChangedCb);
@@ -214,12 +214,11 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
         player._accessibilityProfiles = cfg.accessibilityProfiles;
 
         // Restore persisted bindings if provided
-        if (cfg.initialBindings[i]) {
-          player.importBindings(cfg.initialBindings[i]!);
-        }
+        const saved = cfg.initialBindings[i];
+        if (saved) player.importBindings(saved);
 
         players.push(player);
-        engine.provide(`player:${i}` as "player:0" | "player:1" | "player:2" | "player:3", player);
+        engine.provide(PLAYER_KEYS[i], player);
       }
 
       const recorder_ = RECORDING ? new InputRecorder(players) : undefined;
@@ -254,7 +253,7 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
 
       // Auto-play a recording supplied in config.
       if (cfg.recording && playback_) {
-        playback_.load(cfg.recording as InputRecording);
+        playback_.load(cfg.recording);
         playback_.play();
       }
 

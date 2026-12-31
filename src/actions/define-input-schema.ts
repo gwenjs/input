@@ -93,13 +93,17 @@ export function defineInputSchema<
     priority: number;
     actions: S & Checked<S>;
   },
-): InputSchemaResult<S, Name> {
-  const actions = {} as RefsFromSchema<S>;
+): InputSchemaResult<S, Name>;
+export function defineInputSchema(
+  name: string,
+  config: { priority: number; actions: ActionSchemaMap },
+): { actions: Record<string, ActionRef<ActionType>>; context: InputContextDef } {
+  const actions: Record<string, ActionRef<ActionType>> = {};
   const bindings: BindingEntry[] = [];
 
   for (const [key, entry] of Object.entries(config.actions)) {
-    const ref = defineAction(key, { type: entry.type as ActionType });
-    (actions as Record<string, ActionRef<ActionType>>)[key] = ref;
+    const ref = defineAction(key, { type: entry.type });
+    actions[key] = ref;
 
     for (const binding of entry.bindings) {
       // A source object has a `_type`; `{ source, processors?, interactions? }` has none.

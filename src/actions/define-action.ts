@@ -12,7 +12,7 @@ import type { ActionType, ActionRef } from "../types.js";
  * actions with their bindings, prefer `defineInputSchema`.
  *
  * @param name - Human-readable name, used in serialization and debug output.
- *   Must be unique within the game — collisions produce silent runtime bugs.
+ *   Two actions of one name are one action: they must have the same type.
  * @param config - Configuration object containing the action's value type.
  * @returns A typed `ActionRef<T>` whose identity is its name.
  *

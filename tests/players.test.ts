@@ -15,7 +15,7 @@ import { defineInputContext } from "../src/contexts/define-input-context.js";
 import { resolveSource } from "../src/players/binding-resolver.js";
 import { AllOf } from "../src/interactions/all-of.js";
 import { Press } from "../src/interactions/press.js";
-import type { CompositeSource, Composite1DSource } from "../src/contexts/binding.js";
+import type { BindingSource, CompositeSource, Composite1DSource } from "../src/contexts/binding.js";
 
 function makeDevices() {
   return {
@@ -1298,7 +1298,7 @@ describe("PlayerInput - advanced branch coverage", () => {
     const { player, context } = makePlayer();
     const action = defineAction("throttle", { type: "axis1d" });
     // binding a composite2d source to axis1d → rawValue will be {x,y}, neither number nor boolean
-    const source: CompositeSource = {
+    const source: BindingSource = {
       _type: "composite2d",
       up: "KeyW",
       down: "KeyS",
@@ -1396,7 +1396,8 @@ describe("PlayerInput - uncovered branch coverage", () => {
     const { player, context, devices } = makePlayer();
     const action = defineAction("move", { type: "axis2d" });
     // A plain key string source returns boolean, not an {x,y} object
-    const binding = bind(action, "Space");
+    const source: BindingSource = "Space";
+    const binding = bind(action, source);
     const def = defineInputContext("gameplay", { priority: 10, bindings: [binding] });
 
     context.register(def);
@@ -1607,41 +1608,38 @@ describe("InputService — extended coverage", () => {
   it("requestMotionPermission returns 'unavailable' when DeviceOrientationEvent absent", async () => {
     const { service } = makeService();
     // Temporarily remove DeviceOrientationEvent from window
-    const original = (window as Record<string, unknown>)["DeviceOrientationEvent"];
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    delete (window as any)["DeviceOrientationEvent"];
+    vi.stubGlobal("DeviceOrientationEvent", undefined);
+    Reflect.deleteProperty(window, "DeviceOrientationEvent");
     try {
       const result = await service.requestMotionPermission();
       expect(result).toBe("unavailable");
     } finally {
-      (window as Record<string, unknown>)["DeviceOrientationEvent"] = original;
+      vi.unstubAllGlobals();
     }
   });
 
   it("requestMotionPermission returns 'granted' on iOS after permission granted", async () => {
     const { service } = makeService();
     const mockDOE = { requestPermission: vi.fn().mockResolvedValue("granted") };
-    const originalDOE = (window as Record<string, unknown>)["DeviceOrientationEvent"];
-    (window as Record<string, unknown>)["DeviceOrientationEvent"] = mockDOE;
+    vi.stubGlobal("DeviceOrientationEvent", mockDOE);
     try {
       const result = await service.requestMotionPermission();
       expect(result).toBe("granted");
       expect(mockDOE.requestPermission).toHaveBeenCalled();
     } finally {
-      (window as Record<string, unknown>)["DeviceOrientationEvent"] = originalDOE;
+      vi.unstubAllGlobals();
     }
   });
 
   it("requestMotionPermission returns 'denied' on iOS when permission denied", async () => {
     const { service } = makeService();
     const mockDOE = { requestPermission: vi.fn().mockResolvedValue("denied") };
-    const originalDOE = (window as Record<string, unknown>)["DeviceOrientationEvent"];
-    (window as Record<string, unknown>)["DeviceOrientationEvent"] = mockDOE;
+    vi.stubGlobal("DeviceOrientationEvent", mockDOE);
     try {
       const result = await service.requestMotionPermission();
       expect(result).toBe("denied");
     } finally {
-      (window as Record<string, unknown>)["DeviceOrientationEvent"] = originalDOE;
+      vi.unstubAllGlobals();
     }
   });
 
@@ -1650,13 +1648,12 @@ describe("InputService — extended coverage", () => {
     const mockDOE = {
       requestPermission: vi.fn().mockRejectedValue(new Error("NotAllowedError")),
     };
-    const originalDOE = (window as Record<string, unknown>)["DeviceOrientationEvent"];
-    (window as Record<string, unknown>)["DeviceOrientationEvent"] = mockDOE;
+    vi.stubGlobal("DeviceOrientationEvent", mockDOE);
     try {
       const result = await service.requestMotionPermission();
       expect(result).toBe("denied");
     } finally {
-      (window as Record<string, unknown>)["DeviceOrientationEvent"] = originalDOE;
+      vi.unstubAllGlobals();
     }
   });
 
@@ -1667,14 +1664,13 @@ describe("InputService — extended coverage", () => {
     vi.spyOn(devices.gyro, "attach").mockImplementation(() => {});
 
     const mockDOE = { requestPermission: vi.fn().mockResolvedValue("granted") };
-    const originalDOE = (window as Record<string, unknown>)["DeviceOrientationEvent"];
-    (window as Record<string, unknown>)["DeviceOrientationEvent"] = mockDOE;
+    vi.stubGlobal("DeviceOrientationEvent", mockDOE);
     try {
       await service.requestMotionPermission();
       expect(log.info).toHaveBeenCalledWith(expect.stringContaining("granted"));
       expect(devices.gyro.attach).toHaveBeenCalled();
     } finally {
-      (window as Record<string, unknown>)["DeviceOrientationEvent"] = originalDOE;
+      vi.unstubAllGlobals();
     }
   });
 
@@ -1684,13 +1680,12 @@ describe("InputService — extended coverage", () => {
     service._log = log;
 
     const mockDOE = { requestPermission: vi.fn().mockResolvedValue("denied") };
-    const originalDOE = (window as Record<string, unknown>)["DeviceOrientationEvent"];
-    (window as Record<string, unknown>)["DeviceOrientationEvent"] = mockDOE;
+    vi.stubGlobal("DeviceOrientationEvent", mockDOE);
     try {
       await service.requestMotionPermission();
       expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("denied"));
     } finally {
-      (window as Record<string, unknown>)["DeviceOrientationEvent"] = originalDOE;
+      vi.unstubAllGlobals();
     }
   });
 });
@@ -1904,6 +1899,7 @@ describe("PlayerInput — getRemappableActions display names", () => {
 describe("PlayerInput.importBindings — snapshot validation", () => {
   const Jump = defineAction("Jump", { type: "button" });
   const ctx = defineInputContext("game", {
+    priority: 0,
     bindings: [bind(Jump, "Space")],
   });
 

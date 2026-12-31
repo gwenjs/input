@@ -130,7 +130,7 @@ Efface tous les overrides de bindings du joueur, restaurant les valeurs par déf
 captureNextInput(options?: { timeout?: number }): Promise<BindingSource | null>
 ```
 
-Attend la prochaine touche, le prochain bouton de souris ou de manette, et le retourne comme `BindingSource` : un clic donne `MouseButton.Left`, un bouton de manette donne son numéro. Retourne `null` en cas de timeout.
+Attend la prochaine touche, le prochain bouton de souris ou de la manette de ce joueur, et le retourne comme `BindingSource` : un clic donne `MouseButton.Left`, un bouton de manette donne son numéro. Retourne `null` en cas de timeout.
 
 | Paramètre | Type | Description |
 |-----------|------|-------------|

@@ -22,9 +22,9 @@ export type DeviceType = "keyboard+mouse" | "gamepad" | "touch";
  * `slot` is only meaningful for gamepad assignments.
  */
 export interface DeviceAssignment {
-  type: DeviceType;
-  /** Gamepad slot index (0–3). Ignored for keyboard+mouse and touch. */
-  slot: number;
+  readonly type: DeviceType;
+  /** Gamepad slot index (0–3). Of player 0, whatever its type, when no player of type `"gamepad"` has it. */
+  readonly slot: number;
 }
 
 /** All device instances available to a single player. */

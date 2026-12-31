@@ -88,6 +88,8 @@ export class InteractionPipeline {
   private doubleTapStates: DoubleTapState[] = [];
   private toggleStates: ToggleState[] = [];
   private repeatStates: RepeatState[] = [];
+  /** @internal `isPressed` of the last frame that read the binding. */
+  _pressed = false;
 
   constructor(descriptors: readonly InteractionDescriptor[]) {
     // A condition never starts an action: alone, it would be silence.
@@ -146,6 +148,7 @@ export class InteractionPipeline {
     this.toggleStates = [];
     this.repeatStates = [];
     this.initStates();
+    this._pressed = false;
     this.toggleStates = toggles;
     for (const toggle of toggles) toggle.wasPressed = false;
   }
@@ -381,6 +384,7 @@ export class InteractionPipeline {
       }
     }
 
+    this._pressed = isPressed;
     return { isPressed, isJustTriggered, isJustReleased, holdTime };
   }
 }

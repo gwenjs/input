@@ -21,6 +21,7 @@ import {
   type DeviceType,
 } from "./binding-resolver.js";
 import type { BindingImportIssue, BindingsSnapshot } from "./bindings-snapshot.js";
+import type { GamepadOwners } from "./gamepad-owner.js";
 import { endHeldLocks, openAtRest, readContexts } from "./held-lock.js";
 import { endLocks, lockChosen, type RebindLocks } from "./rebind-lock.js";
 import { activateOwned, forgetOwners, opensWithScene, type ContextOwners } from "./scene-input.js";
@@ -109,7 +110,15 @@ export class PlayerInput {
   /** @internal */
   readonly _context: InputContext;
   /** @internal */
+  _assigned: DeviceAssignment;
+  /**
+   * The same, with the slot -1 when this player reads no gamepad. Every reading takes this slot.
+   * Written by `gamepad-owner.ts`.
+   * @internal
+   */
   _deviceAssignment: DeviceAssignment;
+  /** @internal Absent when the build cut the gamepad, and with no plugin. */
+  declare _gamepads: GamepadOwners | undefined;
   /** @internal */
   readonly _devices: DeviceSet;
 
@@ -230,7 +239,7 @@ export class PlayerInput {
     this.index = index;
     this._context = context;
     this._devices = devices;
-    this._deviceAssignment = assignment;
+    this._deviceAssignment = this._assigned = assignment;
     this._onBindingsChanged = onBindingsChanged;
   }
 
@@ -307,20 +316,35 @@ export class PlayerInput {
   // ── Device assignment ───────────────────────────────────────────────────────
 
   /**
-   * Reassigns the player's input device.
+   * Assigns a device to the player. A gamepad moves one player: the last one that is assigned to its
+   * slot with the type `"gamepad"`, else player 0 when it has this slot. The keyboard and the mouse
+   * are read by every player, whatever its type.
+   *
+   * A button of the gamepad that is held when it changes hands is not a press of the new player
+   * before it is released once. The actions of the old player end with no edge, and a `Toggle` is off.
    *
    * @param type - Device type to assign.
-   * @param slot - Gamepad slot (0–3). Ignored for keyboard+mouse and touch.
+   * @param slot - Gamepad slot (0–3).
+   *
+   * @example
+   * ```typescript
+   * // Two people with a gamepad each
+   * usePlayer(0).assignDevice('gamepad', 0)
+   * usePlayer(1).assignDevice('gamepad', 1)
+   * ```
    */
   assignDevice(type: DeviceType, slot = 0): void {
-    this._deviceAssignment = { type, slot };
+    this._assigned = { type, slot };
+    if (this._gamepads) this._gamepads.assigned(this);
+    else this._deviceAssignment = this._assigned;
   }
 
   /**
-   * The player's currently assigned input device.
+   * What `assignDevice()` gave to the player. Two players can have the same slot here: one of them
+   * reads the gamepad.
    */
   get assignedDevice(): DeviceAssignment {
-    return this._deviceAssignment;
+    return this._assigned;
   }
 
   // ── Frame update ────────────────────────────────────────────────────────────
@@ -358,7 +382,7 @@ export class PlayerInput {
         return;
       }
 
-      // Scan gamepad buttons on the assigned slot. A cut gamepad has none.
+      // Scan the buttons of the gamepad of this player. A cut gamepad has none.
       const slot = this._deviceAssignment.slot;
       const gamepad = this._devices.gamepad;
       const btnCount = gamepad?.getButtonCount(slot) ?? 0;
@@ -566,7 +590,7 @@ export class PlayerInput {
   /**
    * Waits for the next input and returns its `BindingSource`.
    *
-   * Scans keyboard, mouse buttons, and the assigned gamepad slot each frame.
+   * Scans keyboard, mouse buttons, and the gamepad that this player reads each frame.
    * Resolves with the first just-pressed source detected.
    * Resolves `null` if the timeout elapses without input.
    * A key with no name (virtual keyboard) is not a source: for "press any key", read

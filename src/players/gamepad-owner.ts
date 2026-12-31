@@ -52,7 +52,9 @@ function give(player: PlayerInput, slot: number): void {
     // `Toggle` is off again, and `Smooth` starts from 0.
     player._interactionPipelines.delete(entry);
     player._processorPipelines.delete(entry);
-    if (entry.action.type !== "button" || holdParts(player, entry)) continue;
+    if (entry.action.type !== "button") continue;
+    holdParts(player, entry);
+    // What is down and is no key of a composite: all waits.
     if (sourceDown(player, entry)) (player._locked ??= new Set()).add(entry);
   }
 }

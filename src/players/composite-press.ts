@@ -3,11 +3,13 @@
  * has one value for the frame, where its keys ended: what it was in between is read from here.
  */
 import type { BindingEntry } from "../contexts/binding.js";
+import { inputsOf } from "../contexts/inputs.js";
 import type { RawValue } from "../processors/pipeline.js";
 import { pressedAndReleased, resolveSource } from "./binding-resolver.js";
 import { pressOf } from "./held-lock.js";
 import type { PlayerInput } from "./player-input.js";
 import { partsLeft } from "./rebind-lock.js";
+import { waitingIn } from "./taken.js";
 
 /** What each key of a composite adds to its value. */
 const MOVES: Readonly<Record<string, readonly [x: number, y: number]>> = {
@@ -35,8 +37,9 @@ export function changedBetween(
   const { _devices: devices, _deviceAssignment: assigned } = player;
   // Most frames end here: no list is made.
   if (devices.keyboard.machine.both.size + devices.mouse.buttons.both.size === 0) return false;
+  const waits = waitingIn(player, entry);
   const short = partsLeft(player, entry).filter(
-    (part) => pressedAndReleased(part, devices) && !player._parts?.get(entry)?.has(part),
+    (part) => pressedAndReleased(part, devices) && !waits.includes(inputsOf(part)[0]),
   );
   if (short.length === 0) return false;
   const now = pressOf(entry, value);

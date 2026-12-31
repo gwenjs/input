@@ -852,6 +852,8 @@ export class PlayerInput {
     bindings: BindingEntry[],
     slot: number,
   ): void {
+    RAW.start();
+    PROCESSED.start();
     for (const entry of bindings) {
       if (this._chosen.has(entry)) continue;
       const pp = this._getOrCreatePP(entry);
@@ -863,7 +865,7 @@ export class PlayerInput {
       PROCESSED.addNumber(processed, amount);
     }
 
-    this._axis1dStates.set(ref.id, { value: PROCESSED.takeNumber(), rawValue: RAW.takeNumber() });
+    this._axis1dStates.set(ref.id, { value: PROCESSED.number(), rawValue: RAW.number() });
   }
 
   private _evaluateAxis2DBindings(
@@ -871,6 +873,8 @@ export class PlayerInput {
     bindings: BindingEntry[],
     slot: number,
   ): void {
+    RAW.start();
+    PROCESSED.start();
     for (const entry of bindings) {
       if (this._chosen.has(entry)) continue;
       const pp = this._getOrCreatePP(entry);
@@ -882,7 +886,7 @@ export class PlayerInput {
       PROCESSED.addPoint(processed, amount);
     }
 
-    this._axis2dStates.set(ref.id, { value: PROCESSED.takePoint(), rawValue: RAW.takePoint() });
+    this._axis2dStates.set(ref.id, { value: PROCESSED.point(), rawValue: RAW.point() });
   }
 
   private _notifyBindingsChanged(actionName?: string, bindingIndex?: number): void {

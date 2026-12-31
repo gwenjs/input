@@ -31,10 +31,11 @@ async function bundle(scenes: boolean): Promise<string> {
 }
 
 describe("lockHeldOnSceneChange in a build", () => {
-  it("V7 an app with no scene holds no lockHeld, _locked or scene:enter string", async () => {
+  // `_locked` is in every build since #98: a context that opens locks what is held, scene or not.
+  it("V7 an app with no scene holds no lockHeld, _rawLocked, _entered or scene:enter string", async () => {
     const code = await bundle(false);
     expect(code).toContain("InputPlugin");
-    expect(code.match(/lockHeld|_locked|_rawLocked|scene:enter|scene:stack/g)).toBeNull();
+    expect(code.match(/lockHeld|_rawLocked|_entered|scene:enter|scene:stack/g)).toBeNull();
   }, 60_000);
 
   it("#29 A7 an app with scenes holds the raw key lock; one with no scene does not", async () => {

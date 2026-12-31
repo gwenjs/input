@@ -418,7 +418,8 @@ export class PlayerInput {
     // Playback takes precedence over live device state.
     if (this._playbackStates !== null) {
       const ps = this._playbackStates.get(ref.id);
-      if (ps !== undefined) return ps as ActionState<T>;
+      // The recording knows an action by its name: another one of this name can have another type.
+      if (ps?.type === ref.type) return ps as ActionState<T>;
     }
 
     if (ref.type === "button") {

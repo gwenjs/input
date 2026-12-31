@@ -480,7 +480,9 @@ describe("InputRecording.fromJSON", () => {
       frames: [],
     };
 
-    expect(() => InputRecording.fromJSON(json)).toThrow();
+    expect(() => InputRecording.fromJSON(json)).toThrow(
+      'fromJSON: unsupported version "2" (expected 1)',
+    );
   });
 
   it("throws on missing fields", () => {
@@ -489,7 +491,7 @@ describe("InputRecording.fromJSON", () => {
       frameCount: 0,
     };
 
-    expect(() => InputRecording.fromJSON(json)).toThrow();
+    expect(() => InputRecording.fromJSON(json)).toThrow("fromJSON: invalid targetFps");
   });
 
   it("validates change.player out of bounds", () => {
@@ -502,7 +504,7 @@ describe("InputRecording.fromJSON", () => {
       frames: [{ index: 0, changes: [{ actionIndex: 0, player: 5, value: true }] }],
     };
 
-    expect(() => InputRecording.fromJSON(json)).toThrow();
+    expect(() => InputRecording.fromJSON(json)).toThrow("fromJSON: change.player 5 out of bounds");
   });
 
   it("validates change.player is negative", () => {
@@ -515,7 +517,7 @@ describe("InputRecording.fromJSON", () => {
       frames: [{ index: 0, changes: [{ actionIndex: 0, player: -1, value: true }] }],
     };
 
-    expect(() => InputRecording.fromJSON(json)).toThrow();
+    expect(() => InputRecording.fromJSON(json)).toThrow("fromJSON: change.player -1 out of bounds");
   });
 
   it("validates change.actionIndex out of range", () => {
@@ -528,7 +530,9 @@ describe("InputRecording.fromJSON", () => {
       frames: [{ index: 0, changes: [{ actionIndex: 99, player: 0, value: true }] }],
     };
 
-    expect(() => InputRecording.fromJSON(json)).toThrow();
+    expect(() => InputRecording.fromJSON(json)).toThrow(
+      "fromJSON: changes[0].actionIndex out of range",
+    );
   });
 
   it("validates change.value is valid type", () => {
@@ -541,7 +545,9 @@ describe("InputRecording.fromJSON", () => {
       frames: [{ index: 0, changes: [{ actionIndex: 0, player: 0, value: "invalid" }] }],
     };
 
-    expect(() => InputRecording.fromJSON(json)).toThrow();
+    expect(() => InputRecording.fromJSON(json)).toThrow(
+      "fromJSON: frame[0].changes[0].value must be boolean | number | {x,y}",
+    );
   });
 
   it("validates change must be object", () => {
@@ -554,7 +560,9 @@ describe("InputRecording.fromJSON", () => {
       frames: [{ index: 0, changes: ["not-an-object"] }],
     };
 
-    expect(() => InputRecording.fromJSON(json)).toThrow();
+    expect(() => InputRecording.fromJSON(json)).toThrow(
+      "fromJSON: frame[0].changes[0] must be an object",
+    );
   });
 
   it("validates change.player must be number", () => {
@@ -567,7 +575,28 @@ describe("InputRecording.fromJSON", () => {
       frames: [{ index: 0, changes: [{ actionIndex: 0, player: "wrong", value: true }] }],
     };
 
-    expect(() => InputRecording.fromJSON(json)).toThrow();
+    expect(() => InputRecording.fromJSON(json)).toThrow(
+      "fromJSON: changes[0].player must be a number",
+    );
+  });
+
+  it("throws on a frameCount that is not a whole number, and on a negative actionIndex", () => {
+    const change = { actionIndex: -1, player: 0, value: true };
+    const good = {
+      version: 1,
+      frameCount: 1,
+      targetFps: 60,
+      playerCount: 1,
+      actionNames: ["jump"],
+    };
+    const frames = [{ index: 0, changes: [change] }];
+
+    expect(() => InputRecording.fromJSON({ ...good, frameCount: 1.5, frames: [] })).toThrow(
+      "fromJSON: frameCount must be a non-negative integer",
+    );
+    expect(() => InputRecording.fromJSON({ ...good, frames })).toThrow(
+      "fromJSON: changes[0].actionIndex out of range",
+    );
   });
 
   it("accepts {x,y} object as change value", () => {
@@ -735,6 +764,11 @@ describe("Recording with axis1d and axis2d actions", () => {
 
     const recording = recorder.export();
     expect(recording.frameCount).toBe(2);
+    // Only `y` moves.
+    expect(recording.frames.flatMap(({ changes }) => changes.map(({ value }) => value))).toEqual([
+      { x: 0, y: -1 },
+      { x: 0, y: 0 },
+    ]);
   });
 
   it("plays back axis1d recording", () => {

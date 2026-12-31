@@ -315,3 +315,19 @@ describe("#138 at a scene change", () => {
     expect(read).toEqual(["--- --->", "PJ- --- ---", "PJ- P-- --- ---"]);
   });
 });
+
+describe("#158 a short press after a scene change", () => {
+  it("of A does not wake D, held since the scene before", async () => {
+    const read = await play(bind(jump, sides), "d.2..aA..D.dD..", { lock: true });
+    expect(read).toBe("PJ-> ---> ---> ---> ---> --- -JR ---");
+  });
+
+  it("starts nothing in the frame that sees the release, and starts in the next one", async () => {
+    const read = [
+      await play(bind(jump, wasd), "w.2..aWA.dD.", { lock: true }),
+      await play(bind(jump, wasd), "w.2aWA.dD.", { lock: true }),
+      await play(bind(jump, wasd), "w.2dD.W.dD.", { lock: "all" }),
+    ];
+    expect(read).toEqual(["PJ- --- --- --- -JR", "PJ- --- -JR", "PJ- --- --- -JR"]);
+  });
+});

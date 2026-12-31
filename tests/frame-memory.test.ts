@@ -35,14 +35,15 @@ const menus = {
   "without its own key": [bind(ok, Keys.A, { interactions: [AllOf(Keys.M)] })],
 };
 
-/** What a frame costs with `count` actions: in each ten, eight buttons and two axes. */
+/** What a frame costs with `count` actions: in each ten, eight buttons, one on a composite, and two axes. */
 async function frameWith(count: number, down: string[], menu: keyof typeof menus): Promise<number> {
   const bindings = Array.from({ length: count }, (_, i) => {
     if (i === 0) return bind(first, Keys.A);
     if (i % 10 === 8) return bind(defineAction(`Fm${i}`, { type: "axis1d" }), ad);
     if (i % 10 === 9) return bind(defineAction(`Fm${i}`, { type: "axis2d" }), wasd);
     const interactions = parts[i % 4];
-    return bind(defineAction(`Fm${i}`, { type: "button" }), Keys.A, { interactions });
+    const source = i % 10 === 7 ? ad : Keys.A;
+    return bind(defineAction(`Fm${i}`, { type: "button" }), source, { interactions });
   });
   const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
   try {

@@ -148,6 +148,8 @@ export class ProcessorPipeline {
 
   /** `Smooth` starts again from 0. */
   rest(): void {
+    // A map that is cleared makes a new table, even when it is empty.
+    if (this.smoothStates.size === 0) return;
     this.smoothStates.clear();
     this._smoothed = undefined;
   }

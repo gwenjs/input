@@ -8,6 +8,7 @@ import type { BindingEntry, BindingSource } from "../contexts/binding.js";
 import { conditionInputs, inputsOf, isConditional } from "../contexts/inputs.js";
 import { chordHeld, resolveSource } from "./binding-resolver.js";
 import { readContexts } from "./held-lock.js";
+import { KeptInputs } from "./kept-inputs.js";
 import type { PlayerInput } from "./player-input.js";
 import { lockChosen, pendingPress } from "./rebind-lock.js";
 
@@ -23,13 +24,19 @@ const ALWAYS: Takers = [];
 interface Lost {
   /** The inputs that are taken in each frame. */
   readonly always: readonly string[];
-  /** Those that are taken while the condition of one of these bindings is met. */
-  readonly when: ReadonlyMap<string, Takers>;
+  /** Those that are taken now: `always`, and what a binding takes while its condition is met. */
+  readonly taken: KeptInputs;
+  /** The keys of its `AllOf`. */
+  readonly chord: readonly string[];
+  /** The inputs of the source that are down. `undefined` when no condition can give one back. */
+  readonly down: KeptInputs | undefined;
   /** What is taken, as `readSource` saw it in this frame. */
   now: readonly string[];
+  /** Reads the source without `now`. Made again when `now` changes. */
+  read?: () => Value | undefined;
   /** What was taken in the last frame. */
   last: readonly string[];
-  /** The inputs of the source that were down in the last frame. Written when `when` has some. */
+  /** The inputs of the source that were down in the last frame. Written when there is `down`. */
   held: readonly string[];
 }
 export interface Taken {
@@ -55,6 +62,7 @@ function compute(player: PlayerInput): Taken | undefined {
   const needs = new Map<string, Set<string>>();
   // The same for the condition of one binding only.
   const conditions = new Map<BindingEntry, Set<string>>();
+  const met = (taker: BindingEntry): boolean => conditionsMet(player, taker);
   let ordered = false;
   const seen = new Set<BindingEntry>();
   const takers = new Map<string, Takers>();
@@ -86,7 +94,12 @@ function compute(player: PlayerInput): Taken | undefined {
       if (first.size > 0) needs.set(entry.action.id, first);
       if (always.length + when.size === 0) continue;
       const { last = [], held = [] } = player._taken?.from.get(entry) ?? {};
-      from.set(entry, { always, when, now: always, last, held });
+      const taken = new KeptInputs(
+        always,
+        [...when].map(([input, above]) => [input, () => above.some(met)]),
+      );
+      const down = when.size > 0 ? sourceDown(player, entry.source) : undefined;
+      from.set(entry, { always, taken, chord, down, now: always, last, held });
     }
     if (priority(names[i + 1]) === priority(name)) return;
     for (const entry of level) {
@@ -122,48 +135,58 @@ export function inOrder(
 
 /** `true` when the `AllOf` and the `ChordedWith` of `entry` are met now, as its context reads them. */
 function conditionsMet(player: PlayerInput, entry: BindingEntry): boolean {
-  const taken = takenNow(player, entry);
-  if (conditionInputs(entry).some((input) => taken.includes(input))) return false;
-  return entry.interactions.every((interaction) => {
-    if (interaction._type !== "chordedwith")
-      return chordHeld(interaction, player._devices, player._deviceAssignment.slot);
+  const lost = player._taken?.from.get(entry);
+  if (lost !== undefined && share(lost.chord, lost.taken.now())) return false;
+  const slot = player._deviceAssignment.slot;
+  // No closure: asked in each frame.
+  for (const interaction of entry.interactions) {
+    if (!chordHeld(interaction, player._devices, slot)) return false;
+    if (interaction._type !== "chordedwith") continue;
     const state = player._currentStates.get(interaction.actionId);
-    const met = interaction.condition === "isPressed" ? state?.isPressed : state?.isJustTriggered;
-    return met === true;
-  });
+    if (!(interaction.condition === "isPressed" ? state?.isPressed : state?.isJustTriggered))
+      return false;
+  }
+  return true;
+}
+
+/** `true` when one of `inputs` is in `taken`. No closure either. */
+function share(inputs: readonly string[], taken: readonly string[]): boolean {
+  for (const input of inputs) if (taken.includes(input)) return true;
+  return false;
 }
 
 /** The inputs that a higher context takes from `entry` now. */
-function takenNow(player: PlayerInput, entry: BindingEntry): readonly string[] {
-  const lost = player._taken?.from.get(entry);
-  if (lost === undefined || lost.when.size === 0) return lost?.always ?? ALL_FREE;
-  const now = [...lost.when].filter(([, takers]) => takers.some((t) => conditionsMet(player, t)));
-  return [...lost.always, ...now.map(([input]) => input)];
-}
+const takenNow = (player: PlayerInput, entry: BindingEntry): readonly string[] =>
+  player._taken?.from.get(entry)?.taken.now() ?? ALL_FREE;
 
-/** The value of `source` with only the inputs that `reads` accepts. The others are at rest. */
-function valueOf(
+/** Reads `source` with only the inputs that `reads` accepts. The others are at rest. */
+function readerOf(
   player: PlayerInput,
   source: BindingSource,
   reads: (input: string) => boolean,
-): Value {
-  const slot = player._deviceAssignment.slot;
+): () => Value {
+  const reader = (from: BindingSource) => (): Value =>
+    resolveSource(from, player._devices, player._deviceAssignment.slot);
   // A saved composite can hold the numbers of gamepad buttons.
   const key = (code: string): string => (inputsOf(code).some(reads) ? code : NO_KEY);
   if (typeof source === "object" && source._type === "composite2d") {
     const { up, down, left, right } = source;
     const keys = { up: key(up), down: key(down), left: key(left), right: key(right) };
-    return resolveSource({ _type: source._type, ...keys }, player._devices, slot);
+    return reader({ _type: source._type, ...keys });
   }
   if (typeof source === "object" && source._type === "composite1d") {
     const keys = { negative: key(source.negative), positive: key(source.positive) };
-    return resolveSource({ _type: source._type, ...keys }, player._devices, slot);
+    return reader({ _type: source._type, ...keys });
   }
-  const value = resolveSource(source, player._devices, slot);
+  const whole = reader(source);
   // A mouse move is one input with two values.
   const [x = "", y = x] = inputsOf(source);
-  if (typeof value !== "object") return reads(x) && value;
-  return { x: reads(x) ? value.x : 0, y: reads(y) ? value.y : 0 };
+  const [readsX, readsY] = [reads(x), reads(y)];
+  return () => {
+    const value = whole();
+    if (typeof value !== "object") return readsX && value;
+    return { x: readsX ? value.x : 0, y: readsY ? value.y : 0 };
+  };
 }
 
 /**
@@ -174,42 +197,52 @@ export function readSource(player: PlayerInput, entry: BindingEntry): Value | un
   const lost = player._taken?.from.get(entry);
   if (lost === undefined)
     return resolveSource(entry.source, player._devices, player._deviceAssignment.slot);
-  return readRest(player, entry, (lost.now = takenNow(player, entry)));
+  const now = lost.taken.now();
+  if (lost.read === undefined || now !== lost.now) lost.read = restOf(player, entry, now);
+  lost.now = now;
+  return lost.read();
 }
 
-/** Apart: the closure below costs memory at each call of its function, used or not. */
-function readRest(
+/** Reads what is left of `entry` without the inputs in `taken`. */
+function restOf(
   player: PlayerInput,
   entry: BindingEntry,
   taken: readonly string[],
-): Value | undefined {
+): () => Value | undefined {
   const { source } = entry;
   const free = (input: string): boolean => !taken.includes(input);
-  if (inputsOf(source).some(free) && conditionInputs(entry).every(free))
-    return valueOf(player, source, free);
-  player._processorPipelines.delete(entry);
-  return undefined;
+  if (inputsOf(source).some(free) && !share(conditionInputs(entry), taken))
+    return readerOf(player, source, free);
+  return () => {
+    player._processorPipelines.get(entry)?.rest();
+    return undefined;
+  };
 }
 
 /** `true` when the source of `entry` is down without the inputs in `taken`. */
 function isHeld(player: PlayerInput, entry: BindingEntry, taken: readonly string[]): boolean {
-  if (conditionInputs(entry).some((input) => taken.includes(input))) return false;
-  const value = valueOf(player, entry.source, (input) => !taken.includes(input));
-  return isDown(value);
+  if (share(conditionInputs(entry), taken)) return false;
+  return isDown(readerOf(player, entry.source, (input) => !taken.includes(input))());
 }
 
-/** The inputs of the source of `entry` that are down in the last frame, or since with `pending`. */
-function inputsDown(player: PlayerInput, entry: BindingEntry, pending: boolean): string[] {
-  const { source } = entry;
+/** The inputs of `source` that are down in the last frame. One by one: two opposite keys give 0. */
+const sourceDown = (player: PlayerInput, source: BindingSource): KeptInputs =>
+  new KeptInputs(
+    [],
+    inputsOf(source).map((input) => {
+      const read = readerOf(player, source, (other) => other === input);
+      return [input, () => isDown(read())];
+    }),
+  );
+
+/** The inputs of `source` that are down in the last frame, or since. */
+function inputsDown(player: PlayerInput, source: BindingSource): string[] {
   const inputs = inputsOf(source);
+  const down = sourceDown(player, source).now();
   // The name of a button on the screen is not its source.
   const pressed = (input: string): boolean =>
     pendingPress(inputs.length === 1 ? source : input, player._devices) !== undefined;
-  // One by one: two opposite keys give 0.
-  return inputs.filter(
-    (input) =>
-      isDown(valueOf(player, source, (other) => other === input)) || (pending && pressed(input)),
-  );
+  return inputs.filter((input) => down.includes(input) || pressed(input));
 }
 
 /**
@@ -251,20 +284,24 @@ function giveBack(
 export function endsTaken(player: PlayerInput, entry: BindingEntry, pressed: boolean): boolean {
   const lost = player._taken?.from.get(entry);
   if (lost === undefined) return false;
-  // The same list: no condition gave another one in this frame.
-  return lost.now !== lost.last && endsWith(player, entry, lost) && !pressed;
+  const { now, last, held } = lost;
+  if (lost.down) lost.held = lost.down.now();
+  // The same list: nothing was taken or given back in this frame.
+  return now !== last && endsWith(player, entry, lost, held) && !pressed;
 }
 
-/** The list of what is taken is another one. `true` when a context takes one input more. */
-function endsWith(player: PlayerInput, entry: BindingEntry, lost: Lost): boolean {
-  const { now, last, held } = lost;
+/** The inputs that are taken changed. `true` when a context takes one more. */
+function endsWith(
+  player: PlayerInput,
+  entry: BindingEntry,
+  lost: Lost,
+  held: readonly string[],
+): boolean {
+  const { now, last } = lost;
   lost.last = now;
-  if (lost.when.size > 0) {
-    lost.held = inputsDown(player, entry, false);
-    // What went down in this frame is a new press.
-    const both = lost.held.filter((input) => held.includes(input));
-    giveBack(player, entry, last, now, both);
-  }
+  // What went down in this frame is a new press.
+  const both = lost.held.filter((input) => held.includes(input));
+  if (lost.down) giveBack(player, entry, last, now, both);
   return now.some((input) => !last.includes(input));
 }
 
@@ -281,7 +318,7 @@ export function updateTaken(player: PlayerInput, keep: boolean): void {
   player._plan = undefined;
   for (const [entry, taken, always] of before) {
     const now = takenNow(player, entry);
-    const down = inputsDown(player, entry, true);
+    const down = inputsDown(player, entry.source);
     if (!keep && entry.action.type === "button") giveBack(player, entry, taken, now, down);
     const lost = player._taken?.from.get(entry);
     if (lost === undefined) continue;

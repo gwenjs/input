@@ -20,13 +20,19 @@ import {
   type DeviceType,
 } from "./binding-resolver.js";
 import type { BindingImportIssue, BindingsSnapshot } from "./bindings-snapshot.js";
-import { bindingsOf, changesSince, settleBindings, type Changed } from "./changed-bindings.js";
+import {
+  bindingsOf,
+  changesSince,
+  lockHeld,
+  settleBindings,
+  type Changed,
+} from "./changed-bindings.js";
 import { type FramePlan, planOf } from "./frame-plan.js";
 import { FrameStates } from "./frame-states.js";
 import type { GamepadOwners } from "./gamepad-owner.js";
 import { endHeldLocks, isPress, openAtRest } from "./held-lock.js";
 import { readContexts } from "./read-contexts.js";
-import { endLocks, lockChosen, type RebindLocks } from "./rebind-lock.js";
+import { endLocks, type RebindLocks } from "./rebind-lock.js";
 import { activateOwned, forgetOwners, opensWithScene, type ContextOwners } from "./scene-input.js";
 import { endsTaken, readSource, updateTaken, type Taken } from "./taken.js";
 
@@ -360,8 +366,10 @@ export class PlayerInput {
    * @internal
    */
   _updateFrame(dt: number): void {
-    // First: a frame that ends a capture reads no binding, and can hold the release.
+    // First: a frame that ends a capture reads no binding, and can hold the release. What a
+    // `ChordedWith` takes is read in the results of the last frame.
     endLocks(this);
+    endHeldLocks(this);
 
     // Tick captureNextInput timeout and scan for first just-pressed input
     if (this._captureResolve !== null) {
@@ -411,9 +419,6 @@ export class PlayerInput {
         }
       }
     }
-
-    // What a `ChordedWith` takes is read in the results of the last frame.
-    endHeldLocks(this);
 
     // Clear previous frame results
     this._currentStates.clear();
@@ -490,8 +495,9 @@ export class PlayerInput {
    * The `bindingIndex` is the place of the binding among all those of the action, from 0, in the
    * order of the declared contexts, active or not. `getRemappableActions()` gives it.
    *
-   * When the key or the button of `newSource` is down now, the action does not read it before it
-   * is released and pressed again: the press that chose the control is not a press of the action.
+   * When the key, the button or the stick of `newSource` is held now, a button action does not read
+   * it before it is released once: the press that chose the control is not a press of the action.
+   * An axis action waits for a key too, and reads a stick at once.
    *
    * @param action - The action to rebind.
    * @param bindingIndex - Which binding to replace.
@@ -513,7 +519,7 @@ export class PlayerInput {
     if (this._refused(`rebind — binding ${bindingIndex} of action "${action.name}"`, newEntry))
       return false;
     this._setOverride(action.id, bindingIndex, newEntry);
-    lockChosen(this._chosen, newEntry, this._devices, this._deviceAssignment.slot);
+    lockHeld(this, newEntry);
     this._notifyBindingsChanged([[action.name, bindingIndex]]);
     return true;
   }

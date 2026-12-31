@@ -275,10 +275,9 @@ describe("accessibility integration", () => {
     const actions = player.getRemappableActions();
     expect(actions.length).toBeGreaterThan(0);
     const jump = actions.find((a) => a.name === "Jump");
-    expect(jump).toBeDefined();
-    expect(jump!.type).toBe("button");
-    expect(jump!.bindings[0].displayName).toBe("Space");
-    expect(jump!.bindings[0].isOverridden).toBe(false);
+    expect(jump?.type).toBe("button");
+    expect(jump?.bindings[0].displayName).toBe("Space");
+    expect(jump?.bindings[0].isOverridden).toBe(false);
   });
 
   it("getRemappableActions marks overridden bindings", () => {
@@ -290,9 +289,9 @@ describe("accessibility integration", () => {
     player.rebind(Jump, 0, "Enter");
 
     const actions = player.getRemappableActions();
-    const jump = actions.find((a) => a.name === "Jump")!;
-    expect(jump.bindings[0].isOverridden).toBe(true);
-    expect(jump.bindings[0].displayName).toBe("Enter");
+    const jump = actions.find((a) => a.name === "Jump");
+    expect(jump?.bindings[0].isOverridden).toBe(true);
+    expect(jump?.bindings[0].displayName).toBe("Enter");
   });
 
   it("getAccessibilityProfiles returns registered profile names", () => {

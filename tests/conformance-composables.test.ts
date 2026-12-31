@@ -17,6 +17,7 @@ import { defineInputContext } from "../src/contexts/define-input-context.js";
 import { bind } from "../src/contexts/binding.js";
 import { Keys } from "../src/constants/keys.js";
 import { GamepadButtons, GamepadStick, GyroAxis } from "../src/constants/gamepad.js";
+import { touchEvent } from "./fixtures/touch-world.js";
 
 const Jump = defineAction("jump", { type: "button" });
 const gameplay = defineInputContext("gameplay", {
@@ -55,8 +56,7 @@ function thrownIn(engine: GwenEngine, composable: () => unknown): unknown {
 
 function expectPluginNotFound(error: unknown): void {
   expect(error).toBeInstanceOf(GwenPluginNotFoundError);
-  expect((error as GwenPluginNotFoundError).pluginName).toBe("@gwenjs/input");
-  expect((error as GwenPluginNotFoundError).code).toBe("CORE:PLUGIN_NOT_FOUND");
+  expect(error).toMatchObject({ pluginName: "@gwenjs/input", code: "CORE:PLUGIN_NOT_FOUND" });
 }
 
 afterEach(async () => {
@@ -302,23 +302,8 @@ describe("usePointer composable", () => {
   it("returns touch-based pointer state when touching", async () => {
     const target = new EventTarget();
     const engine = await openEngine({ eventTarget: target });
-    const point = {
-      identifier: 1,
-      clientX: 300,
-      clientY: 400,
-      pageX: 300,
-      pageY: 400,
-      screenX: 300,
-      screenY: 400,
-      radiusX: 1,
-      radiusY: 1,
-      rotationAngle: 0,
-      force: 1,
-      target: document.body,
-    } as Touch;
-    target.dispatchEvent(
-      new TouchEvent("touchstart", { changedTouches: [point], touches: [point] }),
-    );
+    const finger = { id: 1, x: 300, y: 400 };
+    target.dispatchEvent(touchEvent("touchstart", [finger], [finger]));
     await engine.advance(1 / 60);
     const result = engine.run(() => usePointer());
     expect(result.type).toBe("touch");

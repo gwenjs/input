@@ -730,8 +730,8 @@ describe("getBindingMap — additional formatSource coverage", () => {
   it("formats unknown _type object in default branch (line 301)", () => {
     const { debug, player, context } = makeDebugAPI();
     const action = defineAction("custom", { type: "button" });
-    const source = { _type: "custom:widget" } as any;
-    const binding = bind(action, source);
+    // @ts-expect-error no source has this `_type`, and a saved binding can hold anything.
+    const binding = bind(action, { _type: "custom:widget" });
     const def = defineInputContext("gameplay", { priority: 10, bindings: [binding] });
 
     context.register(def);

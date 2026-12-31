@@ -129,8 +129,7 @@ describe("InputRecorder", () => {
     // Delta encoding: only frame 1 is stored (it has a change)
     expect(recording.frames.length).toBeGreaterThan(0);
     const changeFrame = recording.frames.find((f) => f.index === 1);
-    expect(changeFrame).toBeDefined();
-    expect(changeFrame!.changes.length).toBeGreaterThan(0);
+    expect(changeFrame?.changes.length).toBeGreaterThan(0);
   });
 
   it("stores action names in recording", () => {

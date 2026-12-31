@@ -29,9 +29,7 @@
   "overrides": [
     {
       "files": [
-        "tests/debug.test.ts",
         "tests/players.test.ts",
-        "tests/sources.test.ts",
         "tests/touch.test.ts"
       ],
       "rules": {
@@ -40,14 +38,9 @@
     },
     {
       "files": [
-        "tests/conformance-composables.test.ts",
-        "tests/conformance-module.test.ts",
-        "tests/debug.test.ts",
         "tests/dev-overlay.test.ts",
         "tests/devices.test.ts",
         "tests/players.test.ts",
-        "tests/processors.test.ts",
-        "tests/sources.test.ts",
         "tests/touch.test.ts",
         "tests/virtual.test.ts"
       ],
@@ -58,8 +51,6 @@
     {
       "files": [
         "tests/dev-overlay.test.ts",
-        "tests/integration.test.ts",
-        "tests/recording.test.ts",
         "tests/touch.test.ts",
         "tests/virtual.test.ts"
       ],

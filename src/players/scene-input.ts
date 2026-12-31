@@ -39,7 +39,7 @@ export function lockHeldActions(players: readonly PlayerInput[]): void {
       const inParts = holdParts(player, entry);
       // What `Smooth` has left of a stick is no press in the next scene, and no release (#125).
       if (!down && !inParts && !onlySmoothed(player, entry)) return;
-      // What is down and is no key of a composite, such as a virtual button in one: all waits.
+      // The keys of a composite wait one by one. Then nothing of it is down.
       if (sourceDown(player, entry)) locked.add(entry);
       player._processorPipelines.get(entry)?.rest();
       // Its `AllOf` is not met: the source waits (#137), and a `Toggle` that is on stays on.

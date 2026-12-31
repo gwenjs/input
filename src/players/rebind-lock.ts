@@ -2,9 +2,10 @@
  * The press that chooses a control is not a press of its action: a binding made by `rebind()` with
  * a source that is down reads idle until that source is released once. The same for the buttons of
  * a context that opens (`held-lock.ts`). For a key, a mouse button, a gamepad button and a virtual
- * button. A composite waits until none of its keys is down, less those that a higher context takes,
- * or until all those that are down were let go and pressed again. Not part of `scene-input.ts`: a
- * game with no scene has a controls menu too.
+ * button. The composite of an axis action waits until none of its keys is down, less those that a
+ * higher context takes, or until all those that are down were let go and pressed again. The one of a
+ * button action never has this lock: `held-parts.ts`. Not part of `scene-input.ts`: a game with no
+ * scene has a controls menu too.
  */
 import type { BindingEntry, BindingSource } from "../contexts/binding.js";
 import { inputsOf } from "../contexts/inputs.js";
@@ -51,6 +52,14 @@ export function pendingPress(
   return virtualControls && pending(virtualControls.machine, source.id);
 }
 
+/** A source that waits was down before this frame: when it goes down in it, this is a new press. */
+export function isNewPress(source: BindingSource, devices: DeviceSet): boolean {
+  if (isMouseButton(source)) return devices.mouse.buttons.wasPressed(mouseButtonIndex(source));
+  if (typeof source === "string") return devices.keyboard.machine.wasPressed(source);
+  // "all" locks no button of the screen: its machine always sees that it was let go.
+  return pressedAndReleased(source, devices);
+}
+
 /** Locks `entry`, made by `rebind()`, when its source is down now. */
 export function lockChosen(
   locks: RebindLocks,
@@ -73,13 +82,13 @@ export function partsLeft(player: PlayerInput, entry: BindingEntry): (string | n
 }
 
 /** The source of `entry` was let go and is down again, with no frame in between to see it. */
-export function pressedAgain(
+function pressedAgain(
   player: PlayerInput,
   entry: BindingEntry,
-  parts = partsLeft(player, entry),
+  parts: readonly (string | number)[],
 ): boolean {
   const { _devices: devices, _deviceAssignment: assigned } = player;
-  if (pressedAndReleased(entry.source, devices)) return true;
+  if (isNewPress(entry.source, devices)) return true;
   const down = parts.filter((part) => isDown(part, devices, assigned.slot));
   return down.length > 0 && down.every((part) => pressedAndReleased(part, devices));
 }

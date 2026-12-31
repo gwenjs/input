@@ -7,11 +7,12 @@ import type { ActionRef, ActionType } from "../types.js";
 import type { BindingEntry, BindingSource } from "../contexts/binding.js";
 import { conditionInputs, inputsOf, isComposite, isConditional } from "../contexts/inputs.js";
 import { chordHeld, resolveSource } from "./binding-resolver.js";
-import { holdBack } from "./held-parts.js";
+import { pressOf } from "./held-lock.js";
+import { holdInputs, partsOf } from "./held-parts.js";
 import { KeptInputs } from "./kept-inputs.js";
 import type { PlayerInput } from "./player-input.js";
 import { readContexts } from "./read-contexts.js";
-import { lockChosen, pendingPress } from "./rebind-lock.js";
+import { isNewPress, lockChosen, pendingPress } from "./rebind-lock.js";
 
 type Value = ReturnType<typeof resolveSource>;
 /** No key has this code. */
@@ -99,7 +100,7 @@ function compute(player: PlayerInput): Taken | undefined {
         always,
         [...when].map(([input, above]) => [input, () => above.some(met)]),
       );
-      const down = when.size > 0 ? sourceDown(player, entry.source) : undefined;
+      const down = when.size > 0 ? sourceDown(player, entry) : undefined;
       from.set(entry, { always, taken, chord, down, now: always, last, held });
     }
     if (priority(names[i + 1]) === priority(name)) return;
@@ -162,7 +163,7 @@ const takenNow = (player: PlayerInput, entry: BindingEntry): readonly string[] =
 
 /** The inputs of `entry` that wait for their release: see `held-parts.ts`. */
 export const waitingIn = (player: PlayerInput, entry: BindingEntry): readonly string[] =>
-  (player._parts?.get(entry)?.waits ?? []).flatMap(({ part }) => inputsOf(part));
+  player._parts?.get(entry)?.inputs ?? ALL_FREE;
 
 /** Reads `source` with only the inputs that `reads` accepts. The others are at rest. */
 function readerOf(
@@ -250,54 +251,48 @@ function isHeld(player: PlayerInput, entry: BindingEntry, taken: readonly string
   return isDown(readerOf(player, entry.source, (input) => !rest.includes(input))());
 }
 
-/** The inputs of `source` that are down in the last frame. One by one: two opposite keys give 0. */
-const sourceDown = (player: PlayerInput, source: BindingSource): KeptInputs =>
+/** The inputs of `entry` that are down in the last frame and do not wait. Each is read alone. */
+const sourceDown = (player: PlayerInput, entry: BindingEntry): KeptInputs =>
   new KeptInputs(
     [],
-    inputsOf(source).map((input) => {
-      const read = readerOf(player, source, (other) => other === input);
-      return [input, () => isDown(read())];
+    inputsOf(entry.source).map((input) => {
+      const read = readerOf(player, entry.source, (other) => other === input);
+      return [input, () => isDown(read()) && !waitingIn(player, entry).includes(input)];
     }),
   );
 
-/** The inputs of `source` that are down in the last frame, or since. */
-function inputsDown(player: PlayerInput, source: BindingSource): string[] {
-  const inputs = inputsOf(source);
-  const down = sourceDown(player, source).now();
-  // The name of a button on the screen is not its source.
-  const pressed = (input: string): boolean =>
-    pendingPress(inputs.length === 1 ? source : input, player._devices) !== undefined;
-  return inputs.filter((input) => down.includes(input) || pressed(input));
+/** `true` when a composite is a press with only the inputs in `down`: two opposite ones give 0. */
+function gives(entry: BindingEntry, down: readonly string[]): boolean {
+  const is = (part: BindingSource): number => Number(share(inputsOf(part), down));
+  const [left = 0, right = 0, up, bottom = 0] = partsOf(entry.source).map(is);
+  const x = right - left;
+  return pressOf(entry, up === undefined ? x : { x, y: bottom - up });
+}
+
+/** The inputs of `source` that went down since the last frame. */
+function pendingInputs(player: PlayerInput, source: BindingSource): string[] {
+  const parts = isComposite(source) ? partsOf(source) : [source];
+  return parts.filter((part) => pendingPress(part, player._devices)).flatMap(inputsOf);
 }
 
 /**
  * The inputs in `before` were taken from a button binding, and those in `now` are. One that comes
  * back while it is down is locked: it is no press until it is released once.
  *
- * @param held - The inputs of the source that are down, and were before they came back.
+ * @param counted - The inputs of the source that the last frame read as down.
+ * @param held - Those that are down, and were before they came back.
+ * @param read - The devices have read this frame.
  */
 function giveBack(
   player: PlayerInput,
   entry: BindingEntry,
   before: readonly string[],
   now: readonly string[],
+  counted: readonly string[],
   held: readonly string[],
+  read: boolean,
 ): void {
   const back = before.filter((input) => !now.includes(input));
-  const more = now.some((input) => !before.includes(input));
-  // Read down by the last frame, or down now: two contexts can change before the next frame.
-  const wasDown = player._interactionPipelines.get(entry)?._down === true;
-  // `endHeldLocks` can see two opposite keys as up, and end the lock of a key that is down.
-  const waits = player._locked?.has(entry) || player._chosen.get(entry) === "over";
-  const goesOn = !waits && (wasDown || isHeld(player, entry, before));
-  // Another input of the source holds the action: it goes on. A key that comes back can be opposite
-  // to it: it waits alone (#156).
-  if (goesOn && (back.length === 0 || isHeld(player, entry, [...before, ...now])))
-    return holdBack(
-      player,
-      entry,
-      held.filter((input) => back.includes(input)),
-    );
   const { _devices: devices, _deviceAssignment: assigned } = player;
   const down = (key: string | number): boolean =>
     resolveSource(key, devices, assigned.slot) === true || pendingPress(key, devices) !== undefined;
@@ -308,13 +303,26 @@ function giveBack(
     entry.interactions.every(
       (each) => each._type !== "allof" || !Array.isArray(each.keys) || each.keys.every(down),
     );
-  const comes = free.some((input) => starts || back.includes(input));
-  // Two opposite keys gave 0, and one of them is taken: the other one is down, and is no press.
-  const left = more && free.length > 0 && isHeld(player, entry, now);
-  if (!comes && !left) return;
-  // Keys and buttons, then a source with a value. With `left` only, no lock for the key that is
-  // taken: another context has it.
-  if (comes) lockChosen(player._chosen, entry, devices, assigned.slot);
+  if (isComposite(entry.source)) {
+    const comes = starts ? free : free.filter((input) => back.includes(input));
+    // Between two frames, a condition can still give back what it takes: the next one decides.
+    const taken = read ? now : (player._taken?.from.get(entry)?.always ?? ALL_FREE);
+    const waits = [...comes, ...waitingIn(player, entry)];
+    const still = counted.filter((input) => held.includes(input) || waits.includes(input));
+    const goes = still.filter((input) => taken.includes(input) || waits.includes(input));
+    const left = still.filter((input) => !goes.includes(input));
+    // The keys gave 0 in the last frame, and those that are left would start the action: the one
+    // that is opposite to a key that goes waits. Else the action goes on (#156).
+    const opposite = !gives(entry, counted) && !gives(entry, still) && gives(entry, left);
+    const bare = { ...entry, processors: [] };
+    const alone = left.filter((a) => goes.some((b) => !gives(bare, [a, b])));
+    return holdInputs(player, entry, comes, opposite ? alone : ALL_FREE, read || player._cut);
+  }
+  // Another input of the source holds the action, the other axis of a stick: it goes on.
+  if (isHeld(player, entry, [...before, ...now])) return;
+  if (!free.some((input) => starts || back.includes(input))) return;
+  // Keys and buttons, then a source with a value.
+  lockChosen(player._chosen, entry, devices, assigned.slot);
   (player._locked ??= new Set()).add(entry);
 }
 
@@ -341,10 +349,14 @@ function changeTaken(
   held: readonly string[],
 ): boolean {
   const { last } = lost;
+  const counted = player._counted?.get(entry) ?? held.filter((input) => !last.includes(input));
   lost.last = now;
   // What went down in this frame is a new press.
   const both = lost.held.filter((input) => held.includes(input));
-  if (lost.down) giveBack(player, entry, last, now, both);
+  if (lost.down) {
+    giveBack(player, entry, last, now, counted, both, true);
+    lost.held = lost.down.now();
+  }
   return now.some((input) => !last.includes(input));
 }
 
@@ -365,15 +377,22 @@ export function updateTaken(player: PlayerInput, keep: boolean): void {
     if (!known.has(entry)) before.push([entry, ALL_FREE, inputsOf(entry.source)]);
   for (const [entry, taken, always] of before) {
     const now = takenNow(player, entry);
-    const down = inputsDown(player, entry.source);
-    if (!keep && entry.action.type === "button") giveBack(player, entry, taken, now, down);
+    const was = sourceDown(player, entry).now();
+    const down = [...was, ...pendingInputs(player, entry.source)];
+    // A frame that was cut read nothing: what went down in it did not count.
+    const old = player._cut ? was.filter((input) => !isNewPress(input, player._devices)) : was;
+    const counted = player._counted?.get(entry) ?? old.filter((input) => !taken.includes(input));
+    if (!keep && entry.action.type === "button")
+      giveBack(player, entry, taken, now, counted, down, false);
+    // Two opposite keys, and a scene takes one: the other one counts from now on.
+    const both = keep && !gives(entry, counted);
+    const left = both ? counted.filter((input) => !now.includes(input)) : counted;
+    (player._counted ??= new Map()).set(entry, left);
     const lost = player._taken?.from.get(entry);
     if (lost === undefined) continue;
     lost.last = lost.last.filter((input) => now.includes(input));
     // No frame writes `held` for what is always taken: a condition can give it back in the next one.
-    lost.held = inputsOf(entry.source).filter((input) =>
-      (always.includes(input) ? down : lost.held).includes(input),
-    );
+    lost.held = down.filter((input) => old.includes(input) || always.includes(input));
   }
 }
 

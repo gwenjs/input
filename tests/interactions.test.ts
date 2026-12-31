@@ -399,7 +399,6 @@ describe("ChordedWith interaction", () => {
 
   it("triggers when companion is pressed", () => {
     const companion = defineAction("ctrl", { type: "button" });
-    // ChordedWith modifies rawPressed; need Press() to produce output
     const pipeline = new InteractionPipeline([ChordedWith(companion, "isPressed"), Press()]);
 
     const getActionState = (id: string) => {
@@ -439,16 +438,13 @@ describe("ChordedWith interaction", () => {
 });
 
 describe("AllOf interaction", () => {
-  it("is a no-op in the pipeline (handled by PlayerInput)", () => {
-    // AllOf is resolved in PlayerInput._evaluateButtonBindings, not InteractionPipeline
-    // In the pipeline alone, AllOf is a no-op (continue) and returns false
+  it("alone in the pipeline, it presses as Press() does (the keys are read by PlayerInput)", () => {
     const pipeline = new InteractionPipeline([AllOf("KeyA", "KeyB")]);
 
     const result = pipeline.evaluate(true, 16);
 
-    // AllOf is skipped via 'continue' — no other descriptor, so result is all-false
-    expect(result.isPressed).toBe(false);
-    expect(result.isJustTriggered).toBe(false);
+    expect(result.isPressed).toBe(true);
+    expect(result.isJustTriggered).toBe(true);
   });
 
   it("descriptor is created correctly", () => {

@@ -4,6 +4,7 @@ import type { ActionRef, ActionType } from "../types.js";
 /**
  * Fires only when the given `actionRef` satisfies the given `condition`.
  * Allows binding-level cross-action conditioning without polluting system logic.
+ * Alone, it starts the action as `Press()` does.
  *
  * @param actionRef - The action that must satisfy `condition`.
  * @param condition - `'isPressed'` or `'isJustTriggered'`.

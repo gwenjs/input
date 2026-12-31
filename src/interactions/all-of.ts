@@ -5,8 +5,7 @@ import type { InteractionDescriptor } from "../contexts/binding.js";
  * Used for keyboard shortcuts like Ctrl+Shift+Z.
  * The binding's own action fires only when all keys in the chord are active.
  *
- * > **Note:** Full evaluation requires device access wired in Phase 5.
- * > The descriptor is produced here; the pipeline resolver handles it.
+ * Alone, it starts the action as `Press()` does.
  *
  * @param keys - Key codes that must all be pressed simultaneously.
  * @returns An `InteractionDescriptor` with `_type: 'allof'`.

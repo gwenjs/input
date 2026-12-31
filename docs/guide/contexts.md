@@ -63,7 +63,7 @@ The key that opens or closes a menu acts once. The player can hold it: it does n
 - When a context closes, its actions end. A key released later gives no `isJustReleased` when the context opens again. What a `Toggle` turned on stays on.
 - An axis action reads its value at once: a player who still holds D when the menu closes walks again. With [`Smooth`](./interactions.md#smooth), it starts again from 0.
 
-A context that a scene opens as it starts follows `lockHeldOnSceneChange`: with `false`, a held key is a press for it, unless it already waits for its release. A key that was down when the context closed, and is down when it opens, goes on: `isPressed`, with no new `isJustTriggered`. See [Buttons held across a scene change](./actions.md#buttons-held-across-a-scene-change). A context opened by hand always asks for the release.
+A context that a scene opens as it starts follows `lockHeldOnSceneChange`: with `false`, a held key is a press for it, unless it already waits for its release. A key that was down when the context closed, and is down when it opens, goes on: `isPressed`, with no new `isJustTriggered`. See [Buttons held across a scene change](./actions.md#buttons-held-across-a-scene-change). A context opened by hand always asks for the release. When a context opens, by hand or with a scene that asks for the release, a composite waits until none of its keys is down. In a context that stays open at a scene change, each held key of a composite waits alone, and the other keys act.
 
 ## Context priority
 

@@ -161,8 +161,8 @@ const takenNow = (player: PlayerInput, entry: BindingEntry): readonly string[] =
   player._taken?.from.get(entry)?.taken.now() ?? ALL_FREE;
 
 /** The inputs of `entry` that wait for their release: see `held-parts.ts`. */
-const waitingIn = (player: PlayerInput, entry: BindingEntry): readonly string[] =>
-  [...(player._parts?.get(entry)?.keys() ?? [])].flatMap((part) => inputsOf(part));
+export const waitingIn = (player: PlayerInput, entry: BindingEntry): readonly string[] =>
+  (player._parts?.get(entry)?.waits ?? []).flatMap(({ part }) => inputsOf(part));
 
 /** Reads `source` with only the inputs that `reads` accepts. The others are at rest. */
 function readerOf(
@@ -200,23 +200,16 @@ function readerOf(
  * source or a key of its `AllOf`: `Smooth` starts again from 0.
  */
 export function readSource(player: PlayerInput, entry: BindingEntry): Value | undefined {
-  const value = readFree(player, entry);
-  if (value === undefined || !player._parts?.has(entry)) return value;
-  const rest = [...takenNow(player, entry), ...waitingIn(player, entry)];
-  return readerOf(player, entry.source, (input) => !rest.includes(input))();
-}
-
-function readFree(player: PlayerInput, entry: BindingEntry): Value | undefined {
-  const lost = player._taken?.from.get(entry);
-  if (lost === undefined)
+  const kept = player._parts?.get(entry) ?? player._taken?.from.get(entry);
+  if (kept === undefined)
     return resolveSource(entry.source, player._devices, player._deviceAssignment.slot);
-  const now = lost.taken.now();
-  if (lost.read === undefined || now !== lost.now) lost.read = restOf(player, entry, now);
-  lost.now = now;
-  return lost.read();
+  const now = takenNow(player, entry);
+  if (kept.read === undefined || now !== kept.now) kept.read = restOf(player, entry, now);
+  kept.now = now;
+  return kept.read();
 }
 
-/** Reads what is left of `entry` without the inputs in `taken`. */
+/** Reads what is left of `entry` without the inputs in `taken`, and without those that wait. */
 function restOf(
   player: PlayerInput,
   entry: BindingEntry,
@@ -224,8 +217,9 @@ function restOf(
 ): () => Value | undefined {
   const { source } = entry;
   const free = (input: string): boolean => !taken.includes(input);
+  const waiting = waitingIn(player, entry);
   if (inputsOf(source).some(free) && !share(conditionInputs(entry), taken))
-    return readerOf(player, source, free);
+    return readerOf(player, source, (input) => free(input) && !waiting.includes(input));
   return () => {
     player._processorPipelines.get(entry)?.rest();
     return undefined;
@@ -233,16 +227,20 @@ function restOf(
 }
 
 /**
- * The value of the source of `entry` for a lock. A composite is read without the keys that a higher
- * context takes: two opposite ones give 0. Another source is read whole: the lock waits for the
- * key, though another context has it.
+ * The value of the source of `entry` for a lock. A composite is read without the keys that wait
+ * already, and without those that a higher context takes: two opposite ones give 0. Another source
+ * is read whole: the lock waits for the key, though another context has it.
  */
-export function valueLeft(player: PlayerInput, entry: BindingEntry): Value {
+export function valueLeft(
+  player: PlayerInput,
+  entry: BindingEntry,
+  taken = takenNow(player, entry),
+): Value {
   const { source } = entry;
-  const taken = takenNow(player, entry);
-  const free = (input: string): boolean => !taken.includes(input);
-  if (taken.length > 0 && isComposite(source)) return readerOf(player, source, free)();
-  return resolveSource(source, player._devices, player._deviceAssignment.slot);
+  if (!isComposite(source))
+    return resolveSource(source, player._devices, player._deviceAssignment.slot);
+  const rest = [...taken, ...waitingIn(player, entry)];
+  return readerOf(player, source, (input) => !rest.includes(input))();
 }
 
 /** `true` when the source of `entry` is down without the inputs in `taken` and those that wait. */

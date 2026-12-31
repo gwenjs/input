@@ -6,7 +6,7 @@
 import type { BindingEntry } from "../contexts/binding.js";
 import { isComposite } from "../contexts/inputs.js";
 import { ProcessorPipeline, type RawValue } from "../processors/pipeline.js";
-import { chordHeld, resolveSource } from "./binding-resolver.js";
+import { chordHeld } from "./binding-resolver.js";
 import type { PlayerInput } from "./player-input.js";
 import { readContexts } from "./read-contexts.js";
 import { lockChosen, pressedAgain } from "./rebind-lock.js";
@@ -27,15 +27,15 @@ export const pressOf = ({ processors }: BindingEntry, value: RawValue): boolean 
 
 /**
  * The source is down as of the last frame, its `AllOf` met or not: what a lock waits for. A held
- * stick is down before `Smooth` lets it through. Without the keys that a higher context takes: see
- * `valueLeft`.
+ * stick is down before `Smooth` lets it through. Without the keys that a higher context takes, and
+ * those that wait: see `valueLeft`.
  */
 export const sourceDown = (player: PlayerInput, entry: BindingEntry): boolean =>
   pressOf(entry, valueLeft(player, entry));
 
 /** The same, with the keys that a higher context takes: the last frame can have read them. */
 export const wholeDown = (player: PlayerInput, entry: BindingEntry): boolean =>
-  pressOf(entry, resolveSource(entry.source, player._devices, player._deviceAssignment.slot));
+  pressOf(entry, valueLeft(player, entry, []));
 
 /** The source is up, and what `Smooth` has left of it is still a press. */
 export function onlySmoothed(player: PlayerInput, entry: BindingEntry): boolean {

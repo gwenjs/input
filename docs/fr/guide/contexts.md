@@ -63,7 +63,7 @@ La touche qui ouvre ou ferme un menu agit une seule fois. Le joueur peut la gard
 - Quand un contexte se ferme, ses actions s'arrêtent. Une touche relâchée plus tard ne donne pas de `isJustReleased` quand le contexte s'ouvre de nouveau. Ce qu'un `Toggle` a activé reste activé.
 - Une action axe lit sa valeur tout de suite : un joueur qui tient encore D à la fermeture du menu marche de nouveau. Avec [`Smooth`](./interactions.md#smooth), elle repart de 0.
 
-Un contexte qu'une scène ouvre à son démarrage suit `lockHeldOnSceneChange` : avec `false`, une touche maintenue est un appui pour lui, sauf si elle attend déjà son relâchement. Une touche enfoncée à la fermeture du contexte, et enfoncée à son ouverture, continue : `isPressed`, sans nouveau `isJustTriggered`. Voir [Boutons maintenus pendant un changement de scène](./actions.md#boutons-maintenus-pendant-un-changement-de-scene). Un contexte ouvert à la main demande toujours le relâchement.
+Un contexte qu'une scène ouvre à son démarrage suit `lockHeldOnSceneChange` : avec `false`, une touche maintenue est un appui pour lui, sauf si elle attend déjà son relâchement. Une touche enfoncée à la fermeture du contexte, et enfoncée à son ouverture, continue : `isPressed`, sans nouveau `isJustTriggered`. Voir [Boutons maintenus pendant un changement de scène](./actions.md#boutons-maintenus-pendant-un-changement-de-scene). Un contexte ouvert à la main demande toujours le relâchement. Quand un contexte s'ouvre, à la main ou avec une scène qui demande le relâchement, un composite attend qu'aucune de ses touches ne soit enfoncée. Dans un contexte qui reste ouvert au changement de scène, chaque touche tenue d'un composite attend seule, et les autres touches agissent.
 
 ## Priorité des contextes
 

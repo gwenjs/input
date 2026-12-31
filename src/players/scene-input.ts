@@ -23,8 +23,8 @@ const SCENE_KEEPALIVE =
 
 /**
  * The scene stack changed: every button binding whose source is down now (as of the last frame)
- * reads "not pressed", with no release edge, until its source is released once. Of two keys of a
- * composite, each one waits alone: see `held-parts.ts`. Axis actions are not locked. Every
+ * reads "not pressed", with no release edge, until its source is released once. Each key of a
+ * composite waits alone: see `held-parts.ts`. Axis actions are not locked. Every
  * registered context is covered, active or not: the next scene may activate one.
  */
 export function lockHeldActions(players: readonly PlayerInput[]): void {
@@ -33,13 +33,14 @@ export function lockHeldActions(players: readonly PlayerInput[]): void {
     const locked = (player._locked ??= new Set());
     const lock = (entry: BindingEntry): void => {
       if (entry.action.type !== "button") return;
-      const waits = sourceDown(player, entry);
+      // A menu can have taken a key since the last frame: the action ends too. A key that waits
+      // already ends nothing.
+      const down = sourceDown(player, entry) || wholeDown(player, entry);
       const inParts = holdParts(player, entry);
-      // A menu can have taken a key since the last frame: the action ends too.
-      const down = waits || wholeDown(player, entry);
       // What `Smooth` has left of a stick is no press in the next scene, and no release (#125).
       if (!down && !inParts && !onlySmoothed(player, entry)) return;
-      if (waits && !inParts) locked.add(entry);
+      // What is down and is no key of a composite, such as a virtual button in one: all waits.
+      if (sourceDown(player, entry)) locked.add(entry);
       player._processorPipelines.get(entry)?.rest();
       // Its `AllOf` is not met: the source waits (#137), and a `Toggle` that is on stays on.
       if (down && !chordMet(player, entry, slot)) return;

@@ -215,7 +215,7 @@ export class PlayerInput {
    * Declared only, like `_locked`.
    * @internal
    */
-  declare _parts: HeldParts | undefined;
+  declare _parts: Map<BindingEntry, HeldParts> | undefined;
 
   /**
    * Who keeps each context active (scene scopes, or global). Written by `scene-input.ts`.

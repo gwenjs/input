@@ -218,7 +218,7 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
         // Restore persisted bindings if provided
         const saved = cfg.initialBindings[i];
         if (saved) player.importBindings(saved);
-        else updateTaken(player, false);
+        updateTaken(player, false);
 
         players.push(player);
         engine.provide(PLAYER_KEYS[i], player);

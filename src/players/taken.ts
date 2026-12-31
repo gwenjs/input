@@ -7,6 +7,7 @@ import type { ActionRef, ActionType } from "../types.js";
 import type { BindingEntry, BindingSource } from "../contexts/binding.js";
 import { conditionInputs, inputsOf, isComposite, isConditional } from "../contexts/inputs.js";
 import { chordHeld, resolveSource } from "./binding-resolver.js";
+import { holdBack } from "./held-parts.js";
 import { KeptInputs } from "./kept-inputs.js";
 import type { PlayerInput } from "./player-input.js";
 import { readContexts } from "./read-contexts.js";
@@ -161,7 +162,7 @@ const takenNow = (player: PlayerInput, entry: BindingEntry): readonly string[] =
 
 /** The inputs of `entry` that wait for their release: see `held-parts.ts`. */
 const waitingIn = (player: PlayerInput, entry: BindingEntry): readonly string[] =>
-  player._parts?.get(entry)?.flatMap((part) => inputsOf(part)) ?? ALL_FREE;
+  [...(player._parts?.get(entry)?.keys() ?? [])].flatMap((part) => inputsOf(part));
 
 /** Reads `source` with only the inputs that `reads` accepts. The others are at rest. */
 function readerOf(
@@ -288,9 +289,17 @@ function giveBack(
   const more = now.some((input) => !before.includes(input));
   // Read down by the last frame, or down now: two contexts can change before the next frame.
   const wasDown = player._interactionPipelines.get(entry)?._down === true;
-  const goesOn = !player._locked?.has(entry) && (wasDown || isHeld(player, entry, before));
-  // Another input of the source holds the action: it goes on.
-  if (goesOn && (back.length === 0 || isHeld(player, entry, [...before, ...now]))) return;
+  // `endHeldLocks` can see two opposite keys as up, and end the lock of a key that is down.
+  const waits = player._locked?.has(entry) || player._chosen.get(entry) === "over";
+  const goesOn = !waits && (wasDown || isHeld(player, entry, before));
+  // Another input of the source holds the action: it goes on. A key that comes back can be opposite
+  // to it: it waits alone (#156).
+  if (goesOn && (back.length === 0 || isHeld(player, entry, [...before, ...now])))
+    return holdBack(
+      player,
+      entry,
+      held.filter((input) => back.includes(input)),
+    );
   const { _devices: devices, _deviceAssignment: assigned } = player;
   const down = (key: string | number): boolean =>
     resolveSource(key, devices, assigned.slot) === true || pendingPress(key, devices) !== undefined;
@@ -312,26 +321,28 @@ function giveBack(
 }
 
 /**
- * After the reading of a button binding. `true` in the frame where a context takes one of its
+ * Before the reading of a button binding. `true` in the frame where a context takes one of its
  * inputs: an action that ends there starts nothing.
  */
-export function endsTaken(player: PlayerInput, entry: BindingEntry, pressed: boolean): boolean {
+export function takesMore(player: PlayerInput, entry: BindingEntry): boolean {
   const lost = player._taken?.from.get(entry);
   if (lost === undefined) return false;
-  const { now, last, held } = lost;
+  const { last, held } = lost;
+  const now = lost.taken.now();
   if (lost.down) lost.held = lost.down.now();
   // The same list: nothing was taken or given back in this frame.
-  return now !== last && endsWith(player, entry, lost, held) && !pressed;
+  return now !== last && changeTaken(player, entry, lost, now, held);
 }
 
 /** The inputs that are taken changed. `true` when a context takes one more. */
-function endsWith(
+function changeTaken(
   player: PlayerInput,
   entry: BindingEntry,
   lost: Lost,
+  now: readonly string[],
   held: readonly string[],
 ): boolean {
-  const { now, last } = lost;
+  const { last } = lost;
   lost.last = now;
   // What went down in this frame is a new press.
   const both = lost.held.filter((input) => held.includes(input));

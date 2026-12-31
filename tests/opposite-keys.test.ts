@@ -254,7 +254,10 @@ describe("#138 a menu takes one of two opposite keys", () => {
       // W is held all the time.
       await play(bind(jump, wasd), "wd.g.Dd..W.D.d.", { active: [] }),
     ];
-    expect(read).toEqual(["--- ---> PJ-> P-->", "--- ---> ---> ---> ---> --- PJ->"]);
+    expect(read).toEqual(["--- ---> PJ-> P-->", "--- ---> PJ-> P--> P--> --R PJ->"]);
+    // W, held since the context opened, starts nothing when D is let go.
+    const left = await play(bind(jump, wasd), "wd.g.Dd.D..W.w.", { active: [] });
+    expect(left).toBe("--- ---> PJ-> --R --- --- PJ-");
   });
 
   it("two buttons of the gamepad are opposite too, in a saved composite", async () => {

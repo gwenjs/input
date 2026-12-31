@@ -1,6 +1,6 @@
 /**
  * Ticket #163: a key of a composite that waits for its release is at rest for all the rest too: for
- * `Smooth` and for a `Toggle`. A virtual button of a composite holds back the whole action. Real
+ * `Smooth` and for a `Toggle`. A virtual button of a composite waits as a key does. Real
  * engine, real input plugin, DOM events.
  */
 import { createRealEngine, startScenes } from "@gwenjs/core/testing";

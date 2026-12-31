@@ -169,8 +169,10 @@ describe("#158 a press of a composite that is shorter than the frame", () => {
   it("starts nothing for a key that waits for its release, and starts after it", async () => {
     // Chosen by a short press, then a new one.
     expect(await play(sides, ".dD!..dD..")).toBe("--- --- --- -JR ---");
-    // W waits too: a short release of D alone is not enough.
-    expect(await play(wasd, "wd.!.Dd..WD.dD..")).toBe("PJ-> ---> ---> ---> --- -JR ---");
+    // D is let go and pressed again: a new press, though W waits (#163).
+    expect(await play(wasd, "wd.!.Dd..WD.dD..")).toBe("PJ-> ---> PJ-> P--> --R -JR ---");
+    // W, held since `rebind()`, starts nothing when D is let go.
+    expect(await play(wasd, "wd.!.Dd.D..W.w.")).toBe("PJ-> ---> PJ-> --R --- --- PJ-");
   });
 
   it("follows `AllOf` and the processors", async () => {

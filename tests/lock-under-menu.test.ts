@@ -15,7 +15,7 @@ import {
   Keys,
   usePlayer,
 } from "../src/index.js";
-import { readButton } from "./fixtures/levels-world.js";
+import { closeLevels, openLevels, readButton } from "./fixtures/levels-world.js";
 import { makePad } from "./fixtures/pad.js";
 
 const jump = defineAction("LuJump", { type: "button" });
@@ -35,6 +35,7 @@ const opened: RealEngineHandle[] = [];
 afterEach(async () => {
   Object.defineProperty(navigator, "getGamepads", { value: () => [], configurable: true });
   for (const handle of opened.splice(0).reverse()) await handle.dispose();
+  await closeLevels();
 });
 
 it("a held stick that a context locked is no press after a menu took it", async () => {
@@ -79,4 +80,22 @@ it("a held stick that a context locked is no press after a menu took it", async 
   await frame();
   await frame();
   expect(seen.slice(5)).toEqual(["PJ-", "P--"]);
+});
+
+it("a menu gives back one axis of a stick, and the other one holds the action: it goes on", async () => {
+  const w = await openLevels({
+    menu: [10, [bind(ok, GamepadStick.LeftX)]],
+    game: [0, [bind(jump, GamepadStick.Left)]],
+  });
+  w.pad.axes[0] = w.pad.axes[1] = 1;
+  const seen = [await w.frame(jump)];
+  w.player.deactivateContext("menu");
+  seen.push(await w.frame(jump), await w.frame(jump));
+  // With x alone, that the menu had, it is no press.
+  w.player.activateContext("menu");
+  w.pad.axes[1] = 0;
+  seen.push(await w.frame(jump));
+  w.player.deactivateContext("menu");
+  seen.push(await w.frame(jump));
+  expect(seen).toEqual(["PJ-", "P--", "P--", "--R", "---"]);
 });

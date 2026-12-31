@@ -121,7 +121,8 @@ bind(Aim, GamepadButton.LeftTrigger, { interactions: [Toggle()] })
 Fires `isJustTriggered` repeatedly while the button is held, like keyboard auto-repeat.
 
 - First trigger fires immediately on press.
-- Waits `delay` seconds, then fires every `interval` seconds.
+- The first repeat fires `delay` seconds after the press, the next ones every `interval` seconds.
+- When a frame longer than `interval` fires, a full `interval` passes before the next one: the late repeats do not come in a burst.
 
 ```typescript
 import { Repeat } from '@gwenjs/input'
@@ -134,7 +135,7 @@ bind(SelectNext, Keys.ArrowDown, {
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `interval` | `number` | *(required)* | Time between repeated triggers (seconds). |
-| `delay` | `number` | same as `interval` | Initial delay before repeating starts. |
+| `delay` | `number` | same as `interval` | Time from the press to the first repeat (seconds). `0` is the same as no `delay`. |
 
 ---
 

@@ -54,9 +54,8 @@ interface ToggleState {
 
 interface RepeatState {
   wasPressed: boolean;
-  delayRemaining: number;
-  intervalRemaining: number;
-  started: boolean;
+  /** Seconds before the next trigger, while held. */
+  remaining: number;
 }
 
 /** `AllOf` and `ChordedWith` say when the other interactions of the binding can run. */
@@ -130,12 +129,7 @@ export class InteractionPipeline {
           this.toggleStates.push({ wasPressed: false, toggledOn: false, holdTime: 0 });
           break;
         case "repeat":
-          this.repeatStates.push({
-            wasPressed: false,
-            delayRemaining: 0,
-            intervalRemaining: 0,
-            started: false,
-          });
+          this.repeatStates.push({ wasPressed: false, remaining: 0 });
           break;
       }
     }
@@ -348,41 +342,22 @@ export class InteractionPipeline {
         // ── Repeat ────────────────────────────────────────────────────────
         case "repeat": {
           const s = this.repeatStates[ei++];
-          const interval = p.interval;
-          const delay = p.delay;
-          const justPressed = rawPressed && !s.wasPressed;
-          const justReleased = !rawPressed && s.wasPressed;
 
-          if (justPressed) {
-            // First trigger immediately
-            isJustTriggered = true;
+          if (rawPressed) {
             isPressed = true;
-            s.started = true;
-            s.delayRemaining = delay;
-            s.intervalRemaining = interval;
-          } else if (rawPressed && s.started) {
-            isPressed = true;
-            if (s.delayRemaining > 0) {
-              s.delayRemaining -= dt;
-              if (s.delayRemaining <= 0) {
-                // Carry overshoot into the interval timer
-                s.intervalRemaining = interval + s.delayRemaining; // delayRemaining is negative
-                s.delayRemaining = 0;
-              }
+            if (!s.wasPressed) {
+              isJustTriggered = true;
+              s.remaining = p.delay > 0 ? p.delay : p.interval;
             } else {
-              s.intervalRemaining -= dt;
-              if (s.intervalRemaining <= 0) {
+              s.remaining -= dt;
+              if (s.remaining <= 0) {
                 isJustTriggered = true;
-                s.intervalRemaining += interval; // carry over remainder
+                // The late time counts for the next trigger, but not after a long frame: no burst.
+                s.remaining = dt > p.interval ? p.interval : s.remaining + p.interval;
               }
             }
-          }
-
-          if (justReleased) {
+          } else if (s.wasPressed) {
             isJustReleased = true;
-            s.started = false;
-            s.delayRemaining = 0;
-            s.intervalRemaining = 0;
           }
 
           s.wasPressed = rawPressed;

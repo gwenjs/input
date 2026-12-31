@@ -121,7 +121,8 @@ bind(Visée, GamepadButton.LeftTrigger, { interactions: [Toggle()] })
 Déclenche `isJustTriggered` de façon répétée tant que le bouton est maintenu, comme l'auto-répétition du clavier.
 
 - Premier déclenchement immédiat à l'appui.
-- Attend `delay` secondes, puis se déclenche toutes les `interval` secondes.
+- La première répétition vient `delay` secondes après l'appui, les suivantes toutes les `interval` secondes.
+- Quand une frame plus longue que `interval` déclenche, un `interval` entier passe avant le déclenchement suivant : les répétitions en retard ne partent pas en rafale.
 
 ```typescript
 import { Repeat } from '@gwenjs/input'
@@ -134,7 +135,7 @@ bind(SelectionSuivante, Keys.ArrowDown, {
 | Option | Type | Défaut | Description |
 |--------|------|--------|-------------|
 | `interval` | `number` | *(requis)* | Temps entre les déclenchements répétés (secondes). |
-| `delay` | `number` | identique à `interval` | Délai initial avant le début de la répétition. |
+| `delay` | `number` | identique à `interval` | Temps entre l'appui et la première répétition (secondes). `0` revient à ne pas donner de `delay`. |
 
 ---
 

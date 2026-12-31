@@ -2,11 +2,11 @@ import type { InteractionDescriptor } from "../contexts/binding.js";
 
 /**
  * Fires `isJustTriggered` repeatedly while held, like a keyboard auto-repeat.
- * First trigger fires immediately on press. Then waits `delay` seconds before
- * repeating every `interval` seconds.
+ * It triggers on the press, `delay` seconds later, then every `interval` seconds.
+ * When a frame longer than `interval` triggers, a full `interval` passes before the next one.
  *
  * @param opts.interval - Time between repeated triggers in seconds.
- * @param opts.delay - Initial delay before repeating starts. Default: same as `interval`.
+ * @param opts.delay - Time from the press to the first repeat, in seconds. Default, and for 0: `interval`.
  * @returns An `InteractionDescriptor` with `_type: 'repeat'`.
  *
  * @example

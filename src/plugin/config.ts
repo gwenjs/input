@@ -78,7 +78,10 @@ export interface InputPluginConfig {
   players?: number;
   /** Input contexts to register globally on plugin setup, by name. */
   contexts?: InputContexts;
-  /** Context names to activate by default for player 0. Default: all registered contexts. */
+  /**
+   * Names of `contexts` active from the first frame. Default: every context, when none of them
+   * takes an input of another one: see `priority`.
+   */
   defaultActiveContexts?: string[];
   /**
    * A canvas of yours that the positions of the mouse and of the fingers start from, in pixels of
@@ -201,7 +204,10 @@ export interface InputModuleConfig<Name extends string = string> extends Omit<
 > {
   /** Input contexts registered for every player, by name: `{ menu: MenuContext }`. */
   contexts?: InputContexts<Name>;
-  /** Names of `contexts` active from frame 1 for every player. Default: every context. */
+  /**
+   * Names of `contexts` active from frame 1 for every player. Default: every context, when none of
+   * them takes an input of another one: see `priority`.
+   */
   defaultActiveContexts?: NoInfer<Name>[];
 }
 

@@ -58,9 +58,10 @@ export class AxisSum {
     return parts[0] + parts[1] + parts[2];
   }
 
-  /** The value on two axes. */
-  point(): Point {
+  /** Writes the value on two axes. */
+  pointTo(out: { x: number; y: number }): void {
     const parts = this._parts;
-    return { x: parts[0] + parts[1] + parts[2], y: parts[3] + parts[4] + parts[5] };
+    out.x = parts[0] + parts[1] + parts[2];
+    out.y = parts[3] + parts[4] + parts[5];
   }
 }

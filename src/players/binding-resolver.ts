@@ -101,11 +101,15 @@ export function chordHeld(
 ): boolean {
   if (interaction._type !== "allof" || !Array.isArray(interaction.keys)) return true;
   const chord: readonly unknown[] = interaction.keys;
-  return chord.every(
-    (key) =>
-      (typeof key === "number" || typeof key === "string") &&
-      resolveSource(key, devices, slot) === true,
-  );
+  // No closure: each binding calls this in each frame.
+  for (let i = 0; i < chord.length; i += 1) {
+    // From JavaScript, a list can have a hole: it asks for nothing.
+    if (!(i in chord)) continue;
+    const key = chord[i];
+    if (typeof key !== "number" && typeof key !== "string") return false;
+    if (resolveSource(key, devices, slot) !== true) return false;
+  }
+  return true;
 }
 
 /**

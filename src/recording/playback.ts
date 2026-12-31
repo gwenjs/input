@@ -46,6 +46,9 @@ export class InputPlayback {
   /** `true` once a step has shown the last frame: only then can the playback end or loop. */
   private _lastShown = false;
 
+  /** `true` from a `play()` until its 'stopped' is told. A `load()` alone makes the state "paused". */
+  private _started = false;
+
   /**
    * Accumulated per-player, per-actionIndex values as of the current playback head.
    * Updated incrementally as frames are crossed.
@@ -113,10 +116,12 @@ export class InputPlayback {
    * @param rec - The `InputRecording` to load.
    */
   load(rec: InputRecording): void {
-    this._stop(false);
+    this._rewind();
     if (rec !== this._recording) this._told.clear();
     this._recording = rec;
     this._state = "paused";
+    // Last: a listener can play the new recording.
+    this._tellStopped();
   }
 
   /**
@@ -135,6 +140,7 @@ export class InputPlayback {
     if (this._atStart) this._framePosition = 0;
     this._state = "playing";
     this._pushPlaybackStates();
+    this._started = true;
     this._onStateChanged?.("playing");
   }
 
@@ -185,7 +191,10 @@ export class InputPlayback {
    * their `_playbackStates`.
    */
   stop(): void {
-    this._stop(true);
+    this._state = "idle";
+    this._rewind();
+    this._clearPlaybackStates();
+    this._tellStopped();
   }
 
   // ── Callbacks ───────────────────────────────────────────────────────────────
@@ -292,19 +301,21 @@ export class InputPlayback {
     this._atStart = true;
     this._resetAccumulated();
     this._clearPlaybackStates();
+    // First: a callback of `onComplete()` can play again.
+    this._tellStopped();
     this._notifyComplete();
   }
 
-  private _stop(clearStates: boolean): void {
-    const wasPlaying = this._state !== "idle";
-    this._state = "idle";
+  private _rewind(): void {
     this._framePosition = 0;
     this._atStart = true;
     this._resetAccumulated();
-    if (clearStates) {
-      this._clearPlaybackStates();
-      if (wasPlaying) this._onStateChanged?.("stopped");
-    }
+  }
+
+  private _tellStopped(): void {
+    if (!this._started) return;
+    this._started = false;
+    this._onStateChanged?.("stopped");
   }
 
   private _resetAccumulated(): void {

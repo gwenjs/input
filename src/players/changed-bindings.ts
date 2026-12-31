@@ -40,6 +40,20 @@ const isSame = (a: BindingEntry, b: BindingEntry): boolean =>
   isEqual(a.interactions, b.interactions) &&
   isEqual(a.processors, b.processors);
 
+/** A binding as `rebind()` names it: its action, and its number among those of the action. */
+export type Changed = readonly [action: string, bindingIndex: number];
+
+/** The bindings that are not the same as in `before`, in the order of the declared contexts. */
+export function changesSince(player: PlayerInput, before: readonly Placed[]): Changed[] {
+  const numbers = new Map<string, number>();
+  return bindingsOf(player).flatMap(([, entry], place): Changed[] => {
+    const number = numbers.get(entry.action.id) ?? 0;
+    numbers.set(entry.action.id, number + 1);
+    const last = before[place];
+    return last && isSame(last[1], entry) ? [] : [[entry.action.name, number]];
+  });
+}
+
 /** What is down is no press of `entry` until it is released once. */
 function lockHeld(player: PlayerInput, entry: BindingEntry): void {
   const { slot } = player._deviceAssignment;

@@ -79,3 +79,9 @@ it("an action written by hand with an `id` and no name is refused, each with its
   expect(message).toContain(`"contexts.hand.bindings.0" ${why}`);
   expect(message).toContain(`"contexts.hand.bindings.1" ${why}`);
 });
+
+it("a menu that takes a key of the game at the start is not refused: the config load did it (#98)", async () => {
+  const game = context("game", [bind(button, Keys.Enter)]);
+  const menu = context("menu", [bind(defineAction("Ok", { type: "button" }), Keys.Enter)]);
+  expect(await useError({ contexts: { game, menu: { ...menu, priority: 10 } } })).toBe("used");
+});

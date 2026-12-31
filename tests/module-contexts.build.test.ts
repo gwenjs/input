@@ -390,6 +390,16 @@ describe("two actions of the same name and of different types (#95)", () => {
       expect(message).toContain(line);
   });
 
+  it("fail the config load for a menu that would take a key at the start, with the line (#98)", async () => {
+    const context = (name: string, priority: number, action: string) =>
+      `${name}: { name: "${name}", priority: ${priority}, bindings: [{ action: { id: "${action}", name: "${action}", type: "button" }, source: "Enter", interactions: [], processors: [] }] }`;
+    const contexts = `contexts: { ${context("game", 0, "Jump")}, ${context("menu", 10, "Ok")} }`;
+    const message = await loadError(`{ ${contexts} }`);
+    expect(message).toContain('"modules.0.defaultActiveContexts" expected the contexts that are');
+    expect(message).toContain('write defaultActiveContexts: ["game"]: contexts.menu takes Enter');
+    expect(await loadError(`{ ${contexts}, defaultActiveContexts: ["game"] }`)).toBe("loaded");
+  });
+
   it("fail the config load for a binding with no list, beside a wrong key", async () => {
     const binding = `{ action: { id: "Jump", name: "Jump", type: "button" }, source: "Q" }`;
     const kit = `{ name: "kit", priority: 0, bindings: [${binding}] }`;

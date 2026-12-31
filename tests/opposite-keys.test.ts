@@ -331,3 +331,148 @@ describe("#158 a short press after a scene change", () => {
     expect(read).toEqual(["PJ- --- --- --- -JR", "PJ- --- -JR", "PJ- --- --- -JR"]);
   });
 });
+
+describe("#157 two opposite keys are held", () => {
+  const onSides = bind(jump, sides);
+  const onWasd = bind(jump, wasd);
+  const onTap = bind(jump, sides, { interactions: [Tap()] });
+  const lock = true;
+
+  it("at a scene change: the one that is left waits until it is released once", async () => {
+    for (const entry of [onSides, onWasd])
+      expect(await play(entry, "ad.2.A..D.d.", { lock })).toBe("--- --- ---> ---> --- PJ->");
+    // Three keys: W goes up first, then A.
+    expect(await play(onWasd, "wad.2.W.A.D.d.", { lock })).toBe("PJ- --- --- ---> --- PJ->");
+    // The other way: D goes up, and A waits.
+    expect(await play(onSides, "ad.2.D.A.a.", { lock })).toBe("--- --- --- --- PJ-");
+    // Two scenes, one after the other.
+    expect(await play(onSides, "ad.2.2.A.D.d.", { lock })).toBe("--- --- --- ---> --- PJ->");
+    expect(await play(onTap, "ad.2.A.D..d.D.", { lock })).toBe("--- --- ---> --- --- ---> -J-");
+  });
+
+  it("at a scene change: a key that is pressed after it acts, though another one waits", async () => {
+    const read = [
+      // D again: a new press, though A is held all the time. The same in one frame.
+      await play(onSides, "ad.2.D.d.A.", { lock }),
+      await play(onSides, "ad.2.Dd.", { lock }),
+      // W, just before the change or after it.
+      await play(onWasd, "ad.w2..A.", { lock }),
+      await play(onWasd, "ad.2.w.A.", { lock }),
+      // W and D are not opposite.
+      await play(onWasd, "wd.2.W.w.", { lock }),
+    ];
+    expect(read).toEqual([
+      "--- --- --- PJ- P-->",
+      "--- --- PJ-",
+      "--- PJ- P-- P-->",
+      "--- --- PJ- P-->",
+      "PJ-> ---> ---> PJ->",
+    ]);
+  });
+
+  it("at a scene change: only the default waits, and one key alone reads as before", async () => {
+    const mouse = Composite({ negative: MouseButton.Left, positive: MouseButton.Right });
+    const onMouse = bind(jump, mouse);
+    const read: string[] = [];
+    for (const each of [true, false, "all"] as const)
+      read.push(await play(onSides, "ad.2.A..D.d.", { lock: each }));
+    read.push(
+      await play(onWasd, "ad.2w..", { lock: "all" }),
+      // Let go before the change and pressed after it, in one frame.
+      await play(onSides, "ad.D2d..", { lock: "all" }),
+      await play(onSides, "ad.D2d..", { lock }),
+      await play(onMouse, "lr.R2r..", { lock: "all" }),
+      await play(onSides, "d.2..D.d.", { lock }),
+      await play(onSides, "a.2.d.A.", { lock }),
+    );
+    expect(read).toEqual([
+      "--- --- ---> ---> --- PJ->",
+      "--- --- PJ-> P--> --R PJ->",
+      "--- --- --- --- --- PJ->",
+      "--- PJ- P--",
+      "--- PJ-> P-->",
+      "--- PJ- P--",
+      "--- PJ- P--",
+      "PJ-> ---> ---> --- PJ->",
+      "PJ- --- --- PJ->",
+    ]);
+  });
+
+  it("the bindings are reset, or loaded again, while D waits: it still waits", async () => {
+    const changes = [
+      (player: PlayerInput): void => player.resetBindings(),
+      (player: PlayerInput): void => void player.importBindings(player.exportBindings()),
+    ];
+    for (const change of changes) {
+      let isBound = false;
+      const read = await play(onSides, "!ad.2!.A.D.d.", { lock }, (player) => {
+        if (isBound) change(player);
+        else player.rebind(jump, 0, sides);
+        isBound = true;
+      });
+      expect(read).toBe("--- --- ---> --- PJ->");
+    }
+  });
+
+  it("the scene change closes the menu that had A: D, that held the action, starts nothing", async () => {
+    const read: string[] = [];
+    for (const interaction of [Press(), Tap(), Release()]) {
+      const entry = bind(jump, sides, { interactions: [interaction] });
+      for (const each of [lock, "all"] as const)
+        read.push(await play(entry, "1ad..2..", { lock: each }));
+    }
+    const each = (first: string): string[] => Array(2).fill(`${first} --- ---`);
+    expect(read).toEqual([...each("PJ-> P-->"), ...each("---> --->"), ...each("--R> --->")]);
+  });
+
+  it("a menu has W, and D waits: W starts nothing before a new press", async () => {
+    const menu = bind(ok, Keys.W);
+    const read = [
+      await play(onWasd, "mad.2.w.A.", { lock, menu }),
+      // Pressed for the menu, that closes.
+      await play(onWasd, "wd.2.m.W.w.M..WD.w.", { lock, menu }),
+      await play(onWasd, "mwsd.2.M..WSD.w.", { lock, menu }),
+    ];
+    expect(read).toEqual([
+      "--- --- --- --->",
+      "PJ-> ---> ---> ---> ---> ---> ---> --- PJ-",
+      "PJ-> ---> ---> ---> --- PJ-",
+    ]);
+  });
+
+  it("a second scene change, and what is left of the first one", async () => {
+    const chord = bind(jump, wasd, {
+      interactions: [AllOf(Keys.ControlLeft)],
+      processors: [Smooth(0.5)],
+    });
+    const read = [
+      // A waits since the first one: D is a new press at once.
+      await play(onSides, "ad.2.D.2.d.", { lock }),
+      // Nothing waits any more: one key alone, as before.
+      await play(onSides, "ad.2.AD.a.2.d.A.", { lock }),
+      // `Smooth` keeps nothing of what was held.
+      await play(chord, "wd...2.c..", { lock }),
+    ];
+    expect(read).toEqual([
+      "--- --- --- --- PJ-",
+      "--- --- --- PJ- --- --- PJ->",
+      "---> ---> ---> ---> ---> --->",
+    ]);
+  });
+
+  it("when the player gets the gamepad: the button that is left waits too", async () => {
+    const saved = JSON.parse('{ "_type": "composite1d", "negative": 14, "positive": 15 }');
+    const run = (script: string, game: Game): Promise<string> => {
+      let isBound = false;
+      return play(bind(jump, sides), script, game, (player) => {
+        if (isBound) for (const slot of [1, 0]) player.assignDevice("gamepad", slot);
+        else player.rebind(jump, 0, saved);
+        isBound = true;
+      });
+    };
+    expect(await run("!xy.!.X.Y.y.", {})).toBe("--- --- --- --- PJ-");
+    // The menu has one of the two: the other one does not wait for it.
+    const menu = bind(ok, 14);
+    expect(await run("!m.xy.!.Y.y.", { menu, lock: false })).toBe("--- PJ- --- --- PJ-");
+  });
+});

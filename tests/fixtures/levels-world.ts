@@ -61,6 +61,7 @@ export async function openLevels(
     }
   };
   return {
+    engine: handle.engine,
     input,
     player,
     pad,

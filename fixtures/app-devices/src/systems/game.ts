@@ -1,5 +1,5 @@
 import { defineSystem, onUpdate } from "@gwenjs/core/system";
-import { useAction } from "@gwenjs/input";
+import { useAction, usePlayer } from "@gwenjs/input";
 import { Attack, Fire, Jump, Lean, Steer, Zoom } from "../actions";
 
 declare global {
@@ -14,10 +14,15 @@ declare global {
       /** Frames where Attack was just triggered. */
       attacks: number;
     };
+    /** The name that a controls menu shows now for the key of the action. */
+    nameOf?: (action: string) => string | undefined;
   }
 }
 
 export const Game = defineSystem("Game", () => {
+  const player = usePlayer(0);
+  window.nameOf = (action) =>
+    player.getRemappableActions().find(({ name }) => name === action)?.bindings[0]?.displayName;
   onUpdate(() => {
     window.actions = {
       steer: useAction(Steer).value,

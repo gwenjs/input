@@ -20,6 +20,9 @@ importers:
       '@gwenjs/plugin-conformance':
         specifier: 1.0.0-integration.20261211071243.gb31ce80
         version: 1.0.0-integration.20261211071243.gb31ce80(@gwenjs/core@1.0.0-integration.20261211071243.gb31ce80)(@gwenjs/kit@1.0.0-integration.20261211071243.gb31ce80)(@gwenjs/schema@1.0.0-integration.20261211071243.gb31ce80)(vitest@4.1.3)
+      '@gwenjs/renderer-core':
+        specifier: 1.0.0-integration.20261211071243.gb31ce80
+        version: 1.0.0-integration.20261211071243.gb31ce80(@gwenjs/core@1.0.0-integration.20261211071243.gb31ce80)(@gwenjs/kit@1.0.0-integration.20261211071243.gb31ce80)(@gwenjs/math@1.0.0-integration.20261211071243.gb31ce80)(@gwenjs/schema@1.0.0-integration.20261211071243.gb31ce80)
       '@gwenjs/schema':
         specifier: 1.0.0-integration.20261211071243.gb31ce80
         version: 1.0.0-integration.20261211071243.gb31ce80

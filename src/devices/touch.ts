@@ -54,6 +54,11 @@ interface Gesture {
   meta: Record<string, unknown>;
 }
 
+/** A page can send an event of this name with no touch: it is ignored. */
+function isTouchEvent(e: Event): e is TouchEvent {
+  return "changedTouches" in e;
+}
+
 /**
  * Touch input device that tracks multi-touch points and provides gesture detection.
  * Supports tap, swipe, pinch, and rotate gestures.
@@ -79,10 +84,10 @@ export class TouchDevice implements InputDevice {
   private _rotateDelta = 0;
 
   // Bound event listeners
-  private readonly _onTouchStart: (e: TouchEvent) => void;
-  private readonly _onTouchMove: (e: TouchEvent) => void;
-  private readonly _onTouchEnd: (e: TouchEvent) => void;
-  private readonly _onTouchCancel: (e: TouchEvent) => void;
+  private readonly _onTouchStart: (e: Event) => void;
+  private readonly _onTouchMove: (e: Event) => void;
+  private readonly _onTouchEnd: (e: Event) => void;
+  private readonly _onTouchCancel: (e: Event) => void;
   private readonly _onBlur = (): void => this.reset();
 
   constructor() {
@@ -96,7 +101,7 @@ export class TouchDevice implements InputDevice {
    * Get all active touch points as a read-only map.
    */
   get points(): ReadonlyMap<number, TouchPoint> {
-    return this._points as ReadonlyMap<number, TouchPoint>;
+    return this._points;
   }
 
   /**
@@ -137,10 +142,10 @@ export class TouchDevice implements InputDevice {
     if (typeof window === "undefined") return;
 
     this._canvas = canvas ?? null;
-    target.addEventListener("touchstart", this._onTouchStart as EventListener, { passive: false });
-    target.addEventListener("touchmove", this._onTouchMove as EventListener, { passive: false });
-    target.addEventListener("touchend", this._onTouchEnd as EventListener, { passive: false });
-    target.addEventListener("touchcancel", this._onTouchCancel as EventListener, {
+    target.addEventListener("touchstart", this._onTouchStart, { passive: false });
+    target.addEventListener("touchmove", this._onTouchMove, { passive: false });
+    target.addEventListener("touchend", this._onTouchEnd, { passive: false });
+    target.addEventListener("touchcancel", this._onTouchCancel, {
       passive: false,
     });
     // Focus lost: no touchend will come.
@@ -152,10 +157,10 @@ export class TouchDevice implements InputDevice {
    * @param target - The event target to detach from
    */
   detach(target: EventTarget): void {
-    target.removeEventListener("touchstart", this._onTouchStart as EventListener);
-    target.removeEventListener("touchmove", this._onTouchMove as EventListener);
-    target.removeEventListener("touchend", this._onTouchEnd as EventListener);
-    target.removeEventListener("touchcancel", this._onTouchCancel as EventListener);
+    target.removeEventListener("touchstart", this._onTouchStart);
+    target.removeEventListener("touchmove", this._onTouchMove);
+    target.removeEventListener("touchend", this._onTouchEnd);
+    target.removeEventListener("touchcancel", this._onTouchCancel);
     if (typeof window !== "undefined") window.removeEventListener("blur", this._onBlur);
     this._canvas = null;
   }
@@ -330,7 +335,8 @@ export class TouchDevice implements InputDevice {
     return { x: touch.clientX, y: touch.clientY };
   }
 
-  private _handleTouchStart(e: TouchEvent): void {
+  private _handleTouchStart(e: Event): void {
+    if (!isTouchEvent(e)) return;
     e.preventDefault();
     const control = e.target instanceof Element && e.target.closest(`#${OVERLAY_ID}`) !== null;
     // A finger that holds a control makes no gesture: it is not one of the fingers of a tap.
@@ -379,7 +385,8 @@ export class TouchDevice implements InputDevice {
     this._measure(true);
   }
 
-  private _handleTouchMove(e: TouchEvent): void {
+  private _handleTouchMove(e: Event): void {
+    if (!isTouchEvent(e)) return;
     e.preventDefault();
 
     for (let i = 0; i < e.changedTouches.length; i++) {
@@ -403,7 +410,8 @@ export class TouchDevice implements InputDevice {
     this._measure(false);
   }
 
-  private _handleTouchEnd(e: TouchEvent): void {
+  private _handleTouchEnd(e: Event): void {
+    if (!isTouchEvent(e)) return;
     e.preventDefault();
 
     for (let i = 0; i < e.changedTouches.length; i++) {
@@ -453,7 +461,8 @@ export class TouchDevice implements InputDevice {
     this._measure(true);
   }
 
-  private _handleTouchCancel(e: TouchEvent): void {
+  private _handleTouchCancel(e: Event): void {
+    if (!isTouchEvent(e)) return;
     e.preventDefault();
 
     for (let i = 0; i < e.changedTouches.length; i++) {

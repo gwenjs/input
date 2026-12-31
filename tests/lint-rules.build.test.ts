@@ -92,9 +92,8 @@ const FIRST: Readonly<Record<string, readonly string[]>> = {
 
 /** How many files still fail each rule. A number only goes down. */
 const LEFT = {
-  eqeqeq: 1,
   "typescript/no-explicit-any": 4,
-  "typescript/consistent-type-assertions": 25,
+  "typescript/consistent-type-assertions": 20,
   "typescript/no-non-null-assertion": 6,
 };
 

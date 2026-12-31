@@ -19,18 +19,27 @@ import { ButtonStateMachine } from "./button-state-machine.js";
 
 export type KeyState = "idle" | "justPressed" | "held" | "justReleased";
 
+/**
+ * A page can send a `keydown` that is no `KeyboardEvent`: it is not a press. An empty `code` is one: a
+ * virtual keyboard presses a key that it does not name.
+ */
+function hasCode(e: Event): e is KeyboardEvent {
+  return "code" in e && typeof e.code === "string";
+}
+
 export class KeyboardDevice implements InputDevice {
   /** @internal */
   readonly machine = new ButtonStateMachine<string>();
 
-  private onKeyDown = (e: KeyboardEvent): void => {
+  private onKeyDown = (e: Event): void => {
+    if (!hasCode(e)) return;
     // An OS repeat of a key that is not down (held through a lost focus) is not a press.
     if (e.repeat && !this.machine.down.has(e.code)) return;
     this.machine.press(e.code);
   };
 
-  private onKeyUp = (e: KeyboardEvent): void => {
-    this.machine.release(e.code);
+  private onKeyUp = (e: Event): void => {
+    if (hasCode(e)) this.machine.release(e.code);
   };
 
   private onBlur = (): void => {
@@ -39,8 +48,8 @@ export class KeyboardDevice implements InputDevice {
 
   /** Attach `keydown`, `keyup` listeners to `target` and `blur` on `window`. */
   attach(target: EventTarget): void {
-    target.addEventListener("keydown", this.onKeyDown as EventListener);
-    target.addEventListener("keyup", this.onKeyUp as EventListener);
+    target.addEventListener("keydown", this.onKeyDown);
+    target.addEventListener("keyup", this.onKeyUp);
     if (typeof window !== "undefined") {
       window.addEventListener("blur", this.onBlur);
     }
@@ -48,8 +57,8 @@ export class KeyboardDevice implements InputDevice {
 
   /** Remove all event listeners. */
   detach(target: EventTarget): void {
-    target.removeEventListener("keydown", this.onKeyDown as EventListener);
-    target.removeEventListener("keyup", this.onKeyUp as EventListener);
+    target.removeEventListener("keydown", this.onKeyDown);
+    target.removeEventListener("keyup", this.onKeyUp);
     if (typeof window !== "undefined") {
       window.removeEventListener("blur", this.onBlur);
     }

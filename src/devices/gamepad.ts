@@ -49,19 +49,16 @@ export class GamepadDevice implements InputDevice {
    */
   attach(_target: EventTarget): void {
     if (typeof window !== "undefined") {
-      window.addEventListener("gamepadconnected", this.onGamepadConnected as EventListener);
-      window.addEventListener("gamepaddisconnected", this.onGamepadDisconnected as EventListener);
+      window.addEventListener("gamepadconnected", this.onGamepadConnected);
+      window.addEventListener("gamepaddisconnected", this.onGamepadDisconnected);
     }
   }
 
   /** Remove gamepad connection listeners from `window`. */
   detach(_target: EventTarget): void {
     if (typeof window !== "undefined") {
-      window.removeEventListener("gamepadconnected", this.onGamepadConnected as EventListener);
-      window.removeEventListener(
-        "gamepaddisconnected",
-        this.onGamepadDisconnected as EventListener,
-      );
+      window.removeEventListener("gamepadconnected", this.onGamepadConnected);
+      window.removeEventListener("gamepaddisconnected", this.onGamepadDisconnected);
     }
   }
 
@@ -185,7 +182,7 @@ export class GamepadDevice implements InputDevice {
    * @param padIndex Gamepad slot index
    */
   isConnected(padIndex: number): boolean {
-    return this.snapshot[padIndex] != null;
+    return (this.snapshot[padIndex] ?? null) !== null;
   }
 
   /**

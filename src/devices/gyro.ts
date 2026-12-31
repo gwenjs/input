@@ -88,16 +88,16 @@ export class GyroDevice implements InputDevice {
    */
   attach(_target: EventTarget): void {
     if (typeof window !== "undefined") {
-      window.addEventListener("deviceorientation", this.onOrientation as EventListener);
-      window.addEventListener("devicemotion", this.onMotion as EventListener);
+      window.addEventListener("deviceorientation", this.onOrientation);
+      window.addEventListener("devicemotion", this.onMotion);
     }
   }
 
   /** Remove `deviceorientation` and `devicemotion` listeners from `window`. */
   detach(_target: EventTarget): void {
     if (typeof window !== "undefined") {
-      window.removeEventListener("deviceorientation", this.onOrientation as EventListener);
-      window.removeEventListener("devicemotion", this.onMotion as EventListener);
+      window.removeEventListener("deviceorientation", this.onOrientation);
+      window.removeEventListener("devicemotion", this.onMotion);
     }
   }
 

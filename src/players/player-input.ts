@@ -24,7 +24,7 @@ import type { BindingImportIssue, BindingsSnapshot } from "./bindings-snapshot.j
 import { endHeldLocks, openAtRest, readContexts } from "./held-lock.js";
 import { endLocks, lockChosen, type RebindLocks } from "./rebind-lock.js";
 import { activateOwned, forgetOwners, opensWithScene, type ContextOwners } from "./scene-input.js";
-import { endsTaken, readSource, updateTaken, type Taken } from "./taken.js";
+import { endsTaken, inOrder, readSource, updateTaken, type Taken } from "./taken.js";
 
 // Build flags set by `gwen:features`. No define (tests, a plain bundler) means on.
 const SCENES = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;
@@ -47,26 +47,6 @@ export interface InputLogger {
 }
 
 // ─── Internal state shapes ────────────────────────────────────────────────────
-
-/**
- * Each action once, after the actions that it needs. A function of its own: a closure in the frame
- * makes every frame cost more memory.
- */
-function inOrder(
-  actions: ReadonlyMap<string, ActionRef<ActionType>>,
-  needs: ReadonlyMap<string, ReadonlySet<string>>,
-): Set<ActionRef<ActionType>> {
-  const order = new Set<ActionRef<ActionType>>();
-  const left = new Map(actions);
-  const add = (id: string): void => {
-    const ref = left.get(id);
-    if (ref === undefined || !left.delete(id)) return;
-    needs.get(id)?.forEach(add);
-    order.add(ref);
-  };
-  for (const id of actions.keys()) add(id);
-  return order;
-}
 
 // Used one axis action after the other, and empty between two: a frame makes no new object.
 const PROCESSED = new AxisSum();

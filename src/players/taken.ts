@@ -3,6 +3,7 @@
  * (#98): their bindings read it at rest. Computed when a context opens, closes or is suspended, and
  * when a binding changes. With one priority there is nothing here, and a frame does no work for it.
  */
+import type { ActionRef, ActionType } from "../types.js";
 import type { BindingEntry, BindingSource } from "../contexts/binding.js";
 import { conditionInputs, inputsOf, isConditional } from "../contexts/inputs.js";
 import { chordHeld, resolveSource } from "./binding-resolver.js";
@@ -100,6 +101,26 @@ function compute(player: PlayerInput): Taken | undefined {
     level = [];
   });
   return from.size === 0 ? undefined : { from, needs: ordered ? needs : undefined };
+}
+
+/**
+ * Each action once, after the actions that it needs. Out of `_updateFrame()`: a closure there
+ * makes every frame cost more memory.
+ */
+export function inOrder(
+  actions: ReadonlyMap<string, ActionRef<ActionType>>,
+  needs: ReadonlyMap<string, ReadonlySet<string>>,
+): Set<ActionRef<ActionType>> {
+  const order = new Set<ActionRef<ActionType>>();
+  const left = new Map(actions);
+  const add = (id: string): void => {
+    const ref = left.get(id);
+    if (ref === undefined || !left.delete(id)) return;
+    needs.get(id)?.forEach(add);
+    order.add(ref);
+  };
+  for (const id of actions.keys()) add(id);
+  return order;
 }
 
 /** `true` when the `AllOf` and the `ChordedWith` of `entry` are met now, as its context reads them. */

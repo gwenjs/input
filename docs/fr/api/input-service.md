@@ -118,7 +118,7 @@ requestMotionPermission(): Promise<'granted' | 'denied' | 'unavailable'>
 
 Demande la permission de mouvement iOS 13+ pour le gyroscope. **Doit être appelé depuis un gestionnaire de geste utilisateur** (ex : un clic de bouton). Appeler depuis `onUpdate()` échouera silencieusement sur iOS.
 
-Sur les plateformes ne nécessitant pas de permission explicite, résout immédiatement avec `'granted'`. Si `DeviceOrientationEvent` n'est pas disponible, résout avec `'unavailable'`.
+Sur les plateformes ne nécessitant pas de permission explicite, résout immédiatement avec `'granted'`. Si `DeviceOrientationEvent` n'est pas disponible, ou avec `gyro: { enabled: false }`, résout avec `'unavailable'`.
 
 ```ts
 button.onclick = async () => {
@@ -135,7 +135,7 @@ button.onclick = async () => {
 getAccessibilityProfiles(): string[]
 ```
 
-Retourne les noms de tous les profils d'accessibilité enregistrés. Les profils sont enregistrés via `InputPlugin({ accessibilityProfiles: { ... } })`. Activez un profil pour un joueur via `player.activateAccessibilityProfile(name)`.
+Retourne les noms de tous les profils d'accessibilité enregistrés. Les profils sont enregistrés via `input({ accessibilityProfiles: { ... } })` dans `gwen.config.ts`, ou `InputPlugin()` dans le code. Activez un profil pour un joueur via `player.activateAccessibilityProfile(name)`.
 
 ```ts
 const profiles = useInput().getAccessibilityProfiles()

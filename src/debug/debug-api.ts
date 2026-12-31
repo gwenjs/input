@@ -547,7 +547,10 @@ export class InputDebugAPIImpl implements InputDebugAPI {
     });
 
     const gamepads = [0, 1, 2, 3].map((i) => this._devices.gamepad?.isConnected(i) ?? false);
-    const touchAvailable = typeof navigator !== "undefined" ? navigator.maxTouchPoints > 0 : false;
+    const touchAvailable =
+      this._devices.touch?._enabled === true &&
+      typeof navigator !== "undefined" &&
+      navigator.maxTouchPoints > 0;
 
     return {
       timestamp: ts,

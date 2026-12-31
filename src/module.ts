@@ -95,16 +95,21 @@ const input = /* @__PURE__ */ defineGwenModule<InputModuleConfig>({
     ]);
 
     // Virtual controls set in `input({ touch })` of `gwen.config.ts`.
-    const touch = options.touch;
-    if ((touch?.virtualJoysticks?.length ?? 0) > 0 || (touch?.virtualButtons?.length ?? 0) > 0) {
-      kit.useFeature("inputVirtual");
-    }
+    const { touch, gyro, recording } = options;
+    // A device that the options turn off is not a reason to keep its code.
+    const off = (device: string) =>
+      device === "gyro"
+        ? gyro?.enabled === false
+        : (device === "touch" || device === "virtual") && touch?.enabled === false;
+    const controls = (touch?.virtualJoysticks?.length ?? 0) + (touch?.virtualButtons?.length ?? 0);
+    if (controls > 0 && !off("virtual")) kit.useFeature("inputVirtual");
+    if (recording) kit.useFeature("inputRecording");
     // The rules above read the game code, and `gwen.config.ts` is not game code: the devices its
     // contexts bind are named here.
     for (const { bindings } of Object.values(options.contexts ?? {})) {
       for (const { source } of bindings) {
         const device = deviceOf(source);
-        if (device === undefined) continue;
+        if (device === undefined || off(device)) continue;
         for (const feature of DEVICE_FEATURES[device]) kit.useFeature(feature);
       }
     }

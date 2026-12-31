@@ -90,7 +90,10 @@ export interface InputPluginConfig {
   eventTarget?: EventTarget;
   /** Touch and virtual controls configuration. */
   touch?: {
-    /** Enable touch input. Default: true. */
+    /**
+     * `false`: no touch, no gesture and no virtual control is read. The browser then makes a tap a
+     * left click, as on any page. Default: true.
+     */
     enabled?: boolean;
     /** Force virtual controls on/off, overriding auto-detection. */
     forceVirtualControls?: boolean;
@@ -102,10 +105,10 @@ export interface InputPluginConfig {
   /**
    * Gyroscope configuration.
    * Gyroscope is treated as a first-class device (not a sub-feature of touch).
-   * Enabled automatically on iOS/Android when the user grants motion permission.
+   * iOS asks the player first: call `requestMotionPermission()` of the input service.
    */
   gyro?: {
-    /** Enable gyroscope input. Default: auto-detect based on DeviceOrientationEvent support. */
+    /** `false`: the gyroscope is not read, and the player is not asked for it. Default: true. */
     enabled?: boolean;
     /** Low-pass filter strength for orientation smoothing (0–1). Default: 0.1. */
     smoothing?: number;
@@ -186,9 +189,15 @@ export interface InputPluginConfig {
  *
  * @template Name - The names of `contexts`. `defaultActiveContexts` takes only these names.
  */
-export interface InputModuleConfig<Name extends string = string> extends Pick<
+export interface InputModuleConfig<Name extends string = string> extends Omit<
   InputPluginConfig,
-  "players" | "devOverlay" | "touch" | "gyro" | "clock"
+  | "contexts"
+  | "defaultActiveContexts"
+  // What JSON does not keep.
+  | "canvas"
+  | "eventTarget"
+  | "onBindingsChanged"
+  | "onGamepadDisconnected"
 > {
   /** Input contexts registered for every player, by name: `{ menu: MenuContext }`. */
   contexts?: InputContexts<Name>;
@@ -213,7 +222,7 @@ export interface NormalizedInputConfig {
     virtualButtons: VirtualButtonConfig[];
   };
   gyro: {
-    enabled: boolean | null; // null = auto-detect
+    enabled: boolean;
     smoothing: number;
     deadZone: number;
   };
@@ -288,7 +297,7 @@ export function normalizeConfig(config: InputPluginConfig): NormalizedInputConfi
       virtualButtons: config.touch?.virtualButtons ?? [],
     },
     gyro: {
-      enabled: config.gyro?.enabled ?? null,
+      enabled: config.gyro?.enabled ?? true,
       smoothing: config.gyro?.smoothing ?? 0.1,
       deadZone: config.gyro?.deadZone ?? 0.02,
     },

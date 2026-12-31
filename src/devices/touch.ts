@@ -94,7 +94,8 @@ export class TouchDevice implements InputDevice {
   private readonly _onTouchCancel: (e: Event) => void;
   private readonly _onBlur = (): void => this.reset();
 
-  constructor() {
+  /** @param _enabled - `false`: `attach()` does nothing. @internal */
+  constructor(readonly _enabled = true) {
     this._onTouchStart = this._handleTouchStart.bind(this);
     this._onTouchMove = this._handleTouchMove.bind(this);
     this._onTouchEnd = this._handleTouchEnd.bind(this);
@@ -144,7 +145,7 @@ export class TouchDevice implements InputDevice {
    * @param readScreen - Gives the screen service, which knows where the game is in the page
    */
   attach(target: EventTarget, canvas?: HTMLCanvasElement, readScreen?: ScreenReader): void {
-    if (typeof window === "undefined") return;
+    if (!this._enabled || typeof window === "undefined") return;
 
     this._toGame = pagePointReader(canvas, readScreen);
     target.addEventListener("touchstart", this._onTouchStart, { passive: false });

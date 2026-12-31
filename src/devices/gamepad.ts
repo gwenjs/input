@@ -39,7 +39,7 @@ export class GamepadDevice implements InputDevice {
    * @param deadzone - Neutral zone threshold applied to axis values.
    * Values with `|raw| ≤ deadzone` are returned as 0 to filter controller drift.
    * Default 0.15 is a reasonable middle ground across common gamepads (Xbox: ~0.10,
-   * PlayStation: ~0.15, Switch Pro: ~0.08). Override via `InputPlugin({ gamepad: { deadzone } })`.
+   * PlayStation: ~0.15, Switch Pro: ~0.08). `DeadZone()` on a binding takes a larger one.
    */
   constructor(private deadzone = 0.15) {}
 

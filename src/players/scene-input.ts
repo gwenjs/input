@@ -13,6 +13,7 @@ import type { BindingEntry } from "../contexts/binding.js";
 import type { ButtonStateMachine } from "../devices/button-state-machine.js";
 import { rawPressed } from "./held-lock.js";
 import type { PlayerInput } from "./player-input.js";
+import { updateTaken } from "./taken.js";
 
 // Build flags set by `gwen:features`. No define (tests, a plain bundler) means on.
 const SCENE_STACK = typeof __GWEN_SCENE_STACK__ !== "undefined" ? __GWEN_SCENE_STACK__ : true;
@@ -89,8 +90,11 @@ function refresh(player: PlayerInput, name: string): void {
   let suspended = own !== undefined && !own.global && own.scopes.size > 0;
   if (own !== undefined) for (const scope of own.scopes.keys()) suspended &&= halted(scope.state);
   const set = player._suspended;
+  if (suspended === (set?.has(name) ?? false)) return;
   if (suspended) (player._suspended = set ?? new Set()).add(name);
   else if (set !== undefined && set.delete(name) && set.size === 0) player._suspended = undefined;
+  // A scene is covered, falls asleep, or comes back.
+  updateTaken(player, player._entered !== undefined);
 }
 
 /**
@@ -129,7 +133,11 @@ function release(player: PlayerInput, name: string, scope: IGwenScope): void {
     if (SCENE_STACK || SCENE_KEEPALIVE) refresh(player, name);
     return;
   }
-  player.deactivateContext(name);
+  const { scene, meta } = scope;
+  // The end of a scene, and not the one of its actor or its system. A scene that falls asleep ends
+  // its `entry` scope only, the one of `onEnter`, and emits no `scene:beforeLeave`.
+  const ends = meta.name === "entry" || (typeof scene === "string" && !player._entered?.has(scene));
+  player._close(name, player._entered !== undefined && ends);
 }
 
 /**

@@ -8,6 +8,13 @@ const DIRECTIONS = ["up", "down", "left", "right"];
 const fingersOf = ({ fingers }: { readonly fingers?: number }): number =>
   typeof fingers === "number" ? fingers : 1;
 
+/** A composite in a composite is never "down". Not read: from JavaScript, it can hold itself. */
+export const isComposite = (source: BindingSource): boolean =>
+  typeof source === "object" &&
+  (source?._type === "composite1d" || source?._type === "composite2d");
+
+const partInputs = (part: BindingSource): string[] => (isComposite(part) ? [] : inputsOf(part));
+
 /** The inputs of a source: the keys of a composite, the two axes of a stick, else itself. */
 export function inputsOf(source: BindingSource): string[] {
   if (typeof source === "number") return [`gamepad:button:${source}`];
@@ -17,9 +24,9 @@ export function inputsOf(source: BindingSource): string[] {
       : [source];
   switch (source?._type) {
     case "composite2d":
-      return [source.up, source.down, source.left, source.right].flatMap(inputsOf);
+      return [source.up, source.down, source.left, source.right].flatMap(partInputs);
     case "composite1d":
-      return [source.negative, source.positive].flatMap(inputsOf);
+      return [source.negative, source.positive].flatMap(partInputs);
     case "virtual:joystick": {
       const name = `${source._type}:${source.id}`;
       return source.axis === undefined ? both(name) : [`${name}:${source.axis}`];

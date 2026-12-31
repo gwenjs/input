@@ -24,7 +24,7 @@ export const GameplayContext = defineInputContext('gameplay', {
 })
 
 export const MenuContext = defineInputContext('menu', {
-  priority: 10,  // priorité plus haute — surpasse le gameplay
+  priority: 10,  // prend ses touches au gameplay
   bindings: [
     bind(Confirm, Keys.Enter),
     bind(Back, Keys.Escape),
@@ -36,7 +36,7 @@ export const MenuContext = defineInputContext('menu', {
 
 | Champ | Type | Description |
 |-------|------|-------------|
-| `priority` | `number` | Des valeurs plus élevées ont la précédence. Typique : gameplay = 0, menu = 10. |
+| `priority` | `number` | Un contexte actif prend ses entrées à ceux d'une priorité plus basse. Typique : gameplay = 0, menu = 10. |
 | `bindings` | `BindingEntry[]` | Toutes les entrées de binding pour ce contexte, créées avec `bind()`. |
 
 ## Activer et désactiver les contextes
@@ -65,19 +65,27 @@ La touche qui ouvre ou ferme un menu agit une seule fois. Le joueur peut la gard
 
 Un contexte qu'une scène ouvre à son démarrage suit `lockHeldOnSceneChange` : avec `false`, une touche maintenue est un appui pour lui, sauf si elle attend déjà son relâchement. Une touche enfoncée à la fermeture du contexte, et enfoncée à son ouverture, continue : `isPressed`, sans nouveau `isJustTriggered`. Voir [Boutons maintenus pendant un changement de scène](./actions.md#boutons-maintenus-pendant-un-changement-de-scene). Un contexte ouvert à la main demande toujours le relâchement.
 
-## Empilement par priorité
+## Priorité des contextes
 
-Plusieurs contextes peuvent être actifs simultanément. Lorsque la même action est liée dans plusieurs contextes actifs, celui avec la plus haute priorité gagne. En cas d'égalité, le contexte activé le plus récemment gagne.
+Plusieurs contextes peuvent être actifs en même temps. Un contexte actif **prend** chaque entrée qu'il lie aux contextes actifs d'une `priority` plus basse : ils la lisent au repos, non appuyée ou 0. Toutes les autres entrées leur arrivent encore.
 
 ```
-Contextes actifs :    gameplay (0)   vehicle (1)   menu (10)
-                      ──────────────────────────────────────
-Évalué en premier : ────────────────────────────────▶  menu (10)
-Si non consommé :   ───────────────────────▶  vehicle (1)
-Repli :             ──────────────▶  gameplay (0)
+Touche :             Entrée   Échap     W A S D    Espace
+                     ─────────────────────────────────────
+dialog (20)          prend
+menu (10)            repos    prend
+gameplay (0)         repos    repos     lit        lit
 ```
 
-Cela signifie qu'un contexte menu peut surpasser les entrées du gameplay sans avoir à désactiver le contexte gameplay. Lorsque le menu est fermé, désactivez le contexte menu et les bindings du gameplay sont automatiquement restaurés.
+- Une entrée est une touche, un bouton, un axe d'un stick ou un geste. Si le menu lie W, `Move` garde A, S, D et les flèches. S'il lie `GamepadStick.LeftX`, le jeu lit encore Y.
+- Deux contextes de même priorité répondent tous les deux, comme deux actions d'un même contexte.
+- Une action qui a une touche dans deux contextes répond aux deux touches.
+- Un binding avec `AllOf` ou `ChordedWith` ne prend rien : avec Ctrl+S dans le menu, S arrive encore au jeu.
+- Les touches choisies avec `rebind()` comptent, pas celles qu'elles remplacent.
+- L'action qui perd une touche tenue se termine comme si le joueur la lâchait, mais un `Tap` ou un `Release` ne démarre pas. Quand le menu se ferme, la touche compte de nouveau après son relâchement, ou tout de suite si une scène ferme le menu avec `lockHeldOnSceneChange: false`. Ce qu'un `Toggle` a allumé reste allumé.
+- Un contexte couvert par une modale ou endormi ne prend rien. Les lectures brutes (`usePointer()`, `useKeyboard()`) voient toujours toutes les entrées.
+
+Un menu qui doit arrêter tout le jeu coupe aussi le contexte de jeu, avec `deactivateContext()`, ou s'ouvre dans une scène modale.
 
 ## Enregistrement des contextes
 
@@ -105,13 +113,13 @@ export default defineConfig({
 
 `defaultActiveContexts` liste les contextes actifs dès la première frame. Si omis, tous les contextes déclarés sont actifs. Un nom absent de `contexts` est une erreur TypeScript, et le chargement de la config échoue sur `defaultActiveContexts.<i>`.
 
-Écrivez-la dès que vous avez plus d'un contexte. Sans elle, le contexte de jeu reste actif derrière un menu ou un dialogue ouvert, et le héros bouge encore.
+Écrivez-la dès que vous avez plus d'un contexte. Sans elle, un menu de priorité plus haute prend ses touches au jeu dès la première frame, sans menu à l'écran.
 
 Le chargement de la config contrôle aussi le type des autres options : les nombres de `gyro` et de `devOverlay`, le coin de `devOverlay`, et les contrôles virtuels de `touch`. L'erreur donne la place et ce qu'elle attend : `"modules.0.gyro.smoothing" expected a number, received string`. Toutes les fautes sont dans une seule erreur. `InputPlugin()` dans le code donne la même erreur en développement, pour `"gyro.smoothing"`. Un build de production ne contrôle que les joueurs, l'horloge, les contextes et les bindings.
 
 ### Contextes d'un paquet
 
-Un paquet exporte ses contextes sous ses propres noms. Étalez-les à côté des vôtres : tous sont enregistrés, et les actions de tous répondent.
+Un paquet exporte ses contextes sous ses propres noms. Étalez-les à côté des vôtres : tous sont enregistrés.
 
 ```ts
 import { controls } from 'my-kit' // { platformer: PlatformerContext }

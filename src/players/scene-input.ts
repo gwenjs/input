@@ -11,7 +11,7 @@ import { getCurrentScope } from "@gwenjs/kit";
 import type { GwenScopeState, IGwenScope } from "@gwenjs/schema";
 import type { BindingEntry } from "../contexts/binding.js";
 import type { ButtonStateMachine } from "../devices/button-state-machine.js";
-import { goOn, onlySmoothed, rawPressed } from "./held-lock.js";
+import { goOn, onlySmoothed, rawPressed, sourceDown } from "./held-lock.js";
 import type { PlayerInput } from "./player-input.js";
 import { updateTaken } from "./taken.js";
 
@@ -31,13 +31,15 @@ export function lockHeldActions(players: readonly PlayerInput[]): void {
     const locked = (player._locked ??= new Set());
     const lock = (entry: BindingEntry): void => {
       if (entry.action.type !== "button") return;
-      const down = rawPressed(player, entry, slot);
+      const down = sourceDown(player, entry, slot);
       // What `Smooth` has left of a stick is no press in the next scene, and no release (#125).
       if (!down && !onlySmoothed(player, entry, slot)) return;
+      if (down) locked.add(entry);
+      // Its `AllOf` is not met: the source waits (#137), and a `Toggle` that is on stays on.
+      if (down && !rawPressed(player, entry, slot)) return;
       player._processorPipelines.get(entry)?.rest();
       // What a `Toggle` turned on stays on.
       if (!down) return player._interactionPipelines.get(entry)?.rest();
-      locked.add(entry);
       // Fresh interaction state: no release edge, no Hold or Repeat carried over.
       player._interactionPipelines.delete(entry);
     };

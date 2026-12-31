@@ -107,7 +107,7 @@ usePlayer(1).assignDevice('gamepad', 1)
 
 Quand deux joueurs ont le type `"gamepad"` et le même slot, le dernier assigné lit la manette, et l'autre n'en lit aucune. Un build de dev prévient. Quand le dernier quitte le slot, la manette revient à l'autre.
 
-Une manette peut changer de main pendant qu'un bouton est tenu. Ce n'est pas un appui du nouveau joueur tant que le bouton n'a pas été relâché une fois. Les actions de l'ancien joueur se terminent, sans `isJustReleased`, comme à la fermeture d'un contexte. Un `Toggle` est de nouveau éteint. Une manette débranchée reste à son joueur, et se lit comme si rien n'était enfoncé : là, un bouton tenu donne `isJustReleased`.
+Une manette peut changer de main pendant qu'un bouton est tenu. Ce n'est pas un appui du nouveau joueur tant que le bouton n'a pas été relâché une fois. Un bouton dans un [`AllOf`](./interactions.md#allof) compte tout de suite : là, c'est la source de la liaison qui attend. Les actions de l'ancien joueur se terminent, sans `isJustReleased`, comme à la fermeture d'un contexte. Un `Toggle` est de nouveau éteint. Une manette débranchée reste à son joueur, et se lit comme si rien n'était enfoncé : là, un bouton tenu donne `isJustReleased`.
 
 ## Deux joueurs sur un clavier
 

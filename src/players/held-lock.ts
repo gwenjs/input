@@ -5,7 +5,7 @@
  */
 import type { BindingEntry } from "../contexts/binding.js";
 import { ProcessorPipeline, type RawValue } from "../processors/pipeline.js";
-import { chordHeld, resolveSource } from "./binding-resolver.js";
+import { chordHeld, pressedAndReleased, resolveSource } from "./binding-resolver.js";
 import type { PlayerInput } from "./player-input.js";
 import { lockChosen } from "./rebind-lock.js";
 
@@ -24,8 +24,15 @@ export const isPress = (value: RawValue): boolean =>
     ? Math.sqrt(value.x ** 2 + value.y ** 2) > 0
     : value !== 0 && value !== false;
 
-/** The source is down as of the last frame. A held stick is, before `Smooth` lets it through. */
-const sourceDown = (player: PlayerInput, { source, processors }: BindingEntry, slot: number) =>
+/**
+ * The source is down as of the last frame, its `AllOf` met or not: what a lock waits for. A held
+ * stick is down before `Smooth` lets it through.
+ */
+export const sourceDown = (
+  player: PlayerInput,
+  { source, processors }: BindingEntry,
+  slot: number,
+): boolean =>
   isPress(STEADY.process(resolveSource(source, player._devices, slot), processors, true));
 
 /** The source is up, and what `Smooth` has left of it is still a press. */
@@ -101,9 +108,8 @@ export function openAtRest(player: PlayerInput, name: string, keep: boolean): vo
   smoothFromRest(player, name, keep);
   for (const entry of opened(player, name)) {
     if (entry.action.type !== "button") continue;
-    const down = rawPressed(player, entry, slot);
     const interactions = player._interactionPipelines.get(entry);
-    if (keep && down) {
+    if (keep && rawPressed(player, entry, slot)) {
       if (interactions?._down) interactions._back = true;
       continue;
     }
@@ -111,17 +117,19 @@ export function openAtRest(player: PlayerInput, name: string, keep: boolean): vo
     if (keep) continue;
     // A key or a button, with the press that waits for a frame. Then what is down with a value.
     lockChosen(player._chosen, entry, player._devices, slot);
-    if (down) locked.add(entry);
+    if (sourceDown(player, entry, slot)) locked.add(entry);
   }
 }
 
 /**
- * Ends the locks whose source is up. The evaluation does it for what a frame reads: this one is for
- * a context that is closed or suspended, too.
+ * Ends the locks whose source is up, or was let go and is down again: its `AllOf` can be up, its
+ * context closed or suspended. Before the bindings are read.
  */
 export function endHeldLocks(player: PlayerInput): void {
   const locked = player._locked;
   if (locked === undefined || locked.size === 0) return;
   const slot = player._deviceAssignment.slot;
-  for (const entry of locked) if (!rawPressed(player, entry, slot)) locked.delete(entry);
+  for (const entry of locked)
+    if (!sourceDown(player, entry, slot) || pressedAndReleased(entry.source, player._devices))
+      locked.delete(entry);
 }

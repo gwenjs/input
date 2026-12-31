@@ -28,12 +28,6 @@
   },
   "overrides": [
     {
-      "files": ["src/devices/gamepad.ts"],
-      "rules": {
-        "eqeqeq": "off"
-      }
-    },
-    {
       "files": [
         "tests/debug.test.ts",
         "tests/players.test.ts",
@@ -48,11 +42,6 @@
       "files": [
         "src/actions/define-input-schema.ts",
         "src/debug/debug-api.ts",
-        "src/devices/gamepad.ts",
-        "src/devices/gyro.ts",
-        "src/devices/keyboard.ts",
-        "src/devices/mouse.ts",
-        "src/devices/touch.ts",
         "src/interactions/pipeline.ts",
         "src/players/binding-resolver.ts",
         "src/players/input-service.ts",

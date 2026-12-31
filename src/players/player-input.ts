@@ -304,13 +304,13 @@ export class PlayerInput {
 
     // Tick captureNextInput timeout and scan for first just-pressed input
     if (this._captureResolve !== null) {
-      // Scan keyboard
-      const justPressedKeys = this._devices.keyboard.getJustPressedKeys();
-      if (justPressedKeys.length > 0) {
+      // Scan keyboard. A key with no name (virtual keyboard) cannot be bound: every such key has it.
+      const key = this._devices.keyboard.getJustPressedKeys().find((code) => code !== "");
+      if (key !== undefined) {
         const resolve = this._captureResolve;
         this._captureResolve = null;
         this._captureTimeoutMs = null;
-        resolve(justPressedKeys[0]);
+        resolve(key);
         return;
       }
 
@@ -527,6 +527,8 @@ export class PlayerInput {
    * Scans keyboard, mouse buttons, and the assigned gamepad slot each frame.
    * Resolves with the first just-pressed source detected.
    * Resolves `null` if the timeout elapses without input.
+   * A key with no name (virtual keyboard) is not a source: for "press any key", read
+   * `keyboard.getJustPressedKeys()` of the input service, which sees it too.
    *
    * Useful for "press a button to rebind" UX flows.
    *

@@ -135,6 +135,8 @@ const source = await player.captureNextInput({ timeout: 5000 })
 if (source !== null) player.rebind(Jump, 0, source)
 ```
 
+Certains claviers virtuels envoient un appui sans nommer la touche. Une telle touche ne peut pas être liée à une action : `captureNextInput()` l'écarte et continue d'attendre. Pour « appuyez sur une touche », lisez `input.keyboard.getJustPressedKeys()` à chaque frame, avec `input = useInput()` : il voit aussi une touche sans nom, sous la forme `""`.
+
 ## Import/export des bindings
 
 ### exportBindings

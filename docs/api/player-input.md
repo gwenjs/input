@@ -135,6 +135,8 @@ const source = await player.captureNextInput({ timeout: 5000 })
 if (source !== null) player.rebind(Jump, 0, source)
 ```
 
+Some virtual keyboards press a key and give it no name. Such a key cannot be bound: `captureNextInput()` leaves it out and goes on waiting. For "press any key", read `input.keyboard.getJustPressedKeys()` each frame, with `input = useInput()`: it sees a key with no name too, as `""`.
+
 ## Binding import/export
 
 ### exportBindings

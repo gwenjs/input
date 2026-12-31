@@ -28,6 +28,18 @@ export interface MousePosition {
   screenY: number;
 }
 
+// A page can send an event of these names with no value: it is ignored. Each check asks only for what
+// its listener reads.
+function hasPosition(e: Event): e is MouseEvent {
+  return "clientX" in e;
+}
+function hasButton(e: Event): e is MouseEvent {
+  return "button" in e;
+}
+function hasWheel(e: Event): e is WheelEvent {
+  return "deltaY" in e;
+}
+
 export class MouseDevice implements InputDevice {
   /** @internal */
   readonly buttons = new ButtonStateMachine<number>();
@@ -42,7 +54,8 @@ export class MouseDevice implements InputDevice {
 
   private canvas: HTMLCanvasElement | null = null;
 
-  private onMouseMove = (e: MouseEvent): void => {
+  private onMouseMove = (e: Event): void => {
+    if (!hasPosition(e)) return;
     this._position.screenX = e.clientX;
     this._position.screenY = e.clientY;
 
@@ -59,16 +72,16 @@ export class MouseDevice implements InputDevice {
     this._deltaYFrame += e.movementY;
   };
 
-  private onMouseDown = (e: MouseEvent): void => {
-    this.buttons.press(e.button);
+  private onMouseDown = (e: Event): void => {
+    if (hasButton(e)) this.buttons.press(e.button);
   };
 
-  private onMouseUp = (e: MouseEvent): void => {
-    this.buttons.release(e.button);
+  private onMouseUp = (e: Event): void => {
+    if (hasButton(e)) this.buttons.release(e.button);
   };
 
-  private onWheel = (e: WheelEvent): void => {
-    this._wheelAccumulator += Math.sign(e.deltaY);
+  private onWheel = (e: Event): void => {
+    if (hasWheel(e)) this._wheelAccumulator += Math.sign(e.deltaY);
   };
 
   private onBlur = (): void => {
@@ -82,10 +95,10 @@ export class MouseDevice implements InputDevice {
    */
   attach(target: EventTarget, canvas?: HTMLCanvasElement): void {
     this.canvas = canvas ?? null;
-    target.addEventListener("mousemove", this.onMouseMove as EventListener);
-    target.addEventListener("mousedown", this.onMouseDown as EventListener);
-    target.addEventListener("mouseup", this.onMouseUp as EventListener);
-    target.addEventListener("wheel", this.onWheel as EventListener, { passive: true });
+    target.addEventListener("mousemove", this.onMouseMove);
+    target.addEventListener("mousedown", this.onMouseDown);
+    target.addEventListener("mouseup", this.onMouseUp);
+    target.addEventListener("wheel", this.onWheel, { passive: true });
     if (typeof window !== "undefined") {
       window.addEventListener("blur", this.onBlur);
     }
@@ -93,10 +106,10 @@ export class MouseDevice implements InputDevice {
 
   /** Remove all event listeners. */
   detach(target: EventTarget): void {
-    target.removeEventListener("mousemove", this.onMouseMove as EventListener);
-    target.removeEventListener("mousedown", this.onMouseDown as EventListener);
-    target.removeEventListener("mouseup", this.onMouseUp as EventListener);
-    target.removeEventListener("wheel", this.onWheel as EventListener);
+    target.removeEventListener("mousemove", this.onMouseMove);
+    target.removeEventListener("mousedown", this.onMouseDown);
+    target.removeEventListener("mouseup", this.onMouseUp);
+    target.removeEventListener("wheel", this.onWheel);
     if (typeof window !== "undefined") {
       window.removeEventListener("blur", this.onBlur);
     }

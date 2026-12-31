@@ -11,6 +11,10 @@ bind(Action, Source, {
 })
 ```
 
+`bind()` gives an empty array for the one that you leave out. A binding that you write by hand, with no `bind()`, needs both: `[]` for none.
+
+An entry that is no interaction or no processor is refused when `gwen.config.ts` loads, or when the game starts, such as `Press` in place of `Press()`, or `DeadZone(0.15)` in `interactions`. The error gives its place: `contexts.gameplay.bindings.0.interactions.0`.
+
 ---
 
 ## Interactions

@@ -160,16 +160,15 @@ const PARTS = [
   ["processors", PROCESSORS, "a processor, such as DeadZone(0.15)"],
 ] as const;
 
-/** One issue per entry of `interactions` and `processors` that is not one, or for a value that is no list. */
+/** One issue per entry of `interactions` and `processors` that is not one, or for a list that is not there. */
 function brokenParts(options: Readonly<InputPluginConfig>): GwenConfigIssue[] {
   return bindingEntries(options).flatMap(({ path, binding }) => {
     if (!isBinding(binding)) return [];
     return PARTS.flatMap(([list, types, expected]) => {
-      // A binding written by hand can have no list.
-      const parts: unknown = binding[list] ?? [];
+      const parts: unknown = binding[list];
       const place = { path: `${path}.${list}`, owner: "@gwenjs/input" };
       if (!Array.isArray(parts))
-        return [{ ...place, expected: `a list of ${list}`, received: kindOf(parts) }];
+        return [{ ...place, expected: `a list of ${list}, [] for none`, received: kindOf(parts) }];
       return Array.from<unknown>(parts).flatMap((part, index) => {
         const type =
           typeof part === "object" && part !== null && "_type" in part ? part._type : undefined;

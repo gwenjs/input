@@ -11,6 +11,10 @@ bind(Action, Source, {
 })
 ```
 
+`bind()` donne un tableau vide pour celui que vous ne donnez pas. Un binding que vous écrivez à la main, sans `bind()`, a besoin des deux : `[]` s'il n'y a rien.
+
+Une entrée qui n'est pas une interaction ou un processeur est refusée au chargement de `gwen.config.ts`, ou au démarrage du jeu, comme `Press` à la place de `Press()`, ou `DeadZone(0.15)` dans `interactions`. L'erreur donne sa place : `contexts.gameplay.bindings.0.interactions.0`.
+
 ---
 
 ## Interactions

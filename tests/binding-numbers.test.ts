@@ -197,7 +197,9 @@ describe("a saved file", () => {
     const file = JSON.stringify(saved({ ...inGame, newBinding: Keys.K }, inGame));
     player.importBindings(JSON.parse(file.replace('"context":"game",', "")));
     expect(await jumps(w)).toEqual([Keys.Enter, Keys.J]);
-    expect(warn.mock.calls.flat().join()).toContain("malformed override entry");
+    expect(warn.mock.calls.flat().join()).toContain(
+      'malformed override entry 0 of action "BnJump"',
+    );
   });
 
   it("of version 1 changes nothing, and the warning says why", async () => {

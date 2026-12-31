@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import * as input from "../src/index.js";
 import { buildApp, removeFolders, root, writeApp, writeFolder } from "./fixtures/app.js";
 
 const TIMEOUT = 120_000;
@@ -95,21 +96,60 @@ export const plugin = InputPlugin({ players: 1 });
     expect(written).toContain("InputServiceKey");
   });
 
+  // Every public function, and those of `TouchGesture` and `MotionGesture`: a new one is tested with
+  // nothing to write here. The kit calls it, so TypeScript writes the type that it returns. The
+  // functions of `InputHooks` have a `:` in their name and return nothing.
+  const functions = Object.entries(input).flatMap(([name, value]) => {
+    if (typeof value === "function") return /^class\b/.test(String(value)) ? [] : [name];
+    if (typeof value !== "object") return [];
+    return Object.entries(value).flatMap(([key, member]) =>
+      typeof member === "function" && /^\w+$/.test(key) ? [`${name}.${key}`] : [],
+    );
+  });
+  // A copy: the type of a constant alone is written `typeof input.Keys`, which needs no other name.
+  const constants = Object.entries(input).flatMap(([name, value]) =>
+    typeof value === "object" ? [name] : [],
+  );
+  const move = "Composite2D({ up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD' })";
+  const axis2d = `type: "axis2d", bindings: [input.${move}, input.MouseDelta()]`;
+  const axis1d = `type: "axis1d", bindings: [{ source: input.Composite({ negative: "KeyA", positive: "KeyD" }) }, { source: input.MouseWheel(), processors: [input.Scale(2)] }]`;
+  // What these return depends on what they get.
+  const calls = [
+    `VirtualJoystick("move")`,
+    `VirtualJoystick("move", { axis: "x" })`,
+    `bind(input.defineAction("Move", { type: "axis2d" }), input.${move})`,
+    `defineInputContext("kit", { priority: 0, bindings: [] })`,
+    `defineInputSchema("kit", { priority: 0, actions: { Move: { ${axis2d} }, Run: { ${axis1d} } } })`,
+  ];
   it.each([
-    ["TouchGesture.Tap()", "GestureSource"],
-    ['TouchGesture.Swipe({ direction: "left" })', "GestureSource"],
-    ["TouchGesture.Pinch()", "GestureSource"],
-    ["TouchGesture.Rotate()", "GestureSource"],
-    ["MotionGesture.Shake()", "GestureSource"],
-    ['MotionGesture.Tilt({ axis: "roll", degrees: 30 })', "GestureSource"],
-    ['VirtualButton("fire")', "VirtualSource"],
-  ])("#86 a kit that exports %s writes its declarations, with no TS2883", (source, type) => {
-    const { tsc, written } = declarations(`import * as input from "@gwenjs/input";
+    ...functions.map((name) => {
+      const args = `...args: Parameters<typeof input.${name}>`;
+      return [name, `(${args}) => input.${name}(...args)`] as const;
+    }),
+    ...constants.map((name) => [name, `{ ...input.${name} }`] as const),
+    ...calls.map((call) => [call, `input.${call}`] as const),
+  ])(
+    "#103 a kit that exports %s, or what it returns, writes its declarations, with no TS2883",
+    (_, value) => {
+      const { tsc, written } = declarations(`import * as input from "@gwenjs/input";
 
-export const source = input.${source};
+export const value = ${value};
 `);
-    expect(tsc).toEqual({ code: 0, text: "" });
-    expect(written).toContain(type);
+      expect(tsc).toEqual({ code: 0, text: "" });
+      expect(written).toContain("value: ");
+      // The type that the kit gets, and not one that is lost.
+      expect(written).not.toMatch(/\bany\b/);
+    },
+  );
+
+  it("#103 the names above are those of the package", () => {
+    const some = ["Composite", "MouseDelta", "TouchGesture.Tap", "MotionGesture.Tilt", "Scale"];
+    expect(functions).toEqual(
+      expect.arrayContaining([...some, "Hold", "defineAction", "useInput"]),
+    );
+    expect(constants).toEqual(
+      expect.arrayContaining(["Keys", "MouseButton", "TouchGesture", "InputHooks"]),
+    );
   });
 
   it("InputModuleConfig is imported from @gwenjs/input/module", () => {

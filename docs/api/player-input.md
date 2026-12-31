@@ -51,6 +51,25 @@ getActiveContexts(): string[]
 
 Returns the names of all currently active contexts for this player, sorted by descending priority.
 
+## Device assignment
+
+### assignDevice
+
+```ts
+assignDevice(type: DeviceType, slot?: number): void
+```
+
+Says which gamepad moves the player. See [Gamepads](/guide/multiplayer#gamepads).
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `type` | `'keyboard+mouse' \| 'gamepad' \| 'touch'` | — | `'gamepad'` takes the gamepad of `slot`. |
+| `slot` | `number` | `0` | Gamepad slot (0–3). |
+
+With another type, player 0 still reads the gamepad of `slot` when no player of type `'gamepad'` has it.
+
+`player.assignedDevice` gives back the `type` and the `slot`.
+
 ## Reading actions
 
 ### action

@@ -88,7 +88,7 @@ Ces méthodes prennent le numéro du bouton ou `MouseButton.Left`, `Middle`, `Ri
 
 ## GamepadDevice
 
-Encapsule l'API Web Gamepad avec un snapshot par frame. `navigator.getGamepads()` est appelé une fois par frame ; les états des boutons sont comparés entre frames pour la détection des fronts.
+Encapsule l'API Web Gamepad avec un snapshot par frame. Il lit toutes les manettes ; une action ne lit que celle de son joueur : voir [Manettes](/fr/guide/multiplayer#manettes). `navigator.getGamepads()` est appelé une fois par frame ; les états des boutons sont comparés entre frames pour la détection des fronts.
 
 ```ts
 import { useGamepad } from '@gwenjs/input'

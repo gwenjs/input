@@ -109,7 +109,46 @@ Quand deux joueurs ont le type `"gamepad"` et le même slot, le dernier assigné
 
 Une manette peut changer de main pendant qu'un bouton est tenu. Ce n'est pas un appui du nouveau joueur tant que le bouton n'a pas été relâché une fois. Les actions de l'ancien joueur se terminent, sans `isJustReleased`, comme à la fermeture d'un contexte. Un `Toggle` est de nouveau éteint. Une manette débranchée reste à son joueur, et se lit comme si rien n'était enfoncé : là, un bouton tenu donne `isJustReleased`.
 
-Le clavier et la souris sont partagés : chaque joueur les lit, quel que soit son type.
+## Deux joueurs sur un clavier
+
+Le clavier et la souris sont partagés : chaque joueur les lit, quel que soit son type. Écrivez un contexte par joueur, avec ses propres touches. Aucun contexte n'est actif au départ, et la scène en ouvre un pour chaque joueur :
+
+```ts
+// src/keyboard.ts
+import { bind, Composite2D, defineAction, defineInputContext, Keys } from '@gwenjs/input'
+
+export const Move = defineAction('Move', { type: 'axis2d' })
+
+const wasd = Composite2D({ up: Keys.W, down: Keys.S, left: Keys.A, right: Keys.D })
+const arrows = Composite2D({ up: Keys.ArrowUp, down: Keys.ArrowDown, left: Keys.ArrowLeft, right: Keys.ArrowRight })
+
+export const LeftKeys = defineInputContext('left-keys', { priority: 0, bindings: [bind(Move, wasd)] })
+export const RightKeys = defineInputContext('right-keys', { priority: 0, bindings: [bind(Move, arrows)] })
+```
+
+```ts
+// gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
+import input from '@gwenjs/input/module'
+import { LeftKeys, RightKeys } from './src/keyboard'
+
+const contexts = { 'left-keys': LeftKeys, 'right-keys': RightKeys }
+
+export default defineConfig({
+  modules: [input({ players: 2, contexts, defaultActiveContexts: [] })],
+})
+```
+
+```ts
+// src/scenes/duel.ts
+import { defineScene } from '@gwenjs/core/scene'
+import { usePlayer } from '@gwenjs/input'
+
+export const Duel = defineScene('Duel', () => {
+  usePlayer(0).activateContext('left-keys')
+  usePlayer(1).activateContext('right-keys')
+})
+```
 
 ## forPlayers
 

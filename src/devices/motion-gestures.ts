@@ -2,7 +2,7 @@
  * `MotionGesture.Shake()` and `MotionGesture.Tilt()`: what they read from the gyroscope. Part of
  * the build only when the game uses `MotionGesture` (`__GWEN_INPUT_MOTION__`).
  */
-import type { GestureSource } from "../contexts/binding.js";
+import type { MotionGestureSource } from "../contexts/binding.js";
 import type { GyroState } from "./gyro.js";
 
 // Set by `gwen()`. No define (tests, a plain bundler) means on.
@@ -77,10 +77,10 @@ export class MotionGestures {
   }
 
   /** `true` while the gesture lasts. */
-  isActive(source: GestureSource): boolean {
-    if (source._type === "motion:shake") return this._shakes(numberOf(source["threshold"]));
-    const pitch = source["axis"] === "pitch";
-    const degrees = numberOf(source["degrees"]);
+  isActive(source: MotionGestureSource): boolean {
+    if (source._type === "motion:shake") return this._shakes(numberOf(source.threshold));
+    const pitch = source.axis === "pitch";
+    const degrees = numberOf(source.degrees);
     for (const tilt of this._tilts)
       if (tilt.pitch === pitch && tilt.degrees === degrees) return tilt.pressed;
     const tilt: Tilt = { pitch, degrees, pressed: false };

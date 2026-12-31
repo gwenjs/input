@@ -10,6 +10,7 @@
  * @module
  */
 
+import { isRecord } from "../recording/values.js";
 import { isMouseButton, mouseButtonIndex, mouseButtonName } from "../contexts/mouse-sources.js";
 import type { ActionType } from "../types.js";
 import type { PlayerInput } from "../players/player-input.js";
@@ -288,23 +289,22 @@ function formatSource(source: unknown): string {
     if (source.startsWith("mouse:wheel")) return "MouseWheel";
     return `Keys.${source}`;
   }
-  if (typeof source === "object" && source !== null) {
-    const s = source as Record<string, unknown>;
-    switch (s["_type"]) {
+  if (isRecord(source)) {
+    switch (source["_type"]) {
       case "composite2d":
-        return `Composite2D(${String(s["up"])},${String(s["down"])},${String(s["left"])},${String(s["right"])})`;
+        return `Composite2D(${String(source["up"])},${String(source["down"])},${String(source["left"])},${String(source["right"])})`;
       case "composite1d":
-        return `Composite(${String(s["negative"])},${String(s["positive"])})`;
+        return `Composite(${String(source["negative"])},${String(source["positive"])})`;
       case "mouse:delta":
         return "MouseDelta";
       case "mouse:wheel":
         return "MouseWheel";
       case "virtual:joystick":
-        return `VirtualJoystick(${String(s["id"])}${s["axis"] ? `,${String(s["axis"])}` : ""})`;
+        return `VirtualJoystick(${String(source["id"])}${source["axis"] ? `,${String(source["axis"])}` : ""})`;
       case "virtual:button":
-        return `VirtualButton(${String(s["id"])})`;
+        return `VirtualButton(${String(source["id"])})`;
       default: {
-        const type = String(s["_type"] ?? "unknown");
+        const type = String(source["_type"] ?? "unknown");
         if (type.startsWith("gyro:")) return `GyroAxis.${type.slice("gyro:".length)}`;
         if (type.startsWith("gesture:")) return `Gesture.${type.slice("gesture:".length)}`;
         return type;

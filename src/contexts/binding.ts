@@ -45,6 +45,7 @@ export type BindingSource =
   | string
   | number
   | CompositeSource
+  | Composite1DSource
   | GestureSource
   | VirtualSource
   | GyroSource
@@ -78,10 +79,24 @@ export interface MouseWheelSource {
 }
 
 /** Gesture source. Created by `TouchGesture.*` and `MotionGesture.*`. */
-export interface GestureSource {
-  readonly _type: string; // 'gesture:tap' | 'gesture:swipe' | 'gesture:pinch' | 'gesture:rotate' | 'motion:shake' | 'motion:tilt'
-  readonly [key: string]: unknown;
-}
+export type GestureSource =
+  | { readonly _type: "gesture:tap"; readonly fingers?: number; readonly maxDuration?: number }
+  | {
+      readonly _type: "gesture:swipe";
+      readonly direction: "up" | "down" | "left" | "right";
+      readonly fingers?: number;
+      readonly minDistance?: number;
+    }
+  | { readonly _type: "gesture:pinch" | "gesture:rotate" }
+  | { readonly _type: "motion:shake"; readonly threshold: number }
+  | {
+      readonly _type: "motion:tilt";
+      readonly axis: "roll" | "pitch";
+      readonly degrees: number;
+    };
+
+/** The gestures of the whole device. Not exported by the package: a kit could not name it. */
+export type MotionGestureSource = Extract<GestureSource, { _type: `motion:${string}` }>;
 
 /** Virtual control source (on-screen joystick or button). */
 export interface VirtualSource {
@@ -91,9 +106,9 @@ export interface VirtualSource {
   readonly axis?: "x" | "y" | undefined;
 }
 
-/** Gyroscope axis source. Created by referencing `GyroAxis.*`. */
+/** Gyroscope axis source. The object form of a source of `GyroAxis`, as in a saved binding. */
 export interface GyroSource {
-  readonly _type: string; // 'gyro:roll' | 'gyro:pitch' | etc.
+  readonly _type: "gyro:roll" | "gyro:pitch" | "gyro:yaw" | "gyro:rotation-rate";
 }
 
 /** A device a build can cut. The keyboard and the mouse are in every build. */

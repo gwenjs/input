@@ -40,9 +40,6 @@
     },
     {
       "files": [
-        "src/debug/debug-api.ts",
-        "src/players/binding-resolver.ts",
-        "src/players/player-input.ts",
         "tests/conformance-composables.test.ts",
         "tests/conformance-module.test.ts",
         "tests/debug.test.ts",

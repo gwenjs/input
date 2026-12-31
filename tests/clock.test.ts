@@ -266,7 +266,7 @@ describe("clock: input durations on the real clock", () => {
     const issue = {
       path: "clock",
       expected: '"real" or "simulation"',
-      received: "wall",
+      received: '"wall"',
       owner: "@gwenjs/input",
     };
     const plugin = InputPlugin({ ...parsed, eventTarget: new EventTarget() }).validateOptions();
@@ -290,7 +290,7 @@ describe("clock: input durations on the real clock", () => {
     );
     expect(error).toMatchObject({
       code: "CORE:PLUGIN_OPTIONS_INVALID",
-      message: expect.stringContaining('"clock" expected "real" or "simulation", received wall'),
+      message: expect.stringContaining('"clock" expected "real" or "simulation", received "wall"'),
     });
   });
 

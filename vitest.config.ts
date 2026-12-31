@@ -58,7 +58,7 @@ export default defineConfig({
           name: 'dev-off',
           environment: 'jsdom',
           globals: false,
-          include: ['tests/*.dev-off.test.ts', 'tests/broken-{parts,source}.test.ts'],
+          include: ['tests/*.dev-off.test.ts', 'tests/{broken-parts,broken-source,option-types}.test.ts'],
         },
       },
       // The same tests as `unit`, in a build with no scene code.

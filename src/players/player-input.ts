@@ -6,7 +6,11 @@ import { brokenSource, sourceRefusal } from "../contexts/two-axis.js";
 import { AxisSum, isAmount } from "./axis-sum.js";
 import type { ActionRef, ActionType, ActionState } from "../types.js";
 import { ProcessorPipeline } from "../processors/pipeline.js";
-import { InteractionPipeline, type InteractionResult } from "../interactions/pipeline.js";
+import {
+  InteractionPipeline,
+  type InteractionResult,
+  restResult,
+} from "../interactions/pipeline.js";
 import {
   chordHeld,
   isPulse,
@@ -17,17 +21,16 @@ import {
 } from "./binding-resolver.js";
 import type { BindingImportIssue, BindingsSnapshot } from "./bindings-snapshot.js";
 import { bindingsOf, changesSince, settleBindings, type Changed } from "./changed-bindings.js";
+import { type FramePlan, planOf } from "./frame-plan.js";
+import { FrameStates } from "./frame-states.js";
 import type { GamepadOwners } from "./gamepad-owner.js";
 import { endHeldLocks, isPress, openAtRest, readContexts } from "./held-lock.js";
 import { endLocks, lockChosen, type RebindLocks } from "./rebind-lock.js";
 import { activateOwned, forgetOwners, opensWithScene, type ContextOwners } from "./scene-input.js";
-import { endsTaken, inOrder, readSource, updateTaken, type Taken } from "./taken.js";
+import { endsTaken, readSource, updateTaken, type Taken } from "./taken.js";
 
 // Build flags set by `gwen:features`. No define (tests, a plain bundler) means on.
 const SCENES = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;
-const SCENE_STACK = typeof __GWEN_SCENE_STACK__ !== "undefined" ? __GWEN_SCENE_STACK__ : true;
-const SCENE_KEEPALIVE =
-  typeof __GWEN_SCENE_KEEPALIVE__ !== "undefined" ? __GWEN_SCENE_KEEPALIVE__ : true;
 
 // ─── Logger ───────────────────────────────────────────────────────────────────
 
@@ -49,15 +52,10 @@ export interface InputLogger {
 const PROCESSED = new AxisSum();
 const RAW = new AxisSum();
 
-interface Axis1DState {
-  value: number;
-  rawValue: number;
-}
+/** The result of each binding of one button action: the next action writes them again. */
+const RESULTS: InteractionResult[] = [];
 
-interface Axis2DState {
-  value: Readonly<{ x: number; y: number }>;
-  rawValue: Readonly<{ x: number; y: number }>;
-}
+const point = () => ({ x: 0, y: 0 });
 
 // ─── Accessibility types ──────────────────────────────────────────────────────
 
@@ -136,13 +134,17 @@ export class PlayerInput {
   readonly _chosen: RebindLocks = new Map();
 
   /** @internal Latest button action results keyed by ActionRef.id. */
-  readonly _currentStates = new Map<string, InteractionResult>();
+  readonly _currentStates = new FrameStates(restResult);
 
   /** Latest axis1d values keyed by ActionRef.id. */
-  private readonly _axis1dStates = new Map<string, Axis1DState>();
+  private readonly _axis1dStates = new FrameStates(() => ({ value: 0, rawValue: 0 }));
 
   /** Latest axis2d values keyed by ActionRef.id. */
-  private readonly _axis2dStates = new Map<string, Axis2DState>();
+  private readonly _axis2dStates = new FrameStates(() => ({ value: point(), rawValue: point() }));
+
+  /** What a `ChordedWith` asks. Made once: a closure in the frame is garbage. */
+  private readonly _stateOf = (id: string): InteractionResult | null =>
+    this._currentStates.get(id) ?? null;
 
   /**
    * When `InputPlayback` is active this map overrides live device states.
@@ -224,6 +226,9 @@ export class PlayerInput {
    * @internal
    */
   declare _taken: Taken | undefined;
+
+  /** @internal What each frame reads, until a context or a binding changes. Written by `frame-plan.ts`. */
+  declare _plan: FramePlan | undefined;
 
   constructor(
     index: number,
@@ -406,16 +411,6 @@ export class PlayerInput {
       }
     }
 
-    // Collect all unique action refs from every registered context so actions
-    // defined in currently-inactive contexts resolve to safe defaults.
-    // Note: inactive context bindings are NOT evaluated. `openAtRest` puts them back to rest.
-    const allActions = new Map<string, ActionRef<ActionType>>();
-    for (const ctx of this._context.getAllRegistered()) {
-      for (const entry of ctx.bindings) {
-        allActions.set(entry.action.id, entry.action);
-      }
-    }
-
     // Clear previous frame results
     this._currentStates.clear();
     this._axis1dStates.clear();
@@ -424,39 +419,12 @@ export class PlayerInput {
     const slot = this._deviceAssignment.slot;
     endHeldLocks(this);
 
-    const evaluateAction = (ref: ActionRef<ActionType>, bindings: BindingEntry[]): void => {
-      if (ref.type === "button") {
-        this._evaluateButtonBindings(ref, bindings, dt, slot);
-      } else if (ref.type === "axis1d") {
-        this._evaluateAxis1DBindings(ref, bindings);
-      } else {
-        this._evaluateAxis2DBindings(ref, bindings);
-      }
-    };
-
-    const needs = this._taken?.needs;
-    if (needs !== undefined) {
-      for (const ref of inOrder(allActions, needs))
-        evaluateAction(ref, this._getActiveBindings(ref));
-      return;
-    }
-
-    // First pass: non-chording actions (safe to evaluate immediately)
-    for (const [, ref] of allActions) {
-      const bindings = this._getActiveBindings(ref);
-      const hasChordedWith = bindings.some((b) =>
-        b.interactions.some((i) => i._type === "chordedwith"),
-      );
-      if (!hasChordedWith) evaluateAction(ref, bindings);
-    }
-
-    // Second pass: chording actions (depend on first-pass states being set)
-    for (const [, ref] of allActions) {
-      const bindings = this._getActiveBindings(ref);
-      const hasChordedWith = bindings.some((b) =>
-        b.interactions.some((i) => i._type === "chordedwith"),
-      );
-      if (hasChordedWith) evaluateAction(ref, bindings);
+    // Every action, so that one of a closed context reads rest. The bindings of a closed context are
+    // not read: `openAtRest` puts them back to rest.
+    for (const { ref, bindings } of planOf(this)) {
+      if (ref.type === "button") this._evaluateButtonBindings(ref, bindings, dt, slot);
+      else if (ref.type === "axis1d") this._evaluateAxis1DBindings(ref, bindings);
+      else this._evaluateAxis2DBindings(ref, bindings);
     }
   }
 
@@ -500,8 +468,9 @@ export class PlayerInput {
 
     // axis2d
     const s = this._axis2dStates.get(ref.id);
-    const value = s?.value ?? { x: 0, y: 0 };
-    const rawValue = s?.rawValue ?? { x: 0, y: 0 };
+    // Copies: the next frame writes these objects again.
+    const value = { ...(s?.value ?? point()) };
+    const rawValue = { ...(s?.rawValue ?? point()) };
     return {
       type: "axis2d",
       value,
@@ -801,12 +770,6 @@ export class PlayerInput {
 
   // ── Private helpers ─────────────────────────────────────────────────────────
 
-  /** Returns the active bindings for an action with overrides applied. */
-  private _getActiveBindings(ref: ActionRef<ActionType>): BindingEntry[] {
-    const suspended = SCENE_STACK || SCENE_KEEPALIVE ? this._suspended : undefined;
-    return this._context.getBindingsForAction(ref, this._bindingOverrides.get(ref.id), suspended);
-  }
-
   private _setOverride(actionId: string, bindingIndex: number, entry: BindingEntry): void {
     let map = this._bindingOverrides.get(actionId);
     if (!map) {
@@ -836,7 +799,7 @@ export class PlayerInput {
 
   private _evaluateButtonBindings(
     ref: ActionRef<ActionType>,
-    bindings: BindingEntry[],
+    bindings: readonly BindingEntry[],
     dt: number,
     slot: number,
   ): void {
@@ -845,7 +808,8 @@ export class PlayerInput {
     let tapResult: InteractionResult | null = null;
     let heldResult: InteractionResult | null = null;
 
-    for (const entry of bindings) {
+    for (let place = 0; place < bindings.length; place += 1) {
+      const entry = bindings[place];
       const pp = this._getOrCreatePP(entry);
       const ip = this._getOrCreateIP(entry);
 
@@ -883,13 +847,11 @@ export class PlayerInput {
         else rawPressed = false;
       }
 
-      const getState = (id: string): InteractionResult | null =>
-        this._currentStates.get(id) ?? null;
       let result: InteractionResult;
       if (both) {
         // The edge that came first, then the one the key ended on. Both edges are kept.
-        const first = ip.evaluate(!rawPressed, 0, getState);
-        const last = ip.evaluate(rawPressed, dt, getState);
+        const first = ip.evaluate(!rawPressed, 0, this._stateOf);
+        const last = ip.evaluate(rawPressed, dt, this._stateOf);
         result = {
           isPressed: last.isPressed,
           isJustTriggered: first.isJustTriggered || last.isJustTriggered,
@@ -897,7 +859,8 @@ export class PlayerInput {
           holdTime: last.holdTime,
         };
       } else {
-        result = ip.evaluate(rawPressed, dt, getState);
+        // One object for each binding: two contexts can have one binding object.
+        result = ip.evaluate(rawPressed, dt, this._stateOf, (RESULTS[place] ??= restResult()));
       }
       if (ends && result.isJustTriggered) {
         // A `Tap` or a `Release` that ends because a context took its key starts nothing.
@@ -934,12 +897,13 @@ export class PlayerInput {
     if (bestIsPulse && heldResult !== null && bestResult !== null && !bestResult.isPressed)
       bestResult = heldResult;
 
-    if (bestResult !== null) {
-      this._currentStates.set(ref.id, bestResult);
-    }
+    if (bestResult !== null) Object.assign(this._currentStates.write(ref.id), bestResult);
   }
 
-  private _evaluateAxis1DBindings(ref: ActionRef<ActionType>, bindings: BindingEntry[]): void {
+  private _evaluateAxis1DBindings(
+    ref: ActionRef<ActionType>,
+    bindings: readonly BindingEntry[],
+  ): void {
     RAW.start();
     PROCESSED.start();
     for (const entry of bindings) {
@@ -954,10 +918,15 @@ export class PlayerInput {
       PROCESSED.addNumber(processed, amount);
     }
 
-    this._axis1dStates.set(ref.id, { value: PROCESSED.number(), rawValue: RAW.number() });
+    const state = this._axis1dStates.write(ref.id);
+    state.value = PROCESSED.number();
+    state.rawValue = RAW.number();
   }
 
-  private _evaluateAxis2DBindings(ref: ActionRef<ActionType>, bindings: BindingEntry[]): void {
+  private _evaluateAxis2DBindings(
+    ref: ActionRef<ActionType>,
+    bindings: readonly BindingEntry[],
+  ): void {
     RAW.start();
     PROCESSED.start();
     for (const entry of bindings) {
@@ -972,7 +941,9 @@ export class PlayerInput {
       PROCESSED.addPoint(processed, amount);
     }
 
-    this._axis2dStates.set(ref.id, { value: PROCESSED.point(), rawValue: RAW.point() });
+    const state = this._axis2dStates.write(ref.id);
+    PROCESSED.pointTo(state.value);
+    RAW.pointTo(state.rawValue);
   }
 
   private _notifyBindingsChanged(changes: readonly Changed[]): void {
@@ -1047,6 +1018,6 @@ export class PlayerInput {
    * @internal
    */
   _getAxis2dValue(id: string): { x: number; y: number } {
-    return this._axis2dStates.get(id)?.value ?? { x: 0, y: 0 };
+    return { ...(this._axis2dStates.get(id)?.value ?? point()) };
   }
 }

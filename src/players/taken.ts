@@ -103,10 +103,7 @@ function compute(player: PlayerInput): Taken | undefined {
   return from.size === 0 ? undefined : { from, needs: ordered ? needs : undefined };
 }
 
-/**
- * Each action once, after the actions that it needs. Out of `_updateFrame()`: a closure there
- * makes every frame cost more memory.
- */
+/** Each action once, after the actions that it needs. */
 export function inOrder(
   actions: ReadonlyMap<string, ActionRef<ActionType>>,
   needs: ReadonlyMap<string, ReadonlySet<string>>,
@@ -174,11 +171,19 @@ function valueOf(
  * nothing is left to read, the whole source or a key of its `AllOf`: `Smooth` starts again from 0.
  */
 export function readSource(player: PlayerInput, entry: BindingEntry): Value | undefined {
-  const { source } = entry;
   const lost = player._taken?.from.get(entry);
   if (lost === undefined)
-    return resolveSource(source, player._devices, player._deviceAssignment.slot);
-  const taken = (lost.now = takenNow(player, entry));
+    return resolveSource(entry.source, player._devices, player._deviceAssignment.slot);
+  return readRest(player, entry, (lost.now = takenNow(player, entry)));
+}
+
+/** Apart: the closure below costs memory at each call of its function, used or not. */
+function readRest(
+  player: PlayerInput,
+  entry: BindingEntry,
+  taken: readonly string[],
+): Value | undefined {
+  const { source } = entry;
   const free = (input: string): boolean => !taken.includes(input);
   if (inputsOf(source).some(free) && conditionInputs(entry).every(free))
     return valueOf(player, source, free);
@@ -246,9 +251,13 @@ function giveBack(
 export function endsTaken(player: PlayerInput, entry: BindingEntry, pressed: boolean): boolean {
   const lost = player._taken?.from.get(entry);
   if (lost === undefined) return false;
+  // The same list: no condition gave another one in this frame.
+  return lost.now !== lost.last && endsWith(player, entry, lost) && !pressed;
+}
+
+/** The list of what is taken is another one. `true` when a context takes one input more. */
+function endsWith(player: PlayerInput, entry: BindingEntry, lost: Lost): boolean {
   const { now, last, held } = lost;
-  // Nothing here depends on a condition: the same list in each frame.
-  if (now === last) return false;
   lost.last = now;
   if (lost.when.size > 0) {
     lost.held = inputsDown(player, entry, false);
@@ -256,7 +265,7 @@ export function endsTaken(player: PlayerInput, entry: BindingEntry, pressed: boo
     const both = lost.held.filter((input) => held.includes(input));
     giveBack(player, entry, last, now, both);
   }
-  return !pressed && now.some((input) => !last.includes(input));
+  return now.some((input) => !last.includes(input));
 }
 
 /**
@@ -269,6 +278,7 @@ export function updateTaken(player: PlayerInput, keep: boolean): void {
     ([entry, { always }]) => [entry, takenNow(player, entry), always] as const,
   );
   player._taken = compute(player);
+  player._plan = undefined;
   for (const [entry, taken, always] of before) {
     const now = takenNow(player, entry);
     const down = inputsDown(player, entry, true);

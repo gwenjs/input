@@ -16,6 +16,13 @@ export interface InteractionResult {
   holdTime: number;
 }
 
+export const restResult = (): InteractionResult => ({
+  isPressed: false,
+  isJustTriggered: false,
+  isJustReleased: false,
+  holdTime: 0,
+});
+
 // ─── Per-interaction state shapes ─────────────────────────────────────────────
 
 interface PressState {
@@ -166,12 +173,14 @@ export class InteractionPipeline {
    * @param rawPressed - Whether the raw binding source is currently pressed/active.
    * @param dt - Delta time in seconds since last frame.
    * @param getActionState - Callback to look up another action's current state (for `ChordedWith`).
+   * @param out - Where to write the result. A new object when absent.
    * @returns The computed interaction result for this frame.
    */
   evaluate(
     rawPressed: boolean,
     dt: number,
     getActionState?: (actionId: string) => InteractionResult | null,
+    out: InteractionResult = restResult(),
   ): InteractionResult {
     let isPressed = false;
     let isJustTriggered = false;
@@ -393,6 +402,10 @@ export class InteractionPipeline {
     }
 
     this._pressed = isPressed;
-    return { isPressed, isJustTriggered, isJustReleased, holdTime };
+    out.isPressed = isPressed;
+    out.isJustTriggered = isJustTriggered;
+    out.isJustReleased = isJustReleased;
+    out.holdTime = holdTime;
+    return out;
   }
 }

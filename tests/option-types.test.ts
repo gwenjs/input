@@ -325,6 +325,7 @@ describe("#116 an option of the wrong type", () => {
     ["type", "kit", types, '"kit"'],
     ["name", 5n, "an action whose name is a text", "bigint"],
     ["name", null, "an action whose name is a text", "null"],
+    ["name", undefined, "an action whose name is a text", "undefined"], // #126
   ])(
     "the %s of an action is refused with its place: %o",
     async (field, value, expected, received) => {

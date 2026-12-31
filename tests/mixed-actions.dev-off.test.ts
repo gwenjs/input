@@ -65,7 +65,8 @@ it("a hole in `bindings` is named too", async () => {
   expect(message).toContain('contexts.broken.bindings.1" expected a binding, from bind(),');
 });
 
-it("an action written by hand with an `id` and no name is accepted", async () => {
+// Ticket #126: `exportBindings()` saves the name. With none, the key that the player chose was lost.
+it("an action written by hand with an `id` and no name is refused, each with its place", async () => {
   const lists = { interactions: [], processors: [] };
   const binding = (id: string, type: string) => ({
     action: { id, type },
@@ -73,5 +74,8 @@ it("an action written by hand with an `id` and no name is accepted", async () =>
     ...lists,
   });
   const bindings = [binding("Up", "button"), binding("Down", "axis1d")];
-  expect(await useError({ contexts: { hand: context("hand", bindings) } })).toBe("used");
+  const message = await useError({ contexts: { hand: context("hand", bindings) } });
+  const why = "expected an action whose name is a text, received undefined";
+  expect(message).toContain(`"contexts.hand.bindings.0" ${why}`);
+  expect(message).toContain(`"contexts.hand.bindings.1" ${why}`);
 });

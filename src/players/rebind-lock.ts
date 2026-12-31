@@ -34,13 +34,15 @@ function pending<K extends string | number>(m: ButtonStateMachine<K>, key: K): L
   return m.down.has(key) ? "unseen" : "tapped";
 }
 
-/** A key or a mouse button that went down since the last frame. */
+/** A key, a mouse button or a button on the screen that went down since the last frame. */
 export function pendingPress(
   source: BindingSource,
-  { keyboard, mouse }: DeviceSet,
+  { keyboard, mouse, virtualControls }: DeviceSet,
 ): Lock | undefined {
   if (isMouseButton(source)) return pending(mouse.buttons, mouseButtonIndex(source));
-  return typeof source === "string" ? pending(keyboard.machine, source) : undefined;
+  if (typeof source === "string") return pending(keyboard.machine, source);
+  if (typeof source !== "object" || source?._type !== "virtual:button") return undefined;
+  return virtualControls && pending(virtualControls.machine, source.id);
 }
 
 /** Locks `entry`, made by `rebind()`, when its source is down now. */

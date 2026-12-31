@@ -34,7 +34,7 @@ interface Lost {
 }
 export interface Taken {
   /** What each binding loses. A binding that loses nothing is not here. */
-  readonly from: ReadonlyMap<BindingEntry, Lost>;
+  readonly from: Map<BindingEntry, Lost>;
   /** The actions to read before each action. `undefined` when no `ChordedWith` can take a key. */
   readonly needs: ReadonlyMap<string, ReadonlySet<string>> | undefined;
 }
@@ -195,11 +195,15 @@ function isHeld(player: PlayerInput, entry: BindingEntry, taken: readonly string
 
 /** The inputs of the source of `entry` that are down in the last frame, or since with `pending`. */
 function inputsDown(player: PlayerInput, entry: BindingEntry, pending: boolean): string[] {
+  const { source } = entry;
+  const inputs = inputsOf(source);
+  // The name of a button on the screen is not its source.
+  const pressed = (input: string): boolean =>
+    pendingPress(inputs.length === 1 ? source : input, player._devices) !== undefined;
   // One by one: two opposite keys give 0.
-  return inputsOf(entry.source).filter(
+  return inputs.filter(
     (input) =>
-      isDown(valueOf(player, entry.source, (other) => other === input)) ||
-      (pending && pendingPress(input, player._devices) !== undefined),
+      isDown(valueOf(player, source, (other) => other === input)) || (pending && pressed(input)),
   );
 }
 

@@ -198,6 +198,8 @@ await engine.use(InputPlugin({
 }))
 ```
 
+The player can hold a key while the game loads or resets the bindings. It is not a press of the action that gets it: see [`resetBindings()`](/api/player-input#resetbindings).
+
 ### Telling the player what was left out
 
 A saved file can be old or damaged. `importBindings()` applies what it can and returns the rest, for a settings screen. `initialBindings` only warns in the console: call `importBindings()` when the game wants the list.

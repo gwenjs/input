@@ -198,6 +198,8 @@ await engine.use(InputPlugin({
 }))
 ```
 
+Le joueur peut tenir une touche pendant que le jeu charge ou remet à zéro les bindings. Ce n'est pas un appui de l'action qui la reçoit : voir [`resetBindings()`](/fr/api/player-input#resetbindings).
+
 ### Prévenir le joueur de ce qui a été laissé de côté
 
 Un fichier sauvé peut être ancien ou abîmé. `importBindings()` applique ce qu'il peut et rend le reste, pour un écran de réglages. `initialBindings` avertit seulement dans la console : appelez `importBindings()` quand le jeu veut la liste.

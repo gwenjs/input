@@ -133,7 +133,7 @@ Si la touche ou le bouton de `newSource` est enfoncé, l'action ne le lit pas av
 resetBinding(action: ActionRef<ActionType>, bindingIndex: number): void
 ```
 
-Rend à un binding sa source par défaut. Le numéro est celui de `rebind()`.
+Rend à un binding sa source par défaut. Le numéro est celui de `rebind()`. Une touche tenue à ce moment n'est pas un appui de l'action qui la reçoit : voir [`resetBindings()`](#resetbindings).
 
 ### resetBindings
 
@@ -142,6 +142,8 @@ resetBindings(): void
 ```
 
 Efface tous les overrides de bindings du joueur, restaurant les valeurs par défaut du contexte.
+
+Une action bouton qui reçoit une touche, un bouton ou un stick tenu se lit au repos, sans front, jusqu'à ce qu'il soit relâché une fois. Un binding qui garde sa source continue, sans second appui. Un axe lit sa valeur tout de suite. C'est pareil pour `resetBinding()`, `importBindings()` et `activateAccessibilityProfile()`.
 
 ### captureNextInput
 
@@ -190,7 +192,7 @@ Ici, `bindingIndex` est la place du binding parmi ceux de l'action **dans son co
 importBindings(snapshot: BindingsSnapshot): readonly BindingImportIssue[]
 ```
 
-Restaure les bindings depuis un snapshot précédemment exporté. Rend ce qui a été laissé de côté, dans l'ordre du fichier, et `[]` quand tout s'applique.
+Restaure les bindings depuis un snapshot précédemment exporté. Rend ce qui a été laissé de côté, dans l'ordre du fichier, et `[]` quand tout s'applique. Ce qui est tenu à ce moment n'est pas un appui : voir [`resetBindings()`](#resetbindings).
 
 | Paramètre | Type | Description |
 |-----------|------|-------------|
@@ -222,7 +224,7 @@ Un fichier refusé en entier donne un seul élément. Une touche dont le code n'
 activateAccessibilityProfile(name: string): void
 ```
 
-Applique un profil d'accessibilité nommé (un préréglage `BindingsSnapshot` enregistré via `InputPlugin({ accessibilityProfiles: {...} })`).
+Applique un profil d'accessibilité nommé (un préréglage `BindingsSnapshot` enregistré via `InputPlugin({ accessibilityProfiles: {...} })`). Ce qui est tenu à ce moment n'est pas un appui : voir [`resetBindings()`](#resetbindings).
 
 | Paramètre | Type | Description |
 |-----------|------|-------------|

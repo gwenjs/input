@@ -133,7 +133,7 @@ When the key or the button of `newSource` is down, the action does not read it u
 resetBinding(action: ActionRef<ActionType>, bindingIndex: number): void
 ```
 
-Restores the default source of one binding. The number is the one of `rebind()`.
+Restores the default source of one binding. The number is the one of `rebind()`. A key that is held then is not a press of the action that gets it: see [`resetBindings()`](#resetbindings).
 
 ### resetBindings
 
@@ -142,6 +142,8 @@ resetBindings(): void
 ```
 
 Clears all per-player binding overrides, restoring context defaults.
+
+A button action that gets a key, a button or a stick that is held reads rest, with no edge, until it is released once. A binding that keeps its source goes on, with no second press. An axis reads its value at once. It is the same for `resetBinding()`, `importBindings()` and `activateAccessibilityProfile()`.
 
 ### captureNextInput
 
@@ -190,7 +192,7 @@ Here, `bindingIndex` is the place of the binding among those of the action **in 
 importBindings(snapshot: BindingsSnapshot): readonly BindingImportIssue[]
 ```
 
-Restores bindings from a previously exported snapshot. Returns what it left out, in the order of the file, and `[]` when all applied.
+Restores bindings from a previously exported snapshot. Returns what it left out, in the order of the file, and `[]` when all applied. What is held then is no press: see [`resetBindings()`](#resetbindings).
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -222,7 +224,7 @@ A file refused as a whole gives one item. A key whose code does not exist, such 
 activateAccessibilityProfile(name: string): void
 ```
 
-Applies a named accessibility profile (a `BindingsSnapshot` preset registered via `InputPlugin({ accessibilityProfiles: {...} })`).
+Applies a named accessibility profile (a `BindingsSnapshot` preset registered via `InputPlugin({ accessibilityProfiles: {...} })`). What is held then is no press: see [`resetBindings()`](#resetbindings).
 
 | Parameter | Type | Description |
 |-----------|------|-------------|

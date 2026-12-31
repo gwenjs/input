@@ -24,15 +24,17 @@ export const InputHooks = defineHooks({
    */
   "input:contextDeactivated": (_name: string): void => undefined,
   /**
-   * Fired when a device connects or disconnects.
-   * @param type - Device type.
+   * Fired when a gamepad connects or disconnects.
+   * @param type - Always 'gamepad' today.
    * @param event - 'connected' or 'disconnected'.
-   * @param index - Gamepad slot index (0 for keyboard/touch/gyro).
+   * @param index - Slot of the gamepad.
+   * @param player - Index of the player that has the gamepad, or `undefined` when no player has it.
    */
   "input:deviceChanged": (
     _type: "gamepad" | "touch" | "gyro",
     _event: "connected" | "disconnected",
     _index: number,
+    _player: number | undefined,
   ): void => undefined,
   /**
    * Fired when a player's binding for an action changes (via rebind/reset).

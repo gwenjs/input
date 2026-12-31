@@ -177,12 +177,6 @@ export interface InputPluginConfig {
    * ```
    */
   initialBindings?: (BindingsSnapshot | null)[];
-  /**
-   * Called when a gamepad disconnects mid-session.
-   * Default behavior: the player keeps their context stack and falls back to
-   * keyboard+mouse if no other gamepad is available.
-   */
-  onGamepadDisconnected?: (playerIndex: number) => void;
 }
 
 /**
@@ -200,7 +194,6 @@ export interface InputModuleConfig<Name extends string = string> extends Omit<
   | "canvas"
   | "eventTarget"
   | "onBindingsChanged"
-  | "onGamepadDisconnected"
 > {
   /** Input contexts registered for every player, by name: `{ menu: MenuContext }`. */
   contexts?: InputContexts<Name>;
@@ -237,7 +230,6 @@ export interface NormalizedInputConfig {
   accessibilityProfiles: Record<string, AccessibilityProfile>;
   onBindingsChanged: ((playerIndex: number, snapshot: BindingsSnapshot) => void) | null;
   initialBindings: (BindingsSnapshot | null)[];
-  onGamepadDisconnected: ((playerIndex: number) => void) | null;
 }
 
 /**
@@ -312,6 +304,5 @@ export function normalizeConfig(config: InputPluginConfig): NormalizedInputConfi
     accessibilityProfiles: config.accessibilityProfiles ?? {},
     onBindingsChanged: config.onBindingsChanged ?? null,
     initialBindings: config.initialBindings ?? [],
-    onGamepadDisconnected: config.onGamepadDisconnected ?? null,
   };
 }

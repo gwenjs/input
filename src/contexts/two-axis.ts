@@ -52,13 +52,30 @@ const TWO_AXES = [
 
 /** The tag of an object source, else the source. `undefined`: no source, a snapshot can hold anything. */
 function kindOf(source: BindingSource): string | number | undefined {
-  const kind: unknown = typeof source === "object" ? source?._type : source;
-  return typeof kind === "string" || typeof kind === "number" ? kind : undefined;
+  if (typeof source === "string" || typeof source === "number") return source;
+  const kind: unknown = typeof source === "object" ? source?._type : undefined;
+  return typeof kind === "string" ? kind : undefined;
 }
 
 /** The `axis` of an on-screen joystick. `undefined`: the whole joystick. */
 const axisOf = (source: BindingSource): unknown =>
   typeof source === "object" && source !== null && "axis" in source ? source.axis : undefined;
+
+/** What is wrong with a source that no frame can read. */
+function brokenSource(source: BindingSource): { expected: string; received: string } | undefined {
+  const kind = kindOf(source);
+  if (kind === undefined)
+    return {
+      expected: "a source, such as Keys.Space",
+      received: source === null ? "null" : typeof source,
+    };
+  const axis = kind === "virtual:joystick" ? axisOf(source) : undefined;
+  if (axis === undefined || axis === "x" || axis === "y") return undefined;
+  return {
+    expected: 'an axis "x" or "y" for VirtualJoystick()',
+    received: typeof axis === "string" ? JSON.stringify(axis) : typeof axis,
+  };
+}
 
 /** `false` when the action would read 0 whatever the player does. */
 function fits({ action, source }: BindingEntry): boolean {
@@ -119,9 +136,7 @@ function nameAndFix({ action, source }: BindingEntry): { name: string; fix: stri
 }
 
 /** What is wrong with a binding whose source does not have the axes of its action: it would read 0. */
-export function axisMistake(
-  binding: BindingEntry,
-): { expected: string; received: string } | undefined {
+function axisMistake(binding: BindingEntry): { expected: string; received: string } | undefined {
   if (fits(binding)) return undefined;
   const { type, name } = binding.action;
   const source = nameAndFix(binding);
@@ -135,10 +150,19 @@ export function axisMistake(
   };
 }
 
-/** The same at run time (`rebind()`, `importBindings()`). A production build says it in short. */
+/**
+ * What is wrong with the source of a binding. In every build, a source that no frame can read: it
+ * would stop the bindings after it. In a dev build, the wrong axes too.
+ */
+export function sourceMistake(
+  binding: BindingEntry,
+): { expected: string; received: string } | undefined {
+  return (DEV ? axisMistake(binding) : undefined) ?? brokenSource(binding.source);
+}
+
+/** The same at run time (`rebind()`, `importBindings()`). A production build says the axes in short. */
 export function sourceRefusal(binding: BindingEntry): string | undefined {
-  if (fits(binding)) return undefined;
-  const mistake = DEV ? axisMistake(binding) : undefined;
-  if (mistake === undefined) return "the source does not have the axes of the action";
-  return `expected ${mistake.expected}, received ${mistake.received}`;
+  const mistake = sourceMistake(binding);
+  if (mistake) return `expected ${mistake.expected}, received ${mistake.received}`;
+  return fits(binding) ? undefined : "the source does not have the axes of the action";
 }

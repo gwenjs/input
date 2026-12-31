@@ -13,6 +13,7 @@ import {
   GamepadStick,
   GyroAxis,
   Keys,
+  MotionGesture,
   MouseButton,
   MouseDelta,
   MouseWheel,
@@ -119,6 +120,15 @@ describe("two positions on one axis", () => {
     });
   });
 
+  it("a stick pushed halfway and a key give 1, and -0.5 with the key of the other side", async () => {
+    const pad = { connected: true, index: 0, axes: [0.5, 0, 0, 0], buttons: [] };
+    Object.defineProperty(navigator, "getGamepads", { value: () => [pad], configurable: true });
+    const w = await game([bind(Run, ad), bind(Run, GamepadStick.LeftX)]);
+    expect(await hold(w, Run, [])).toMatchObject({ value: 0.5, rawValue: 0.5 });
+    expect(await hold(w, Run, [Keys.D])).toMatchObject({ value: 1, rawValue: 1 });
+    expect(await hold(w, Run, [Keys.A])).toMatchObject({ value: -0.5, rawValue: -0.5 });
+  });
+
   it("are not cut: Scale(2) gives 2, alone or with another source", async () => {
     const w = await game([bind(Run, ad, { processors: [Scale(2)] }), bind(Run, arrows)]);
     expect(await hold(w, Run, [Keys.D])).toMatchObject({ value: 2, rawValue: 1 });
@@ -163,7 +173,13 @@ describe("amounts", () => {
 
 describe("each source of the API that can drive an axis", () => {
   const AMOUNTS = ["MouseDelta", "MouseWheel", "Pinch", "Rotate", "RotationRate"];
-  const sources: Readonly<Record<string, BindingSource>> = {
+  // A new gesture, stick or gyroscope source with no line here does not compile.
+  type Listed =
+    | keyof typeof GamepadStick
+    | keyof typeof GyroAxis
+    | keyof typeof TouchGesture
+    | keyof typeof MotionGesture;
+  const sources: Readonly<Record<string, BindingSource> & Record<Listed, BindingSource>> = {
     Key: Keys.D,
     MouseButton: MouseButton.Left,
     GamepadButton: GamepadButtons.South,
@@ -173,6 +189,10 @@ describe("each source of the API that can drive an axis", () => {
     Composite2D: wasd,
     MouseDelta: MouseDelta(),
     MouseWheel: MouseWheel(),
+    Tap: TouchGesture.Tap(),
+    Swipe: TouchGesture.Swipe({ direction: "right" }),
+    Shake: MotionGesture.Shake(),
+    Tilt: MotionGesture.Tilt({ axis: "roll", degrees: 10 }),
     Pinch: TouchGesture.Pinch(),
     Rotate: TouchGesture.Rotate(),
     VirtualButton: VirtualButton("fire"),
@@ -214,14 +234,24 @@ describe("each source of the API that can drive an axis", () => {
       control?.dispatchEvent(touchEvent("touchstart", [at], [at]));
       control?.dispatchEvent(touchEvent("touchmove", [at], [at]));
     }
-    window.dispatchEvent(touchEvent("touchstart", [a, b], [a, b]));
-    window.dispatchEvent(touchEvent("touchmove", [{ ...far, id: 2 }], [a, { ...far, id: 2 }]));
+    if (name === "Tap" || name === "Swipe") {
+      const last = { ...a, x: name === "Tap" ? a.x : a.x + 200 };
+      window.dispatchEvent(touchEvent("touchstart", [a], [a]));
+      window.dispatchEvent(touchEvent("touchmove", [last], [last]));
+      window.dispatchEvent(touchEvent("touchend", [last], []));
+    } else {
+      window.dispatchEvent(touchEvent("touchstart", [a, b], [a, b]));
+      window.dispatchEvent(touchEvent("touchmove", [{ ...far, id: 2 }], [a, { ...far, id: 2 }]));
+    }
     event("keydown", { code: Keys.D });
     event("mousedown", { button: 0, clientX: 0, clientY: 0 });
     event("mousemove", { clientX: 0, clientY: 0, movementX: 10, movementY: -4 });
     event("wheel", { deltaX: 0, deltaY: 100, deltaMode: 0 });
     event("deviceorientation", { alpha: 30, beta: 45, gamma: 20 });
-    event("devicemotion", { rotationRate: { alpha: 1, beta: 2, gamma: 3 }, acceleration: null });
+    event("devicemotion", {
+      rotationRate: { alpha: 1, beta: 2, gamma: 3 },
+      acceleration: { x: 20, y: 0, z: 0 },
+    });
     await frame(w);
 
     const [one, both] = [state(w, once), state(w, twice)].map(({ value }) =>

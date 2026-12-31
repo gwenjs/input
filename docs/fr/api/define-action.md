@@ -33,8 +33,8 @@ export const Move     = defineAction('Move',     { type: 'axis2d' })
 | Valeur | Type d'état | Description |
 |--------|-------------|-------------|
 | `'button'` | `ButtonActionState` | Numérique on/off. Sauter, tirer, confirmer. |
-| `'axis1d'` | `Axis1DActionState` | Flottant unique dans `[-1, 1]`. Accélérateur, défilement. |
-| `'axis2d'` | `Axis2DActionState` | `{ x, y }` dans `[-1, 1]`. Déplacement, visée. |
+| `'axis1d'` | `Axis1DActionState` | Un nombre, de -1 à 1 pour une touche ou un stick. Voir [ses valeurs](../guide/actions.md#la-valeur-d-un-axe). Accélérateur, défilement. |
+| `'axis2d'` | `Axis2DActionState` | `{ x, y }`, chacun comme ci-dessus. Déplacement, visée. |
 
 ## bind
 

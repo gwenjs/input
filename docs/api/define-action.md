@@ -33,8 +33,8 @@ export const Move    = defineAction('Move',    { type: 'axis2d' })
 | Value | State type | Description |
 |-------|------------|-------------|
 | `'button'` | `ButtonActionState` | Digital on/off. Jump, shoot, confirm. |
-| `'axis1d'` | `Axis1DActionState` | Single float in `[-1, 1]`. Throttle, scroll. |
-| `'axis2d'` | `Axis2DActionState` | `{ x, y }` in `[-1, 1]`. Movement, aim. |
+| `'axis1d'` | `Axis1DActionState` | One number, from -1 to 1 for a key or a stick. See [its range](../guide/actions.md#the-value-of-an-axis). Throttle, scroll. |
+| `'axis2d'` | `Axis2DActionState` | `{ x, y }`, each one as above. Movement, aim. |
 
 ## bind
 

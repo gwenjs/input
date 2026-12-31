@@ -97,7 +97,7 @@ bind(Fire, Keys.F,          { interactions: [Repeat({ interval: 0.1 })] })
 | `Tap({ maxDuration })` | Triggers only on quick taps (released within `maxDuration` seconds). |
 | `DoubleTap({ maxGap })` | Triggers on two rapid presses within `maxGap` seconds. |
 | `Toggle()` | Alternates `isPressed` between `true` and `false` on each press. |
-| `Repeat({ interval, delay })` | Triggers on press, then every `interval` seconds while held. The first repeat comes `delay` + `interval` seconds after the press; `delay` is `interval` by default. |
+| `Repeat({ interval, delay })` | Triggers on press, then every `interval` seconds while held. The first repeat comes `delay` seconds after the press; `delay` is `interval` by default, and for `0`. When a frame longer than `interval` triggers, a full `interval` passes before the next one. |
 | `Press()` | Default: triggers on press (isJustTriggered on rising edge). |
 | `Release()` | Triggers on release instead of press. |
 | `ChordedWith(action, condition)` | Only triggers while `action` is pressed (`"isPressed"`), or on the frame it triggers (`"isJustTriggered"`). |

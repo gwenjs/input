@@ -97,7 +97,7 @@ bind(Fire, Keys.F,          { interactions: [Repeat({ interval: 0.1 })] })
 | `Tap({ maxDuration })` | Se déclenche uniquement sur les appuis rapides (relâché dans `maxDuration` secondes). |
 | `DoubleTap({ maxGap })` | Se déclenche sur deux appuis rapides consécutifs en moins de `maxGap` secondes. |
 | `Toggle()` | Alterne `isPressed` entre `true` et `false` à chaque appui. |
-| `Repeat({ interval, delay })` | Se déclenche à l'appui, puis toutes les `interval` secondes tant que maintenu. La première répétition vient `delay` + `interval` secondes après l'appui ; `delay` vaut `interval` par défaut. |
+| `Repeat({ interval, delay })` | Se déclenche à l'appui, puis toutes les `interval` secondes tant que maintenu. La première répétition vient `delay` secondes après l'appui ; `delay` vaut `interval` par défaut, et pour `0`. Quand une frame plus longue que `interval` déclenche, un `interval` entier passe avant le déclenchement suivant. |
 | `Press()` | Défaut : se déclenche à l'appui (isJustTriggered sur front montant). |
 | `Release()` | Se déclenche au relâchement plutôt qu'à l'appui. |
 | `ChordedWith(action, condition)` | Se déclenche uniquement pendant que `action` est enfoncée (`"isPressed"`), ou à la frame où elle se déclenche (`"isJustTriggered"`). |

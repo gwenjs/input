@@ -74,9 +74,9 @@ export function keyMistakes(binding: BindingEntry): { expected: string; received
       : typeof source?._type === "string" && source._type.startsWith("composite")
         ? Object.entries(source)
         : [];
-  // An entry of `gwen.config.ts` can be plain data, with no list.
-  for (const interaction of interactions ?? [])
-    if (interaction._type === "allof" && Array.isArray(interaction.keys))
+  // `brokenParts` names what is no interaction, and a value that is no list. Here they are nothing.
+  for (const interaction of Array.isArray(interactions) ? interactions : [])
+    if (interaction?._type === "allof" && Array.isArray(interaction.keys))
       parts.push(...interaction.keys.map((key): [string, unknown] => ["AllOf", key]));
   return parts.flatMap(([part, key]) => {
     const fix = typeof key === "string" ? fixFor(key) : undefined;

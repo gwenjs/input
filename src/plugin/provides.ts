@@ -1,5 +1,9 @@
 import type { GwenConfigIssue } from "@gwenjs/schema";
-import type { BindingEntry } from "../contexts/binding.js";
+import type {
+  BindingEntry,
+  InteractionDescriptor,
+  ProcessorDescriptor,
+} from "../contexts/binding.js";
 import type { InputContextDef } from "../contexts/define-input-context.js";
 import { keyMistakes } from "../contexts/key-code.js";
 import { axisMistake } from "../contexts/two-axis.js";
@@ -52,7 +56,7 @@ export function validateInputOptions(
     });
   }
   issues.push(...misnamedContexts(options), ...unknownContexts(options));
-  issues.push(...brokenBindings(options), ...mixedActions(options));
+  issues.push(...brokenBindings(options), ...brokenParts(options), ...mixedActions(options));
   if (DEV) issues.push(...deadSources(options));
   return issues;
 }
@@ -69,6 +73,9 @@ function deadSources(options: Readonly<InputPluginConfig>): GwenConfigIssue[] {
     }));
   });
 }
+
+/** `typeof`, with `null` apart. */
+const kindOf = (value: unknown): string => (value === null ? "null" : typeof value);
 
 function isContext(value: unknown): value is InputContextDef {
   if (typeof value !== "object" || value === null) return false;
@@ -117,11 +124,61 @@ function brokenBindings(options: Readonly<InputPluginConfig>): GwenConfigIssue[]
           {
             path,
             expected: "a binding, from bind(), with an action from defineAction()",
-            received: binding === null ? "null" : typeof binding,
+            received: kindOf(binding),
             owner: "@gwenjs/input",
           },
         ],
   );
+}
+
+/** Each `_type` of an interaction: a new one that is not here does not compile. */
+const INTERACTIONS: Readonly<Record<InteractionDescriptor["_type"], true>> = {
+  press: true,
+  release: true,
+  toggle: true,
+  tap: true,
+  hold: true,
+  doubletap: true,
+  repeat: true,
+  allof: true,
+  chordedwith: true,
+};
+/** The same for a processor. */
+const PROCESSORS: Readonly<Record<ProcessorDescriptor["_type"], true>> = {
+  deadzone: true,
+  scale: true,
+  smooth: true,
+  clamp: true,
+  invert: true,
+  invertx: true,
+  inverty: true,
+  normalize: true,
+  swizzlexy: true,
+};
+const PARTS = [
+  ["interactions", INTERACTIONS, "an interaction, such as Hold({ holdTime: 0.3 })"],
+  ["processors", PROCESSORS, "a processor, such as DeadZone(0.15)"],
+] as const;
+
+/** One issue per entry of `interactions` and `processors` that is not one, or for a value that is no list. */
+function brokenParts(options: Readonly<InputPluginConfig>): GwenConfigIssue[] {
+  return bindingEntries(options).flatMap(({ path, binding }) => {
+    if (!isBinding(binding)) return [];
+    return PARTS.flatMap(([list, types, expected]) => {
+      // A binding written by hand can have no list.
+      const parts: unknown = binding[list] ?? [];
+      const place = { path: `${path}.${list}`, owner: "@gwenjs/input" };
+      if (!Array.isArray(parts))
+        return [{ ...place, expected: `a list of ${list}`, received: kindOf(parts) }];
+      return Array.from<unknown>(parts).flatMap((part, index) => {
+        const type =
+          typeof part === "object" && part !== null && "_type" in part ? part._type : undefined;
+        if (typeof type === "string" && Object.hasOwn(types, type)) return [];
+        const received = typeof type === "string" ? JSON.stringify(type) : kindOf(part);
+        return [{ ...place, path: `${place.path}.${index}`, expected, received }];
+      });
+    });
+  });
 }
 
 /** One issue for a list, else one per entry that is no context or whose key is not its name. */
@@ -135,7 +192,7 @@ function misnamedContexts(options: Readonly<InputPluginConfig>): GwenConfigIssue
     const issue = { path: `contexts.${key}`, owner: "@gwenjs/input" };
     if (!isContext(context)) {
       const expected = "a context, from defineInputContext() or defineInputSchema()";
-      return [{ ...issue, expected, received: context === null ? "null" : typeof context }];
+      return [{ ...issue, expected, received: kindOf(context) }];
     }
     if (context.name === key) return [];
     const name = JSON.stringify(context.name);

@@ -117,6 +117,12 @@ describe("the inputs of a source (#98)", () => {
       expect(inputsOf(saved('{ "_type": "composite1d", "positive": "KeyW" }'))).toEqual(["KeyW"]);
     });
 
+    it("a composite in a composite has no input: the devices do not read it", () => {
+      const inner = '{ "_type": "composite1d", "negative": "KeyA", "positive": "KeyD" }';
+      const outer = saved(`{ "_type": "composite1d", "negative": ${inner}, "positive": "KeyW" }`);
+      expect(inputsOf(outer)).toEqual(["KeyW"]);
+    });
+
     it("a gesture whose fingers are no number has one finger", () => {
       const tap = saved('{ "_type": "gesture:tap", "fingers": "2" }');
       expect(inputsOf(tap)).toEqual(inputsOf(TouchGesture.Tap()));

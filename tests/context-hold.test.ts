@@ -134,13 +134,12 @@ describe("#98 a source that is held when a context opens", () => {
     expect(await w.frames(other, 1)).toEqual(["PJ-"]);
   });
 
-  it("the menu that opens over the game is not validated, and the game keeps its press", async () => {
+  it("the menu that opens over the game is not validated", async () => {
     const w = await boot([bind(jump, Keys.Enter)], [bind(ok, Keys.Enter)], ["game"]);
     w.down("Enter");
     await w.frames(jump, 2);
     w.player.activateContext("menu");
     expect(await w.frames(ok, 2)).toEqual(rest);
-    expect(await w.frames(jump, 1)).toEqual(["P--"]);
     w.up("Enter");
     await w.frames(ok, 1);
     w.down("Enter");

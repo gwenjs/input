@@ -104,6 +104,8 @@ player.rebind(Jump, 0, Keys.Z)
 
 Retourne `true` quand le binding a changé. Sinon, retourne `false`, avec la raison dans un avertissement : ce binding n'existe pas, ou la source ne peut pas piloter l'action. Un stick entier sur une action `axis1d` en est un exemple : liez `GamepadStick.LeftX`.
 
+`rebind()` et `importBindings()` ne vérifient pas le code d'une touche : `'Q'` passe sans message et ne répond jamais, le code est `Keys.Q`. Pour une touche, `captureNextInput()` donne son code.
+
 Si la touche ou le bouton de `newSource` est enfoncé, l'action ne le lit pas avant qu'il soit relâché une fois. L'appui qui choisit une commande dans un menu n'est pas un appui de l'action, même si le menu appelle `rebind()` quelques frames plus tard. Cela vaut pour les touches, les boutons de souris, les boutons de manette et les boutons virtuels, dans un jeu avec ou sans scènes. Un composite vaut 0 tant qu'une de ses touches est enfoncée. Prenez la source avec `captureNextInput()` : votre propre écouteur DOM peut passer avant que le plugin d'entrée connaisse la touche.
 
 ### resetBindings

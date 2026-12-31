@@ -88,6 +88,8 @@ bind(Sprint, Keys.ShiftLeft, { interactions: [Hold({ holdTime: 0.1 })] })
 | Gyro axis | `string` | one axis | `GyroAxis.Roll`, `GyroAxis.Pitch`, `GyroAxis.Yaw` |
 | Gyro rotation rate | `string` | two axes | `GyroAxis.RotationRate` |
 
+A keyboard key is a `KeyboardEvent.code`, not the letter: `Keys.Q` is `'KeyQ'`. A dev build refuses `bind(Left, 'Q')` and says to write `KeyQ`. The same goes for `Composite`, `Composite2D` and `AllOf`. A code that `Keys` does not list works too, such as `'IntlBackslash'`. So a word that GWEN does not know passes with no message: check the spelling of `'Jumpp'`, or write `Keys.…`.
+
 A plain number is always a gamepad button: `bind(Attack, 0)` answers to `GamepadButtons.South`, never to a click. For the mouse, write `bind(Attack, MouseButton.Left)`.
 
 An `axis1d` action takes a source of one axis, or a button (0 or 1). An `axis2d` action takes a source of two axes. Another source is a type error, in `bind()` and in `defineInputSchema()`. The load of `gwen.config.ts` and a dev build refuse it too, with the action, the source and what to bind:

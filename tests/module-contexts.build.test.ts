@@ -363,14 +363,18 @@ describe("two actions of the same name and of different types (#95)", () => {
     expect(message).toContain('write "KeyQ", received "Q"');
   });
 
-  it("fail the config load for a button with no source (#113)", async () => {
+  it.each([
+    ["null", "a source, such as Keys.Space, received null"],
+    [
+      `{ _type: "virtual:joystick", id: "s", axis: "z" }`,
+      `an axis "x" or "y" for VirtualJoystick(), received "z"`,
+    ],
+  ])("fail the config load for a button with the source %s (#113)", async (source, why) => {
     const action = `{ id: "Jump", name: "Jump", type: "button" }`;
-    const binding = `{ action: ${action}, source: null, interactions: [], processors: [] }`;
+    const binding = `{ action: ${action}, source: ${source}, interactions: [], processors: [] }`;
     const kit = `{ name: "kit", priority: 0, bindings: [${binding}] }`;
     const message = await loadError(`{ contexts: { gameplay, kit: ${kit} } }`);
-    expect(message).toContain(
-      'contexts.kit.bindings.0" expected a source, such as Keys.Space, received null',
-    );
+    expect(message).toContain(`contexts.kit.bindings.0" expected ${why}`);
   });
 
   it("fail the config load for a binding with no list, beside a wrong key", async () => {

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   bind,
   Composite,
+  Composite2D,
   defineAction,
   defineInputContext,
   InputPlugin,
@@ -43,6 +44,7 @@ const wrong: [string, unknown, string, string][] = [
   ["a type that is no text", { _type: 5 }, source, "object"],
   ["a joystick of an unknown axis", joystick, axis, '"z"'],
   ["a joystick of an axis that is no text", { ...joystick, axis: 1 }, axis, "number"],
+  ["a joystick of a null axis", { ...joystick, axis: null }, axis, "null"],
 ];
 
 async function use(given: object): Promise<{ handle: RealEngineHandle; target: EventTarget }> {
@@ -57,7 +59,7 @@ async function use(given: object): Promise<{ handle: RealEngineHandle; target: E
 }
 
 /** A game where the action of the wrong source is declared first, and what each action reads. */
-async function game() {
+async function game(given: object = {}) {
   const bindings = [
     bind(jump, Keys.Space),
     bind(fire, Keys.F),
@@ -65,6 +67,7 @@ async function game() {
   ];
   const { handle, target } = await use({
     contexts: { play: defineInputContext("play", { priority: 0, bindings }) },
+    ...given,
   });
   await handle.engine.startExternal();
   const player = handle.engine.inject("input").player(0);
@@ -132,6 +135,31 @@ describe("#113 a source that no frame can read", () => {
     // The console of the player says which key was left out.
     expect(warned()).toMatch(/importBindings — .*"Jump" in context "play"/);
   });
+});
+
+it("#113 a file with a wrong entry, given at the start: the rest applies", async () => {
+  const at = { context: "play", bindingIndex: 0 };
+  const overrides = [
+    { ...at, actionId: "Jump", newBinding: null },
+    { ...at, actionId: "Steer", newBinding: joystick },
+    { ...at, actionId: "Fire", newBinding: Keys.Q },
+  ];
+  const { read } = await game({ initialBindings: [{ version: 2, player: 0, overrides }] });
+  expect(await read(Keys.Space, Keys.Q, Keys.D)).toEqual([true, true, 1]);
+  expect(warned()).toMatch(/"Jump" in context "play"[^]*"Steer" in context "play"/);
+});
+
+const [negative, positive, up, down] = [Keys.A, Keys.D, Keys.W, Keys.S];
+it.each([
+  ["Composite", Composite({ negative, positive })],
+  ["Composite2D", Composite2D({ up, down, left: negative, right: positive })],
+])("#113 a %s that holds itself reads 0, and the others work", async (_, loop) => {
+  const { player, read } = await game();
+  // From JavaScript: the types take a key only.
+  Object.assign(loop, { positive: loop, right: loop });
+  const entry = { actionId: "Jump", context: "play", bindingIndex: 0, newBinding: loop };
+  player.importBindings({ version: 2, player: 0, overrides: [entry] });
+  expect(await read(Keys.F, Keys.D)).toEqual([false, true, 1]);
 });
 
 it("#113 a button takes each kind of source that a frame can read", async () => {

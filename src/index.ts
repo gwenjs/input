@@ -9,6 +9,8 @@ export type {
   VirtualButtonConfig,
   DevOverlayConfig,
 } from "./plugin/index.js";
+// In the inferred type of `InputPlugin(...)`: a kit that exports its plugin names it.
+export type { InputServiceKey } from "./plugin/provides.js";
 
 // Errors
 export { InputDeviceDisabledError, InputErrorCodes } from "./errors.js";

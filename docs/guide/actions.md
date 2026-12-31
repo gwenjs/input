@@ -110,9 +110,9 @@ Several sources can drive one axis action: WASD, the arrows and a stick.
 - A key, a button, a stick, a joystick on the screen and the angle of the device (`GyroAxis.Roll`, `Pitch`, `Yaw`) are **positions**. The strongest one of each direction counts. D and the right arrow give 1, not 2. Left and right give 0.
 - `MouseDelta`, `MouseWheel`, `TouchGesture.Pinch`, `TouchGesture.Rotate` and `GyroAxis.RotationRate` are **amounts**: how much something moved, or its speed. They are added, and added to the positions.
 
-A key or a stick goes from -1 to 1. The others have their own unit: pixels for the mouse and a pinch, one step for the wheel, radians for a rotation, degrees for an angle, and degrees per second for `RotationRate`. Bring them to your scale with `Scale()`. The value is not cut: `Scale(2)` on a stick gives up to 2. Add `Clamp(-1, 1)` to keep a source in the range.
+A key, a button, a stick or a joystick on the screen goes from -1 to 1. The others have their own unit: pixels for the mouse and a pinch, one step for the wheel, radians for a rotation, degrees for an angle, and degrees per second for `RotationRate`. Bring them to your scale with `Scale()`. The value is not cut: `Scale(2)` on a stick gives up to 2. Add `Clamp(-1, 1)` to keep a source in the range.
 
-Up and right on a keyboard give `{ x: 1, y: -1 }`, which is longer than 1. `Normalize()` makes it as long as one direction.
+Up and right on a keyboard give `{ x: 1, y: -1 }`, which is longer than 1. `Normalize()` makes it as long as one direction. It works on one source at a time: up on WASD with right on the arrows stays longer than 1.
 
 ### Motion gestures
 

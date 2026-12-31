@@ -60,7 +60,7 @@ export interface Axis2DActionState {
   readonly value: Readonly<{ x: number; y: number }>;
   /** Raw {x, y} before any processors. */
   readonly rawValue: Readonly<{ x: number; y: number }>;
-  /** Magnitude of `value` (Euclidean length). Capped at 1 after Normalize processor. */
+  /** Magnitude of `value` (Euclidean length). At most 1 for one source with `Normalize()`. */
   readonly magnitude: number;
 }
 

@@ -29,6 +29,7 @@ export default defineConfig({
               { text: 'Interactions & Processeurs', link: '/fr/guide/interactions' },
               { text: 'Multijoueur', link: '/fr/guide/multiplayer' },
               { text: 'Enregistrement & Lecture', link: '/fr/guide/recording' },
+              { text: 'Hooks', link: '/fr/guide/hooks' },
             ],
           },
           {
@@ -62,6 +63,7 @@ export default defineConfig({
           { text: 'Interactions & Processors', link: '/guide/interactions' },
           { text: 'Multiplayer', link: '/guide/multiplayer' },
           { text: 'Recording & Playback', link: '/guide/recording' },
+          { text: 'Hooks', link: '/guide/hooks' },
         ],
       },
       {

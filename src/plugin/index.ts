@@ -132,15 +132,7 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
           touch?.attach(cfg.eventTarget, cfg.canvas ?? undefined, readScreen);
           gyro?.attach(window);
 
-          if (gamepad) {
-            gamepad.attach(window);
-            gamepad.onConnect = (padIndex) => {
-              engine.hooks.callHook("input:deviceChanged", "gamepad", "connected", padIndex);
-            };
-            gamepad.onDisconnect = (padIndex) => {
-              engine.hooks.callHook("input:deviceChanged", "gamepad", "disconnected", padIndex);
-            };
-          }
+          gamepad?.attach(window);
 
           // ── Virtual controls overlay ─────────────────────────────────────
           // Cut by its flag: the configured controls are not built, their bindings read idle.
@@ -229,6 +221,14 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
       }
 
       const owners = GAMEPAD ? new GamepadOwners(players) : undefined;
+      if (gamepad && owners) {
+        const tell = (event: "connected" | "disconnected") => (slot: number) => {
+          const player = owners.ownerOf(slot)?.index;
+          engine.hooks.callHook("input:deviceChanged", "gamepad", event, slot, player);
+        };
+        gamepad.onConnect = tell("connected");
+        gamepad.onDisconnect = tell("disconnected");
+      }
 
       const recorder_ = RECORDING ? new InputRecorder(players) : undefined;
       const playback_ = RECORDING ? new InputPlayback(players) : undefined;

@@ -3,9 +3,13 @@ export type {
   BindingEntry,
   BindingOptions,
   BindingSource,
+  Composite1DSource,
+  CompositeSource,
   ProcessorDescriptor,
   InteractionDescriptor,
   GestureSource,
+  MouseDeltaSource,
+  MouseWheelSource,
   VirtualSource,
 } from "./binding.js";
 export { Composite2D, Composite } from "./composite.js";

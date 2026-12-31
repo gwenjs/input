@@ -95,6 +95,23 @@ export const plugin = InputPlugin({ players: 1 });
     expect(written).toContain("InputServiceKey");
   });
 
+  it.each([
+    ["TouchGesture.Tap()", "GestureSource"],
+    ['TouchGesture.Swipe({ direction: "left" })', "GestureSource"],
+    ["TouchGesture.Pinch()", "GestureSource"],
+    ["TouchGesture.Rotate()", "GestureSource"],
+    ["MotionGesture.Shake()", "GestureSource"],
+    ['MotionGesture.Tilt({ axis: "roll", degrees: 30 })', "GestureSource"],
+    ['VirtualButton("fire")', "VirtualSource"],
+  ])("#86 a kit that exports %s writes its declarations, with no TS2883", (source, type) => {
+    const { tsc, written } = declarations(`import * as input from "@gwenjs/input";
+
+export const source = input.${source};
+`);
+    expect(tsc).toEqual({ code: 0, text: "" });
+    expect(written).toContain(type);
+  });
+
   it("InputModuleConfig is imported from @gwenjs/input/module", () => {
     const { tsc } =
       declarations(`import input, { type InputModuleConfig } from "@gwenjs/input/module";

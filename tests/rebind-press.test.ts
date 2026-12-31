@@ -343,4 +343,104 @@ describe("what the rule keeps (#67)", () => {
       { value: 1, rawValue: 1 },
     ]);
   });
+
+  it("a held button on the screen, in the composite of an axis action, reads 0 until it is let go", async () => {
+    const virtualButtons = [{ id: "v", label: "v", position: { x: 50, y: 50 } }];
+    const game = await boot({ touch: { forceVirtualControls: true, virtualButtons } });
+    const button = document.getElementById("gwen-input-overlay")?.children[0];
+    const read = async (): Promise<number> => {
+      await game.frame();
+      return game.player.action(throttle).rawValue;
+    };
+    button?.dispatchEvent(touchEvent("touchstart", [A], [A]));
+    await game.frame();
+    // As a saved file gives it: the types take only keys in a composite.
+    const positive = { _type: "virtual:button", id: "v" };
+    const saved = JSON.stringify({ _type: "composite1d", negative: Keys.S, positive });
+    game.player.rebind(throttle, 0, JSON.parse(saved));
+    const held = [await read(), await read()];
+    button?.dispatchEvent(touchEvent("touchend", [A], []));
+    held.push(await read());
+    button?.dispatchEvent(touchEvent("touchstart", [A], [A]));
+    expect([...held, await read()]).toEqual([0, 0, 0, 1]);
+  });
+
+  it("a menu has the only key of a composite on an axis action: the key, held all the time, reads 0 when it closes", async () => {
+    const menu = defineInputContext("rpMenu", { priority: 10, bindings: [bind(guard, Keys.D)] });
+    const game = await boot({ contexts: { rp: context, rpMenu: menu } });
+    const read = async (): Promise<number> => {
+      await game.frame();
+      return game.player.action(throttle).rawValue;
+    };
+    // In a saved file, the other part can be nothing, or a tap.
+    for (const part of ["", '"negative": null,', '"negative": { "_type": "gesture:tap" },']) {
+      game.player.activateContext("rpMenu");
+      game.key("keydown", Keys.D);
+      await game.frame();
+      const saved = `{ "_type": "composite1d", ${part} "positive": "KeyD" }`;
+      game.player.rebind(throttle, 0, JSON.parse(saved));
+      const seen = [await read()];
+      game.player.deactivateContext("rpMenu");
+      seen.push(await read(), await read());
+      game.key("keyup", Keys.D);
+      seen.push(await read());
+      game.key("keydown", Keys.D);
+      seen.push(await read());
+      game.key("keyup", Keys.D);
+      expect([part, seen]).toEqual([part, [0, 0, 0, 0, 1]]);
+    }
+  });
+
+  /** Holds D and `also`, gives A and D to the axis, then puts `part` in the place of A. */
+  async function changedAfterRebind(part: (source: object) => unknown, also: string[] = []) {
+    const menu = defineInputContext("rpMenu", { priority: 10, bindings: [bind(guard, Keys.D)] });
+    const game = await boot({ contexts: { rp: context, rpMenu: menu } });
+    const read = async (): Promise<number> => {
+      await game.frame();
+      return game.player.action(throttle).rawValue;
+    };
+    const rebind = (): void => {
+      const source = Composite({ negative: Keys.A, positive: Keys.D });
+      expect(game.player.rebind(throttle, 0, source)).toBe(true);
+      Object.assign(source, { negative: part(source) });
+    };
+    for (const code of [...also, Keys.D]) game.key("keydown", code);
+    return { ...game, read, rebind };
+  }
+
+  it("a composite that holds itself after rebind(): the axis waits for D, then reads it", async () => {
+    const { key, read, rebind } = await changedAfterRebind((source) => source);
+    rebind();
+    const seen = [await read(), await read()];
+    key("keyup", Keys.D);
+    seen.push(await read(), await read());
+    key("keydown", Keys.D);
+    expect([...seen, await read()]).toEqual([0, 0, 0, 0, 1]);
+  });
+
+  const inner = () => Composite({ negative: Keys.W, positive: Keys.S });
+
+  it("a composite in a composite is never held: with W held in it, the axis waits for D alone", async () => {
+    const { key, read, rebind } = await changedAfterRebind(inner, [Keys.W]);
+    rebind();
+    const seen = [await read()];
+    key("keyup", Keys.D);
+    seen.push(await read(), await read());
+    key("keydown", Keys.D);
+    expect([...seen, await read()]).toEqual([0, 0, 0, 1]);
+  });
+
+  it("a composite in a composite, and a menu that has D: the axis still waits for D when it closes", async () => {
+    const { key, player, read, rebind } = await changedAfterRebind(inner);
+    player.activateContext("rpMenu");
+    await read();
+    rebind();
+    const seen = [await read()];
+    player.deactivateContext("rpMenu");
+    seen.push(await read(), await read());
+    key("keyup", Keys.D);
+    seen.push(await read());
+    key("keydown", Keys.D);
+    expect([...seen, await read()]).toEqual([0, 0, 0, 0, 1]);
+  });
 });

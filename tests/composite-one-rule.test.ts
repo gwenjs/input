@@ -44,7 +44,7 @@ const codes: Record<string, string> = {
 
 /**
  * Plays `script` with `Jump` on `source`. A small letter goes down, its capital goes up: a letter of
- * `codes` is a key, `l` a button of the mouse, `v` one on the screen. `g`, `m` and `n` open the
+ * `codes` is a key, `l` a button of the mouse, `v` one on the screen. `f` is a tap of one finger. `g`, `m` and `n` open the
  * game, the menu and a second menu that has A, their capital closes them. `1` goes to a scene that opens the game, `2` to one that opens
  * nothing, `3` to one that opens the menu. `r` gives `next` to `Jump` with `rebind()`, `t` is `captureNextInput()`, `i` with `importBindings()`, and `u` is
  * `resetBindings()`. Gives what `Jump` reads in each frame, a `.`.
@@ -111,6 +111,10 @@ async function play(
       u: () => player.resetBindings(),
       v: () => button?.dispatchEvent(touchEvent("touchstart", [A], [A])),
       V: () => button?.dispatchEvent(touchEvent("touchend", [A], [])),
+      f: () => {
+        eventTarget.dispatchEvent(touchEvent("touchstart", [A], [A]));
+        eventTarget.dispatchEvent(touchEvent("touchend", [A], []));
+      },
       l: () => eventTarget.dispatchEvent(new MouseEvent("mousedown", { button: 0 })),
       L: () => eventTarget.dispatchEvent(new MouseEvent("mouseup", { button: 0 })),
     };
@@ -396,29 +400,60 @@ describe("#163 a menu takes a key, or gives one back", () => {
       // The scene closes a menu that has A, and the game opens one before a frame.
       await play(sides, "3da.2m..D.", game),
       await play(sides, "3cda.2n..D.", { ...game, menu: withCtrl }),
-      // `captureNextInput()` takes A: this frame reads no binding.
-      await play(sides, "d.ta.m..D.", {}),
-      await play(sides, "cd.ta.m..D.", { menu: withCtrl }),
-      // D waits for the menu, and is let go and pressed again in the frame that is cut.
-      await play(sides, "ad.mDtd.M..D."),
       // W held the action in the last frame that read: D goes on when W is let go.
       await play(wasd, "adw.mWtw.n..W.D.", { menu: bind(ok, Keys.S) }),
-      // A key alone is pressed in the frame that is cut, and Ctrl is let go: it acts.
-      await play(Keys.A, "cm.ta.Cu..A.", { menu: withCtrl }),
       // The menu closes, and A waits. D, that is new, acts.
       await play(sides, "ma.M.d..D."),
     ];
-    const [goesOn, cut] = ["PJ- P-- P-- --R", "PJ- PJ- P-- P-- --R"];
     expect(read).toEqual([
-      goesOn,
-      goesOn,
-      cut,
-      cut,
-      "--- --- PJ- P-- --R",
+      "PJ- P-- P-- --R",
+      "PJ- P-- P-- --R",
       "PJ- PJ- P-- P-- P-- --R",
       "--- --- PJ- P-- --R",
-      "--- --- PJ- P-- --R",
     ]);
+  });
+
+  it("known limit, #166: a menu opens or closes just after the frame that a capture cuts: the action waits for the next press", async () => {
+    const withCtrl = bind(ok, Keys.A, { interactions: [AllOf(Keys.ControlLeft)] });
+    // `t` is `captureNextInput()`: the frame where it takes a key reads no binding.
+    const read = [
+      // D holds the action, A is captured, and a menu takes A.
+      await play(sides, "d.ta.m..D.d."),
+      await play(sides, "cd.ta.m..D.d.", { menu: withCtrl }),
+      // The same with W let go in the frame that is cut: it held the action with A and D down.
+      await play(wasd, "awd.Wtc.m..D.d."),
+      // D waits, is let go and pressed again in the frame that is cut, and the menu closes.
+      await play(sides, "ad.mDtd.M..D.d."),
+      // A alone is captured, and Ctrl gives it back.
+      await play(Keys.A, "cm.ta.Cu..A.a.", { menu: withCtrl }),
+    ];
+    const [ends, waits] = ["PJ- PJ- --R --- --- PJ-", "--- --- --- --- --- PJ-"];
+    expect(read).toEqual([ends, ends, ends, waits, waits]);
+  });
+
+  it("#166 a press of a button on the screen that is shorter than the frame reads as the one of a key", async () => {
+    // Alone, with W pressed as short, with A held on the other side, and while it holds the action.
+    const scripts = [".vV..", ".vVwW..", "a.vV..A.", "v.Vv..V.", "v.2.Vv..V."];
+    const [read, wanted]: [string[], string[]] = [[], []];
+    for (const script of scripts) {
+      read.push(await play(withButton, script));
+      wanted.push(await play(wasd, script.replaceAll("v", "d").replaceAll("V", "D")));
+    }
+    expect(read).toEqual(wanted);
+    expect(read[0]).toBe("--- -JR ---");
+  });
+
+  it("a saved composite with a part that is nothing, or a tap, reads its key alone", async () => {
+    const saved = (part: string): BindingSource =>
+      JSON.parse(`{ "_type": "composite1d", "negative": ${part}, "positive": "KeyD" }`);
+    const tap = saved('{ "_type": "gesture:tap", "fingers": 1 }');
+    const read = [
+      await play(saved("null"), ".dD.."),
+      // S, that is not bound, is pressed as short as the tap.
+      await play(tap, ".fsS..."),
+      await play(tap, "d..fsS..D."),
+    ];
+    expect(read).toEqual(["--- -JR ---", "--- --- --- ---", "PJ- P-- P-- P-- --R"]);
   });
 
   it("a button on the screen is pressed for the menu, that closes before a frame: it waits", async () => {

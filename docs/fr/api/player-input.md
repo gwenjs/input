@@ -51,6 +51,25 @@ getActiveContexts(): string[]
 
 Retourne les noms de tous les contextes actuellement actifs pour ce joueur, triés par priorité décroissante.
 
+## Appareil du joueur
+
+### assignDevice
+
+```ts
+assignDevice(type: DeviceType, slot?: number): void
+```
+
+Dit quelle manette fait bouger le joueur. Voir [Manettes](/fr/guide/multiplayer#manettes).
+
+| Paramètre | Type | Défaut | Description |
+|-----------|------|--------|-------------|
+| `type` | `'keyboard+mouse' \| 'gamepad' \| 'touch'` | — | `'gamepad'` prend la manette de `slot`. |
+| `slot` | `number` | `0` | Slot de la manette (0–3). |
+
+Avec un autre type, le joueur 0 lit quand même la manette de `slot` si aucun joueur de type `'gamepad'` ne l'a.
+
+`player.assignedDevice` redonne le `type` et le `slot`.
+
 ## Lecture des actions
 
 ### action

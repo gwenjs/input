@@ -109,7 +109,46 @@ When two players have the type `"gamepad"` and the same slot, the last one assig
 
 A gamepad can change hands while a button is held. For the new player, it counts as a press only after it was released once. The actions of the old player end, with no `isJustReleased`, as when a context closes. A `Toggle` is off again. An unplugged gamepad still belongs to its player, and reads as if nothing is pressed: there, a held button gives `isJustReleased`.
 
-The keyboard and the mouse are shared: every player reads them, whatever its type.
+## Two players on one keyboard
+
+The keyboard and the mouse are shared: every player reads them, whatever its type. Write a context for each player, with its own keys. No context is active at the start, and the scene opens one for each player:
+
+```ts
+// src/keyboard.ts
+import { bind, Composite2D, defineAction, defineInputContext, Keys } from '@gwenjs/input'
+
+export const Move = defineAction('Move', { type: 'axis2d' })
+
+const wasd = Composite2D({ up: Keys.W, down: Keys.S, left: Keys.A, right: Keys.D })
+const arrows = Composite2D({ up: Keys.ArrowUp, down: Keys.ArrowDown, left: Keys.ArrowLeft, right: Keys.ArrowRight })
+
+export const LeftKeys = defineInputContext('left-keys', { priority: 0, bindings: [bind(Move, wasd)] })
+export const RightKeys = defineInputContext('right-keys', { priority: 0, bindings: [bind(Move, arrows)] })
+```
+
+```ts
+// gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
+import input from '@gwenjs/input/module'
+import { LeftKeys, RightKeys } from './src/keyboard'
+
+const contexts = { 'left-keys': LeftKeys, 'right-keys': RightKeys }
+
+export default defineConfig({
+  modules: [input({ players: 2, contexts, defaultActiveContexts: [] })],
+})
+```
+
+```ts
+// src/scenes/duel.ts
+import { defineScene } from '@gwenjs/core/scene'
+import { usePlayer } from '@gwenjs/input'
+
+export const Duel = defineScene('Duel', () => {
+  usePlayer(0).activateContext('left-keys')
+  usePlayer(1).activateContext('right-keys')
+})
+```
 
 ## forPlayers
 

@@ -6,6 +6,7 @@
 import { conditionInputs, inputsOf } from "../contexts/inputs.js";
 import type { BindingEntry } from "../contexts/binding.js";
 import { sourceDown } from "./held-lock.js";
+import { holdParts } from "./held-parts.js";
 import type { PlayerInput } from "./player-input.js";
 import { readContexts } from "./read-contexts.js";
 
@@ -51,8 +52,8 @@ function give(player: PlayerInput, slot: number): void {
     // `Toggle` is off again, and `Smooth` starts from 0.
     player._interactionPipelines.delete(entry);
     player._processorPipelines.delete(entry);
-    if (entry.action.type === "button" && sourceDown(player, entry))
-      (player._locked ??= new Set()).add(entry);
+    if (entry.action.type !== "button" || holdParts(player, entry)) continue;
+    if (sourceDown(player, entry)) (player._locked ??= new Set()).add(entry);
   }
 }
 

@@ -159,6 +159,10 @@ function share(inputs: readonly string[], taken: readonly string[]): boolean {
 const takenNow = (player: PlayerInput, entry: BindingEntry): readonly string[] =>
   player._taken?.from.get(entry)?.taken.now() ?? ALL_FREE;
 
+/** The inputs of `entry` that wait for their release: see `held-parts.ts`. */
+const waitingIn = (player: PlayerInput, entry: BindingEntry): readonly string[] =>
+  player._parts?.get(entry)?.flatMap((part) => inputsOf(part)) ?? ALL_FREE;
+
 /** Reads `source` with only the inputs that `reads` accepts. The others are at rest. */
 function readerOf(
   player: PlayerInput,
@@ -190,10 +194,18 @@ function readerOf(
 }
 
 /**
- * The value of the source of `entry`, with what a higher context takes at rest. `undefined` when
- * nothing is left to read, the whole source or a key of its `AllOf`: `Smooth` starts again from 0.
+ * The value of the source of `entry`, with what a higher context takes at rest, and the keys that
+ * wait for their release (`held-parts.ts`). `undefined` when nothing is left to read, the whole
+ * source or a key of its `AllOf`: `Smooth` starts again from 0.
  */
 export function readSource(player: PlayerInput, entry: BindingEntry): Value | undefined {
+  const value = readFree(player, entry);
+  if (value === undefined || !player._parts?.has(entry)) return value;
+  const rest = [...takenNow(player, entry), ...waitingIn(player, entry)];
+  return readerOf(player, entry.source, (input) => !rest.includes(input))();
+}
+
+function readFree(player: PlayerInput, entry: BindingEntry): Value | undefined {
   const lost = player._taken?.from.get(entry);
   if (lost === undefined)
     return resolveSource(entry.source, player._devices, player._deviceAssignment.slot);
@@ -232,10 +244,11 @@ export function valueLeft(player: PlayerInput, entry: BindingEntry): Value {
   return resolveSource(source, player._devices, player._deviceAssignment.slot);
 }
 
-/** `true` when the source of `entry` is down without the inputs in `taken`. */
+/** `true` when the source of `entry` is down without the inputs in `taken` and those that wait. */
 function isHeld(player: PlayerInput, entry: BindingEntry, taken: readonly string[]): boolean {
   if (share(conditionInputs(entry), taken)) return false;
-  return isDown(readerOf(player, entry.source, (input) => !taken.includes(input))());
+  const rest = [...taken, ...waitingIn(player, entry)];
+  return isDown(readerOf(player, entry.source, (input) => !rest.includes(input))());
 }
 
 /** The inputs of `source` that are down in the last frame. One by one: two opposite keys give 0. */

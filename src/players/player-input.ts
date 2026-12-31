@@ -33,6 +33,7 @@ import { type FramePlan, planOf } from "./frame-plan.js";
 import { FrameStates } from "./frame-states.js";
 import type { GamepadOwners } from "./gamepad-owner.js";
 import { endHeldLocks, isPress, openAtRest } from "./held-lock.js";
+import { endHeldParts, type HeldParts } from "./held-parts.js";
 import { readContexts } from "./read-contexts.js";
 import { endLocks, type RebindLocks } from "./rebind-lock.js";
 import { activateOwned, forgetOwners, opensWithScene, type ContextOwners } from "./scene-input.js";
@@ -210,6 +211,13 @@ export class PlayerInput {
   declare _locked: Set<BindingEntry> | undefined;
 
   /**
+   * The keys of a composite that read at rest until they are released once: see `held-parts.ts`.
+   * Declared only, like `_locked`.
+   * @internal
+   */
+  declare _parts: HeldParts | undefined;
+
+  /**
    * Who keeps each context active (scene scopes, or global). Written by `scene-input.ts`.
    * Declared only, like `_locked`.
    * @internal
@@ -372,6 +380,7 @@ export class PlayerInput {
     // `ChordedWith` takes is read in the results of the last frame.
     endLocks(this);
     endHeldLocks(this);
+    endHeldParts(this);
 
     // Tick captureNextInput timeout and scan for first just-pressed input
     if (this._captureResolve !== null) {

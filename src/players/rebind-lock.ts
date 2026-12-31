@@ -24,7 +24,7 @@ type Lock = "unseen" | "tapped" | "held" | "over";
 export type RebindLocks = Map<BindingEntry, Lock>;
 
 /** The keys and buttons of a composite, none for another source. A saved one can hold numbers. */
-function partsOf(source: BindingSource): (string | number)[] {
+export function partsOf(source: BindingSource): (string | number)[] {
   // A context that opens can hold a source written by hand, with no `_type`.
   if (typeof source !== "object" || !source?._type?.startsWith("composite")) return [];
   const parts = Object.entries(source).map(([name, part]): unknown => name !== "_type" && part);

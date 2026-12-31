@@ -12,6 +12,7 @@ import type { GwenScopeState, IGwenScope } from "@gwenjs/schema";
 import type { BindingEntry } from "../contexts/binding.js";
 import type { ButtonStateMachine } from "../devices/button-state-machine.js";
 import { chordMet, goOn, onlySmoothed, sourceDown, wholeDown } from "./held-lock.js";
+import { holdParts } from "./held-parts.js";
 import type { PlayerInput } from "./player-input.js";
 import { updateTaken } from "./taken.js";
 
@@ -22,8 +23,9 @@ const SCENE_KEEPALIVE =
 
 /**
  * The scene stack changed: every button binding whose source is down now (as of the last frame)
- * reads "not pressed", with no release edge, until its source is released once. Axis actions are
- * not locked. Every registered context is covered, active or not: the next scene may activate one.
+ * reads "not pressed", with no release edge, until its source is released once. Of two keys of a
+ * composite, each one waits alone: see `held-parts.ts`. Axis actions are not locked. Every
+ * registered context is covered, active or not: the next scene may activate one.
  */
 export function lockHeldActions(players: readonly PlayerInput[]): void {
   for (const player of players) {
@@ -32,14 +34,15 @@ export function lockHeldActions(players: readonly PlayerInput[]): void {
     const lock = (entry: BindingEntry): void => {
       if (entry.action.type !== "button") return;
       const waits = sourceDown(player, entry);
+      const inParts = holdParts(player, entry);
       // A menu can have taken a key since the last frame: the action ends too.
       const down = waits || wholeDown(player, entry);
       // What `Smooth` has left of a stick is no press in the next scene, and no release (#125).
-      if (!down && !onlySmoothed(player, entry)) return;
-      if (waits) locked.add(entry);
+      if (!down && !inParts && !onlySmoothed(player, entry)) return;
+      if (waits && !inParts) locked.add(entry);
+      player._processorPipelines.get(entry)?.rest();
       // Its `AllOf` is not met: the source waits (#137), and a `Toggle` that is on stays on.
       if (down && !chordMet(player, entry, slot)) return;
-      player._processorPipelines.get(entry)?.rest();
       // What a `Toggle` turned on stays on.
       if (!down) return player._interactionPipelines.get(entry)?.rest();
       // Fresh interaction state: no release edge, no Hold or Repeat carried over.

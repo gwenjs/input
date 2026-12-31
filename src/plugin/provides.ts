@@ -116,13 +116,13 @@ function isBinding(value: unknown): value is BindingEntry {
   );
 }
 
-/** What is wrong with the action of a binding. One with no name is accepted: its `id` is enough. */
+/** What is wrong with the action of a binding. The name is what `exportBindings()` saves. */
 function wrongAction({ action }: BindingEntry): { expected: string; received: string } | undefined {
   const type: unknown = action.type;
   const name: unknown = action.name;
   if (type !== "button" && type !== "axis1d" && type !== "axis2d")
     return { expected: 'an action of type "button", "axis1d" or "axis2d"', received: shown(type) };
-  if (name === undefined || typeof name === "string") return undefined;
+  if (typeof name === "string") return undefined;
   return { expected: "an action whose name is a text", received: typeName(name) };
 }
 

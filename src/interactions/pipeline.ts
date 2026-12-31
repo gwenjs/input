@@ -90,6 +90,10 @@ export class InteractionPipeline {
   private repeatStates: RepeatState[] = [];
   /** @internal `isPressed` of the last frame that read the binding. */
   _pressed = false;
+  /** @internal The last frame that read the binding read its key down, with its conditions. */
+  _down = false;
+  /** @internal Its scene came back: a key that the next frame reads up ends with no release (#128). */
+  _back = false;
 
   constructor(descriptors: readonly InteractionDescriptor[]) {
     // A condition never starts an action: alone, it would be silence.
@@ -198,6 +202,10 @@ export class InteractionPipeline {
         }
       }
     }
+
+    if (this._back && !rawPressed) this.rest();
+    this._back = false;
+    this._down = rawPressed;
 
     for (const p of this.descriptors) {
       // ChordedWith: already resolved in pre-pass above

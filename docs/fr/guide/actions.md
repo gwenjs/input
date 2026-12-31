@@ -87,6 +87,7 @@ bind(Sprint, Keys.ShiftLeft, { interactions: [Hold({ holdTime: 0.1 })] })
 | Un axe d'un joystick à l'écran | `VirtualSource` | un axe | `VirtualJoystick('id', { axis: 'x' })` |
 | Axe gyroscope | `string` | un axe | `GyroAxis.Roll`, `GyroAxis.Pitch`, `GyroAxis.Yaw` |
 | Vitesse de rotation | `string` | deux axes | `GyroAxis.RotationRate` |
+| Geste de mouvement | `GestureSource` | bouton | `MotionGesture.Shake()`, `MotionGesture.Tilt({ axis: 'roll', degrees: 30 })` |
 
 Une touche du clavier est un `KeyboardEvent.code`, pas la lettre : `Keys.Q` vaut `'KeyQ'`. Un build de développement refuse `bind(Left, 'Q')` et dit d'écrire `KeyQ`. C'est pareil pour `Composite`, `Composite2D` et `AllOf`. Un code absent de `Keys` marche aussi, comme `'IntlBackslash'`. Un mot que GWEN ne connaît pas passe donc sans message : vérifiez l'orthographe de `'Jumpp'`, ou écrivez `Keys.…`.
 
@@ -101,6 +102,19 @@ bind(Move, Composite2D({ up, down, left, right }))   // et non Keys.W
 ```
 
 `axis: 'x'` est la part horizontale du joystick : en diagonale, elle est sous 1.
+
+### Gestes de mouvement
+
+```ts
+bind(Undo, MotionGesture.Shake())                                // 15 m/s² ou votre { threshold }
+bind(LeanRight, MotionGesture.Tilt({ axis: 'roll', degrees: 30 }))
+bind(LeanLeft, MotionGesture.Tilt({ axis: 'roll', degrees: -30 }))
+bind(LookUp, MotionGesture.Tilt({ axis: 'pitch', degrees: 20 })) // le haut de l'écran se lève
+```
+
+- **Shake** se déclenche quand l'accélération, sans la gravité, dépasse le seuil. L'action reste pressée jusqu'à 300 ms de calme : une secousse compte une fois. Un appareil qui ne donne pas l'accélération sans la gravité laisse l'action au repos, et un build de développement le dit dans la console : liez aussi un bouton.
+- **Tilt** est pressé au-delà de l'angle et relâché à 80 % de cet angle (24° pour 30°). Le zéro est un téléphone posé à plat : appelez `useGyroscope().calibrate()` pour faire de la position actuelle le zéro, surtout avant un tilt `pitch`. Un `roll` va de -90° à 90° : ne calibrez pas un téléphone couché sur le côté. Dans cette position, un tilt `pitch` garde l'état qu'il avait. Il a le lissage du gyroscope. Il suit l'écran en portrait et en paysage si le navigateur donne `screen.orientation` ; sinon, il lit comme en portrait.
+- Sur iOS, appelez d'abord [`requestMotionPermission()`](/fr/api/input-service#requestmotionpermission) depuis un tap. Sans cela, les deux restent au repos.
 
 ### BindingOptions
 

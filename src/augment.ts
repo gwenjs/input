@@ -16,6 +16,7 @@ declare module "@gwenjs/schema" {
     inputGamepad: boolean;
     inputTouch: boolean;
     inputGyro: boolean;
+    inputMotion: boolean;
     inputVirtual: boolean;
     inputRecording: boolean;
   }

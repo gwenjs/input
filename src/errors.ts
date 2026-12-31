@@ -1,16 +1,7 @@
 import { GwenError } from "@gwenjs/schema";
 
 /** What a module flag of `@gwenjs/input` can cut from a build. */
-export type InputCutFeature = "gamepad" | "touch" | "gyro" | "virtual" | "recording";
-
-/** The define that cuts each feature when it is `false`. Declared in `module.ts`. */
-export const INPUT_BUILD_FLAGS: Readonly<Record<InputCutFeature, string>> = {
-  gamepad: "__GWEN_INPUT_GAMEPAD__",
-  touch: "__GWEN_INPUT_TOUCH__",
-  gyro: "__GWEN_INPUT_GYRO__",
-  virtual: "__GWEN_INPUT_VIRTUAL__",
-  recording: "__GWEN_INPUT_RECORDING__",
-};
+export type InputCutFeature = "gamepad" | "touch" | "gyro" | "motion" | "virtual" | "recording";
 
 /** Error codes of `@gwenjs/input`. */
 export const InputErrorCodes = {
@@ -28,7 +19,8 @@ export class InputDeviceDisabledError extends GwenError {
   readonly feature: InputCutFeature;
 
   constructor(feature: InputCutFeature, composable: string) {
-    const flag = INPUT_BUILD_FLAGS[feature];
+    // The define that cuts the feature when it is `false`. Declared in `module.ts`.
+    const flag = `__GWEN_INPUT_${feature.toUpperCase()}__`;
     super(
       InputErrorCodes.DEVICE_DISABLED,
       `The ${feature} input was cut from this build (${flag} is false).`,

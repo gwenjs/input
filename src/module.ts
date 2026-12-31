@@ -16,15 +16,20 @@ import { inputProvides, validateInputOptions } from "./plugin/provides.js";
 
 export type { InputModuleConfig } from "./plugin/config.js";
 
-/** A rule: the code uses `name`, an export of `@gwenjs/input`. Functions and binding constants. */
-const uses = (...names: string[]) => names.map((name) => ({ import: name, from: "@gwenjs/input" }));
+/**
+ * A rule: the code uses `name`, an export of `@gwenjs/input`. Functions and binding constants.
+ * No side effects: a game shares a chunk with this file, and must not carry the names.
+ */
+const uses = /* @__NO_SIDE_EFFECTS__ */ (...names: string[]) =>
+  names.map((name) => ({ import: name, from: "@gwenjs/input" }));
 
-/** The feature that keeps each device in the build. */
+/** The features that keep each device in the build. */
 const DEVICE_FEATURES = {
-  gamepad: "inputGamepad",
-  touch: "inputTouch",
-  gyro: "inputGyro",
-  virtual: "inputVirtual",
+  gamepad: ["inputGamepad"],
+  touch: ["inputTouch"],
+  gyro: ["inputGyro"],
+  motion: ["inputGyro", "inputMotion"],
+  virtual: ["inputVirtual"],
 } as const;
 
 // Pure: a game shares a chunk with this file, and must not carry the module.
@@ -32,7 +37,7 @@ const input = /* @__PURE__ */ defineGwenModule<InputModuleConfig>({
   meta: { name: "@gwenjs/input", configKey: "input" },
   defaults: { players: 1, devOverlay: false },
   validate: validateInputOptions,
-  // The module owns the five flags. A feature no rule matches is off: its device is cut.
+  // The module owns these flags. A feature no rule matches is off: its device is cut.
   features: [
     {
       name: "inputGamepad",
@@ -44,7 +49,12 @@ const input = /* @__PURE__ */ defineGwenModule<InputModuleConfig>({
       flag: "__GWEN_INPUT_TOUCH__",
       uses: uses("useTouch", "usePointer", "TouchGesture"),
     },
-    { name: "inputGyro", flag: "__GWEN_INPUT_GYRO__", uses: uses("useGyroscope", "GyroAxis") },
+    {
+      name: "inputGyro",
+      flag: "__GWEN_INPUT_GYRO__",
+      uses: uses("useGyroscope", "GyroAxis", "MotionGesture"),
+    },
+    { name: "inputMotion", flag: "__GWEN_INPUT_MOTION__", uses: uses("MotionGesture") },
     {
       name: "inputVirtual",
       flag: "__GWEN_INPUT_VIRTUAL__",
@@ -94,7 +104,8 @@ const input = /* @__PURE__ */ defineGwenModule<InputModuleConfig>({
     for (const { bindings } of Object.values(options.contexts ?? {})) {
       for (const { source } of bindings) {
         const device = deviceOf(source);
-        if (device !== undefined) kit.useFeature(DEVICE_FEATURES[device]);
+        if (device === undefined) continue;
+        for (const feature of DEVICE_FEATURES[device]) kit.useFeature(feature);
       }
     }
   },

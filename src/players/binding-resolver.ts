@@ -6,6 +6,7 @@ import type {
   InteractionDescriptor,
   VirtualSource,
 } from "../contexts/binding.js";
+import { InputDeviceDisabledError } from "../errors.js";
 import { isMouseButton, mouseButtonIndex } from "../contexts/mouse-sources.js";
 import type { KeyboardDevice } from "../devices/keyboard.js";
 import type { MouseDevice } from "../devices/mouse.js";
@@ -41,6 +42,12 @@ export interface DeviceSet {
   virtualControls?: VirtualControlsOverlay | undefined;
 }
 
+// Build flag set by `gwen:features`. No define (tests, a plain bundler) means on.
+declare const __GWEN_INPUT_MOTION__: boolean | undefined;
+const MOTION = typeof __GWEN_INPUT_MOTION__ !== "undefined" ? __GWEN_INPUT_MOTION__ : true;
+// Set by `gwen()`. No define means on.
+const DEV = typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true;
+
 /** What a 2D source of a cut device reads. Never written. */
 const ZERO_2D: Readonly<{ x: number; y: number }> = Object.freeze({ x: 0, y: 0 });
 
@@ -67,6 +74,20 @@ export function pressedAndReleased(source: BindingSource, devices: DeviceSet): b
   }
   if (isMouseButton(source)) return devices.mouse.buttons.both.has(mouseButtonIndex(source));
   return typeof source === "string" && devices.keyboard.machine.both.has(source);
+}
+
+const isMotion = (source: BindingSource): source is GestureSource =>
+  // A saved binding can hold anything.
+  typeof source === "object" &&
+  typeof source?._type === "string" &&
+  source._type.startsWith("motion:");
+
+/** Dev builds: the motion gestures already told as cut, one message for each binding. */
+const told = new WeakSet<GestureSource>();
+function tellCut(source: GestureSource, feature: "gyro" | "motion"): void {
+  if (told.has(source)) return;
+  told.add(source);
+  console.warn(new InputDeviceDisabledError(feature, "MotionGesture").message);
 }
 
 /** One key or button of a composite: 1 when it is down. */
@@ -152,6 +173,12 @@ export function resolveSource(
   }
 
   // ── Object sources ─────────────────────────────────────────────────────────
+  if ((MOTION || DEV) && isMotion(source)) {
+    const { gyro } = devices;
+    if (MOTION && gyro?._gestures) return gyro._gestures.isActive(source);
+    if (DEV) tellCut(source, gyro ? "motion" : "gyro");
+    return false;
+  }
   if (source && typeof source === "object" && "_type" in source) {
     switch ((source as { _type: string })._type) {
       case "composite2d": {

@@ -68,9 +68,9 @@ export interface MouseWheelSource {
   readonly _type: "mouse:wheel";
 }
 
-/** Touch gesture source (Tap, Swipe, Pinch, Rotate). Created by `TouchGesture.*`. */
+/** Gesture source. Created by `TouchGesture.*` and `MotionGesture.*`. */
 export interface GestureSource {
-  readonly _type: string; // 'gesture:tap' | 'gesture:swipe' | 'gesture:pinch' | 'gesture:rotate'
+  readonly _type: string; // 'gesture:tap' | 'gesture:swipe' | 'gesture:pinch' | 'gesture:rotate' | 'motion:shake' | 'motion:tilt'
   readonly [key: string]: unknown;
 }
 
@@ -82,18 +82,19 @@ export interface VirtualSource {
   readonly axis?: "x" | "y" | undefined;
 }
 
-/** Gyroscope axis source. Created by referencing `GyroAxis.*` or `MotionGesture.*`. */
+/** Gyroscope axis source. Created by referencing `GyroAxis.*`. */
 export interface GyroSource {
   readonly _type: string; // 'gyro:roll' | 'gyro:pitch' | etc.
 }
 
 /** A device a build can cut. The keyboard and the mouse are in every build. */
-export type SourceDevice = "gamepad" | "touch" | "gyro" | "virtual";
+export type SourceDevice = "gamepad" | "touch" | "gyro" | "motion" | "virtual";
 
 const DEVICE_PREFIXES = [
   ["gamepad:", "gamepad"],
   ["gesture:", "touch"],
   ["gyro:", "gyro"],
+  ["motion:", "motion"],
   ["virtual:", "virtual"],
 ] as const;
 

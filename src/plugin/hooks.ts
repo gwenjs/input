@@ -38,7 +38,7 @@ export const InputHooks = defineHooks({
    * Fired when a player's binding for an action changes (via rebind/reset).
    * @param playerId - Player slot index.
    * @param action - Action name (ActionRef.name).
-   * @param index - Binding index that changed.
+   * @param index - The number given to `rebind()`. `getRemappableActions()` says its context.
    */
   "input:bindingChanged": (_playerId: number, _action: string, _index: number): void => undefined,
   /**

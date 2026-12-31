@@ -94,7 +94,7 @@ Remplace un binding spécifique pour ce joueur. N'affecte pas les autres joueurs
 | Paramètre | Type | Description |
 |-----------|------|-------------|
 | `action` | `ActionRef<ActionType>` | L'action à remapper. |
-| `bindingIndex` | `number` | Index base 0 dans la liste de bindings pour cette action. |
+| `bindingIndex` | `number` | La place du binding parmi tous ceux de l'action, à partir de 0, dans l'ordre des contextes déclarés. Un contexte qui s'ouvre ou se ferme ne la change pas. `getRemappableActions()` la donne sous le nom `index`. |
 | `newSource` | `BindingSource` | La nouvelle source d'entrée. |
 
 ```ts
@@ -107,6 +107,14 @@ Retourne `true` quand le binding a changé. Sinon, retourne `false`, avec la rai
 `rebind()` et `importBindings()` ne vérifient pas le code d'une touche : `'Q'` passe sans message et ne répond jamais, le code est `Keys.Q`. Pour une touche, `captureNextInput()` donne son code.
 
 Si la touche ou le bouton de `newSource` est enfoncé, l'action ne le lit pas avant qu'il soit relâché une fois. L'appui qui choisit une commande dans un menu n'est pas un appui de l'action, même si le menu appelle `rebind()` quelques frames plus tard. Cela vaut pour les touches, les boutons de souris, les boutons de manette et les boutons virtuels, dans un jeu avec ou sans scènes. Un composite vaut 0 tant qu'une de ses touches est enfoncée. Prenez la source avec `captureNextInput()` : votre propre écouteur DOM peut passer avant que le plugin d'entrée connaisse la touche.
+
+### resetBinding
+
+```ts
+resetBinding(action: ActionRef<ActionType>, bindingIndex: number): void
+```
+
+Rend à un binding sa source par défaut. Le numéro est celui de `rebind()`.
 
 ### resetBindings
 
@@ -147,6 +155,16 @@ exportBindings(): BindingsSnapshot
 
 Retourne un snapshot sérialisable de tous les overrides de bindings du joueur.
 
+```ts
+player.rebind(Jump, 0, Keys.J)
+player.exportBindings()
+// { version: 2, player: 0, overrides: [
+//   { actionId: 'Jump', context: 'gameplay', bindingIndex: 0, newBinding: 'KeyJ' }
+// ] }
+```
+
+Ici, `bindingIndex` est la place du binding parmi ceux de l'action **dans son contexte**. Une mise à jour du jeu peut ajouter un contexte, ou un binding d'une autre action : les touches des joueurs restent en place. Si vous renommez un contexte, ou si vous ajoutez, retirez ou déplacez un binding de la même action dans son contexte, une touche sauvée peut perdre son binding, ou en trouver un autre. Ajoutez un nouveau binding après les autres.
+
 ### importBindings
 
 ```ts
@@ -159,20 +177,9 @@ Restaure les bindings depuis un snapshot précédemment exporté.
 |-----------|------|-------------|
 | `snapshot` | `BindingsSnapshot` | Snapshot issu de `exportBindings()`. |
 
-Une source qui ne peut pas piloter son action est laissée de côté, avec un avertissement. Ce binding garde sa valeur par défaut, et les autres sont restaurés.
+Une source qui ne peut pas piloter son action est laissée de côté, avec un avertissement. Ce binding garde sa valeur par défaut, et les autres sont restaurés. C'est pareil pour une action, un contexte ou une place que le jeu n'a plus.
 
-### getBinding
-
-```ts
-getBinding(action: ActionRef<ActionType>, bindingIndex: number): BindingSource
-```
-
-Retourne la source effective pour un binding donné (override ou valeur par défaut).
-
-| Paramètre | Type | Description |
-|-----------|------|-------------|
-| `action` | `ActionRef<ActionType>` | L'action à inspecter. |
-| `bindingIndex` | `number` | Index de binding base 0. |
+Un snapshot de version 1 ne disait pas le contexte d'un binding. Il est refusé, avec un avertissement : les bindings ne changent pas.
 
 ## Accessibilité
 
@@ -194,9 +201,9 @@ Applique un profil d'accessibilité nommé (un préréglage `BindingsSnapshot` e
 getRemappableActions(): RemappableAction[]
 ```
 
-Retourne la liste de toutes les actions remappables avec leurs bindings effectifs courants. Utile pour construire une UI de rebinding.
+Retourne la liste de toutes les actions remappables avec leurs bindings effectifs courants, de tous les contextes déclarés, actifs ou non. Utile pour construire une UI de rebinding : groupez les bindings par `context`.
 
 Chaque `RemappableAction` contient :
 - `name: string` — nom lisible de l'action
 - `type: ActionType` — `'button'` | `'axis1d'` | `'axis2d'`
-- `bindings: Array<{ index, source, displayName, isOverridden }>`
+- `bindings: Array<{ index, context, source, displayName, isOverridden }>`

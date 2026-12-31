@@ -29,7 +29,7 @@ import {
 } from "./binding-resolver.js";
 import type { BindingsSnapshot } from "./bindings-snapshot.js";
 import { endLocks, lockChosen, type RebindLocks } from "./rebind-lock.js";
-import { activateOwned, forgetOwners, liveBindings, type ContextOwners } from "./scene-input.js";
+import { activateOwned, forgetOwners, type ContextOwners } from "./scene-input.js";
 
 // Build flags set by `gwen:features`. No define (tests, a plain bundler) means on.
 const SCENES = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;
@@ -78,10 +78,12 @@ export interface RemappableAction {
   name: string;
   /** Action type: `'button'`, `'axis1d'`, or `'axis2d'`. */
   type: ActionType;
-  /** All bindings for this action, in evaluation order. */
+  /** All bindings of this action, in the order of the declared contexts, active or not. */
   bindings: Array<{
-    /** Zero-based index into the binding list for this action. */
+    /** The number to give to `rebind()` and `resetBinding()`. */
     index: number;
+    /** The name of the context that declares the binding. */
+    context: string;
     /** The raw input source (current effective source, override or default). */
     source: BindingSource;
     /** Human-readable label for the source, e.g. `"Space"`, `"A (Gamepad)"`. */
@@ -122,7 +124,7 @@ export class PlayerInput {
   /** @internal */
   readonly _interactionPipelines = new WeakMap<BindingEntry, InteractionPipeline>();
 
-  /** Binding overrides: action.id → (bindingIndex → replacement BindingEntry). */
+  /** Binding overrides: action.id → (number of the binding, in `getDeclaredBindings()` → its entry). */
   /** @internal */
   readonly _bindingOverrides = new Map<string, Map<number, BindingEntry>>();
 
@@ -456,8 +458,8 @@ export class PlayerInput {
   /**
    * Overrides a single binding for an action.
    *
-   * The `bindingIndex` is the zero-based index into the ordered list of
-   * bindings returned by the context for that action.
+   * The `bindingIndex` is the place of the binding among all those of the action, from 0, in the
+   * order of the declared contexts, active or not. `getRemappableActions()` gives it.
    *
    * When the key or the button of `newSource` is down now, the action does not read it before it
    * is released and pressed again: the press that chose the control is not a press of the action.
@@ -469,8 +471,8 @@ export class PlayerInput {
    *   source that cannot drive the action (`GamepadStick.Left` on an `axis1d` action).
    */
   rebind(action: ActionRef<ActionType>, bindingIndex: number, newSource: BindingSource): boolean {
-    const bindings = this._context.getBindingsForAction(action);
-    const original = bindings[bindingIndex];
+    const bindings = this._context.getDeclaredBindings(action);
+    const original = bindings[bindingIndex]?.entry;
     if (!original) {
       this._log?.warn(
         `[@gwenjs/input] player ${this.index}: rebind — bindingIndex ${bindingIndex} out of range for action "${action.name}" (${bindings.length} binding(s))`,
@@ -479,7 +481,8 @@ export class PlayerInput {
     }
 
     const newEntry: BindingEntry = { ...original, source: newSource };
-    if (this._refused("rebind", bindingIndex, newEntry)) return false;
+    if (this._refused(`rebind — binding ${bindingIndex} of action "${action.name}"`, newEntry))
+      return false;
     this._setOverride(action.id, bindingIndex, newEntry);
     lockChosen(this._chosen, newEntry, this._devices, this._deviceAssignment.slot);
     this._notifyBindingsChanged(action.name, bindingIndex);
@@ -487,12 +490,10 @@ export class PlayerInput {
   }
 
   /** `true` when the source cannot drive the action: the binding stays as it was, with a warning. */
-  private _refused(call: string, bindingIndex: number, entry: BindingEntry): boolean {
+  private _refused(binding: string, entry: BindingEntry): boolean {
     const why = sourceRefusal(entry);
     if (why === undefined) return false;
-    this._log?.warn(
-      `[@gwenjs/input] player ${this.index}: ${call} — binding ${bindingIndex} of action "${entry.action.name}" not changed: ${why}`,
-    );
+    this._log?.warn(`[@gwenjs/input] player ${this.index}: ${binding} not changed: ${why}`);
     return true;
   }
 
@@ -500,7 +501,7 @@ export class PlayerInput {
    * Removes a single binding override, restoring the default source.
    *
    * @param action - The action whose override to remove.
-   * @param bindingIndex - Which binding override to remove.
+   * @param bindingIndex - The number given to `rebind()`.
    */
   resetBinding(action: ActionRef<ActionType>, bindingIndex: number): void {
     const overrides = this._bindingOverrides.get(action.id);
@@ -568,21 +569,25 @@ export class PlayerInput {
   exportBindings(): BindingsSnapshot {
     const overrides: BindingsSnapshot["overrides"] = [];
     for (const indexMap of this._bindingOverrides.values()) {
-      for (const [bindingIndex, entry] of indexMap) {
+      for (const [number, { action, source }] of indexMap) {
+        const declared = this._context.getDeclaredBindings(action)[number];
+        if (declared === undefined) continue;
+        const { context, place } = declared;
         overrides.push({
-          actionId: entry.action.name,
-          bindingIndex,
-          newBinding: entry.source,
+          actionId: action.name,
+          context,
+          bindingIndex: place,
+          newBinding: source,
         });
       }
     }
-    return { version: 1, player: this.index, overrides };
+    return { version: 2, player: this.index, overrides };
   }
 
   /**
    * Applies a previously exported `BindingsSnapshot`, replacing all current overrides.
-   * Unknown action names or out-of-range indices are silently ignored. A source that cannot drive its
-   * action is left out, with a warning: the binding keeps its default.
+   * What the game does not have any more (an action, a context, a place) and a source that cannot
+   * drive its action are left out, with a warning: the binding keeps its default, and the rest applies.
    *
    * @param snapshot - The snapshot to restore.
    * @remarks Action names must be unique across all registered contexts.
@@ -591,10 +596,13 @@ export class PlayerInput {
   importBindings(snapshot: BindingsSnapshot): void {
     // Validate snapshot shape to guard against malformed or adversarial data
     // (e.g. from localStorage or network).
-    if (!snapshot || snapshot.version !== 1 || !Array.isArray(snapshot.overrides)) {
-      this._log?.warn(
-        `[@gwenjs/input] player ${this.index}: importBindings — invalid snapshot structure, ignoring`,
-      );
+    if (!snapshot || snapshot.version !== 2 || !Array.isArray(snapshot.overrides)) {
+      const version: unknown = snapshot?.version;
+      const why =
+        version === 1
+          ? "version 1 does not say the context of a binding, save the bindings again"
+          : "invalid snapshot structure";
+      this._log?.warn(`[@gwenjs/input] player ${this.index}: importBindings — ${why}, ignoring`);
       return;
     }
 
@@ -614,6 +622,7 @@ export class PlayerInput {
       if (
         !override ||
         typeof override.actionId !== "string" ||
+        typeof override.context !== "string" ||
         typeof override.bindingIndex !== "number" ||
         override.newBinding === null ||
         override.newBinding === undefined
@@ -624,7 +633,7 @@ export class PlayerInput {
         continue;
       }
 
-      const { actionId, bindingIndex, newBinding } = override;
+      const { actionId, context, bindingIndex, newBinding } = override;
       const actionRef = actionsByName.get(actionId);
       if (!actionRef) {
         this._log?.warn(
@@ -633,16 +642,20 @@ export class PlayerInput {
         continue;
       }
 
-      const bindings = this._context.getBindingsForAction(actionRef);
-      const original = bindings[bindingIndex];
-      if (!original) continue;
+      const bindings = this._context.getDeclaredBindings(actionRef);
+      const number = bindings.findIndex((b) => b.context === context && b.place === bindingIndex);
+      const original = bindings[number]?.entry;
+      if (!original) {
+        this._log?.warn(
+          `[@gwenjs/input] player ${this.index}: importBindings — no context "${context}" with a binding ${bindingIndex} of "${actionId}", skipping`,
+        );
+        continue;
+      }
 
-      const newEntry: BindingEntry = {
-        ...original,
-        source: newBinding,
-      };
-      if (this._refused("importBindings", bindingIndex, newEntry)) continue;
-      this._setOverride(actionRef.id, bindingIndex, newEntry);
+      const newEntry: BindingEntry = { ...original, source: newBinding };
+      const where = `binding ${bindingIndex} of action "${actionId}" in context "${context}"`;
+      if (this._refused(`importBindings — ${where}`, newEntry)) continue;
+      this._setOverride(actionRef.id, number, newEntry);
     }
 
     this._notifyBindingsChanged();
@@ -651,7 +664,7 @@ export class PlayerInput {
   // ── Accessibility ───────────────────────────────────────────────────────────
 
   /**
-   * Returns all actions registered across the player's contexts, with their
+   * Returns all actions registered across the player's contexts, active or not, with their
    * current binding sources and display names.
    *
    * Use this to populate a settings or accessibility remapping UI.
@@ -667,18 +680,22 @@ export class PlayerInput {
         if (seen.has(entry.action.id)) continue;
         seen.add(entry.action.id);
 
-        const allBindings = this._context.getBindingsForAction(entry.action);
+        const allBindings = this._context.getDeclaredBindings(entry.action);
         const overrides = this._bindingOverrides.get(entry.action.id);
 
         result.push({
           name: entry.action.name,
           type: entry.action.type,
-          bindings: allBindings.map((b, idx) => ({
-            index: idx,
-            source: (overrides?.get(idx) ?? b).source,
-            displayName: _getSourceDisplayName((overrides?.get(idx) ?? b).source),
-            isOverridden: overrides?.has(idx) ?? false,
-          })),
+          bindings: allBindings.map(({ context, entry: declared }, index) => {
+            const { source } = overrides?.get(index) ?? declared;
+            return {
+              index,
+              context,
+              source,
+              displayName: _getSourceDisplayName(source),
+              isOverridden: overrides?.has(index) ?? false,
+            };
+          }),
         });
       }
     }
@@ -711,13 +728,8 @@ export class PlayerInput {
 
   /** Returns the active bindings for an action with overrides applied. */
   private _getActiveBindings(ref: ActionRef<ActionType>): BindingEntry[] {
-    if ((SCENE_STACK || SCENE_KEEPALIVE) && this._suspended !== undefined) {
-      return liveBindings(this, ref, this._suspended);
-    }
-    const bindings = this._context.getBindingsForAction(ref);
-    const overrides = this._bindingOverrides.get(ref.id);
-    if (!overrides) return bindings;
-    return bindings.map((entry, idx) => overrides.get(idx) ?? entry);
+    const suspended = SCENE_STACK || SCENE_KEEPALIVE ? this._suspended : undefined;
+    return this._context.getBindingsForAction(ref, this._bindingOverrides.get(ref.id), suspended);
   }
 
   private _setOverride(actionId: string, bindingIndex: number, entry: BindingEntry): void {

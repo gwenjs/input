@@ -219,7 +219,7 @@ input.getAccessibilityProfiles()  // ['one-handed-left', 'custom']
 
 // Get remappable actions for UI
 input.player(0).getRemappableActions()
-// [{ name: 'Jump', type: 'button', bindings: [{ index: 0, displayName: 'Space', isOverridden: false }] }]
+// [{ name: 'Jump', type: 'button', bindings: [{ index: 0, context: 'gameplay', source: 'Space', displayName: 'Space', isOverridden: false }] }]
 ```
 
 ---

@@ -36,7 +36,7 @@ export type AccessibilityProfile = BindingsSnapshot;
  *     'one-handed-left': {
  *       ...builtInProfiles.oneHandedLeft,
  *       overrides: [
- *         { actionId: 'Jump', bindingIndex: 0, newBinding: 'KeyQ' },
+ *         { actionId: 'Jump', context: 'gameplay', bindingIndex: 0, newBinding: 'KeyQ' },
  *         // ... your game-specific remappings
  *       ],
  *     },
@@ -54,7 +54,7 @@ export const builtInProfiles = {
    * Extend with game-specific overrides before registering.
    */
   oneHandedLeft: {
-    version: 1,
+    version: 2,
     player: 0,
     overrides: [],
   } satisfies AccessibilityProfile,
@@ -64,7 +64,7 @@ export const builtInProfiles = {
    * Extend with game-specific overrides before registering.
    */
   oneHandedRight: {
-    version: 1,
+    version: 2,
     player: 0,
     overrides: [],
   } satisfies AccessibilityProfile,

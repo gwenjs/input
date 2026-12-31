@@ -106,6 +106,19 @@ describe("MotionGesture.Shake() (#65)", () => {
     expect([at, await step()]).toEqual(["idle", "triggered"]);
   });
 
+  it("a shake that goes on is no press of an easier one that a file loads (#124)", async () => {
+    const { input, step } = await open(MotionGesture.Shake({ threshold: 30 }));
+    along(20);
+    const at = await step();
+    const override = { actionId: Act.name, context: "motion-game", bindingIndex: 0 };
+    const newBinding = MotionGesture.Shake({ threshold: 10 });
+    const overrides = [{ ...override, newBinding }];
+    input.player(0).importBindings({ version: 2, player: 0, overrides });
+    expect([at, await step(), await step(400)]).toEqual(["idle", "idle", "idle"]);
+    along(20);
+    expect(await step()).toBe("triggered");
+  });
+
   it("reads the threshold of the binding, on the three axes together", async () => {
     const { step } = await open(MotionGesture.Shake({ threshold: 5 }));
     accelerate({ x: 3, y: 0, z: -4 });

@@ -18,6 +18,7 @@ import { InputPlayback } from "../recording/playback.js";
 import { InputDebugAPIImpl } from "../debug/debug-api.js";
 import { DevOverlay } from "../debug/dev-overlay.js";
 import { dropUnseenTaps, lockHeldActions, lockHeldRaw } from "../players/scene-input.js";
+import { updateTaken } from "../players/taken.js";
 import { InputDeviceDisabledError } from "../errors.js";
 
 // Build flag `scenes`, set by `gwen:features`. No define (tests, a plain bundler) means on.
@@ -217,6 +218,7 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
         // Restore persisted bindings if provided
         const saved = cfg.initialBindings[i];
         if (saved) player.importBindings(saved);
+        else updateTaken(player, false);
 
         players.push(player);
         engine.provide(PLAYER_KEYS[i], player);
@@ -320,11 +322,12 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
           entered = false;
         });
       } else if (SCENES) {
-        // Nothing is locked: a context that a scene opens as it starts keeps what is held.
+        // Nothing is locked: a context that a scene opens as it starts, or closes as it ends, keeps
+        // what is held. The scopes of the scene end before `scene:leave`.
         const entered = new Set<string>();
         for (const player of players) player._entered = entered;
         engine.hooks.hook("scene:enter", (name) => void entered.add(name));
-        engine.hooks.hook("scene:leave", (name) => void entered.delete(name));
+        engine.hooks.hook("scene:beforeLeave", (name) => void entered.delete(name));
         // A kept scene that wakes runs `onEnter` again, then `scene:enter`.
         engine.hooks.hook("scene:sleep", (name) => void entered.delete(name));
       }

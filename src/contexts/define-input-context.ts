@@ -7,16 +7,15 @@ import type { BindingEntry } from "./binding.js";
  * Declare instances by name in `input({ contexts })` of `gwen.config.ts`, or pass them to
  * `InputPlugin({ contexts })`. A context is JSON data: the config inlines it in the game.
  *
- * Input contexts are prioritized stacks: when multiple contexts are active,
- * the one with the highest `priority` value resolves the action bindings first.
- * On ties, the most recently activated context wins.
+ * When several contexts are active, each one takes the inputs that it binds from those of a lower
+ * `priority`. With the same priority, both answer.
  */
 export interface InputContextDef<Name extends string = string> {
   /** Unique context name — used to activate/deactivate at runtime. */
   readonly name: Name;
   /**
-   * Context priority. Higher values take precedence over lower values.
-   * A menu context (priority 10) overrides a gameplay context (priority 0).
+   * While the context is active, the contexts of a lower priority read at rest each input that it
+   * binds: a menu (10) that binds Enter takes Enter from the game (0), and leaves it the other keys.
    */
   readonly priority: number;
   /**
@@ -39,7 +38,7 @@ export type InputContexts<Name extends string = string> = {
  */
 export interface InputContextConfig {
   /**
-   * Context priority. Higher values take precedence over lower values.
+   * While the context is active, it takes each input that it binds from those of a lower priority.
    * Typically: gameplay = 0, in-vehicle = 1, menu = 10, cutscene = 20.
    */
   priority: number;
@@ -81,7 +80,7 @@ export interface InputContextConfig {
  * })
  *
  * export const MenuContext = defineInputContext('menu', {
- *   priority: 10,  // overrides gameplay
+ *   priority: 10,  // takes its keys from gameplay
  *   bindings: [
  *     bind(Confirm, Keys.Enter),
  *     bind(Back, Keys.Escape),

@@ -35,7 +35,10 @@ function pending<K extends string | number>(m: ButtonStateMachine<K>, key: K): L
 }
 
 /** A key or a mouse button that went down since the last frame. */
-function pendingPress(source: BindingSource, { keyboard, mouse }: DeviceSet): Lock | undefined {
+export function pendingPress(
+  source: BindingSource,
+  { keyboard, mouse }: DeviceSet,
+): Lock | undefined {
   if (isMouseButton(source)) return pending(mouse.buttons, mouseButtonIndex(source));
   return typeof source === "string" ? pending(keyboard.machine, source) : undefined;
 }

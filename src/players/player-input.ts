@@ -16,7 +16,6 @@ import {
   chordHeld,
   isPulse,
   pressedAndReleased,
-  resolveSource,
   type DeviceSet,
   type DeviceAssignment,
   type DeviceType,
@@ -25,6 +24,7 @@ import type { BindingImportIssue, BindingsSnapshot } from "./bindings-snapshot.j
 import { endHeldLocks, openAtRest, readContexts } from "./held-lock.js";
 import { endLocks, lockChosen, type RebindLocks } from "./rebind-lock.js";
 import { activateOwned, forgetOwners, opensWithScene, type ContextOwners } from "./scene-input.js";
+import { endsTaken, readSource, updateTaken, type Taken } from "./taken.js";
 
 // Build flags set by `gwen:features`. No define (tests, a plain bundler) means on.
 const SCENES = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;
@@ -113,8 +113,8 @@ export class PlayerInput {
   /** @internal */
   readonly _devices: DeviceSet;
 
-  /** Per-BindingEntry processor pipelines (GC-friendly: entries removed on rebind). */
-  private readonly _processorPipelines = new WeakMap<BindingEntry, ProcessorPipeline>();
+  /** @internal Per-BindingEntry processor pipelines (GC-friendly: entries removed on rebind). */
+  readonly _processorPipelines = new WeakMap<BindingEntry, ProcessorPipeline>();
   /** Per-BindingEntry interaction pipelines. */
   /** @internal */
   readonly _interactionPipelines = new WeakMap<BindingEntry, InteractionPipeline>();
@@ -213,6 +213,13 @@ export class PlayerInput {
    */
   declare _entered: ReadonlySet<string> | undefined;
 
+  /**
+   * What the contexts take from those below. `undefined` with one priority. Written by `taken.ts`.
+   * Declared only, like `_locked`.
+   * @internal
+   */
+  declare _taken: Taken | undefined;
+
   constructor(
     index: number,
     context: InputContext,
@@ -254,8 +261,9 @@ export class PlayerInput {
       const open = readContexts(this).includes(name);
       if (SCENES) activateOwned(this, name);
       else this._context.activate(name);
-      if (!open && readContexts(this).includes(name))
-        openAtRest(this, name, SCENES ? opensWithScene(this) : false);
+      const keep = SCENES ? opensWithScene(this) : false;
+      if (!open && readContexts(this).includes(name)) openAtRest(this, name, keep);
+      updateTaken(this, keep);
       this._onHookContextActivated?.(name, this._context.getPriorityOf(name) ?? 0);
     } catch (err) {
       this._log?.warn(`[@gwenjs/input] player ${this.index}: cannot activate context "${name}"`, {
@@ -277,8 +285,15 @@ export class PlayerInput {
    * ```
    */
   deactivateContext(name: string): void {
-    if (SCENES) forgetOwners(this, name);
+    this._close(name, false);
+  }
+
+  /** @internal `keep`: what is down is a press of the contexts below (`updateTaken`). */
+  _close(name: string, keep: boolean): void {
+    // First: a context that is suspended must not be read again while it closes.
     this._context.deactivate(name);
+    if (SCENES) forgetOwners(this, name);
+    updateTaken(this, keep);
     this._onHookContextDeactivated?.(name);
   }
 
@@ -392,9 +407,9 @@ export class PlayerInput {
       if (ref.type === "button") {
         this._evaluateButtonBindings(ref, bindings, dt, slot);
       } else if (ref.type === "axis1d") {
-        this._evaluateAxis1DBindings(ref, bindings, slot);
+        this._evaluateAxis1DBindings(ref, bindings);
       } else {
-        this._evaluateAxis2DBindings(ref, bindings, slot);
+        this._evaluateAxis2DBindings(ref, bindings);
       }
     };
 
@@ -798,8 +813,8 @@ export class PlayerInput {
       const pp = this._getOrCreatePP(entry);
       const ip = this._getOrCreateIP(entry);
 
-      const rawValue = resolveSource(entry.source, this._devices, slot);
-      const processed = pp.process(rawValue, entry.processors);
+      const rawValue = readSource(this, entry);
+      const processed = rawValue === undefined ? false : pp.process(rawValue, entry.processors);
 
       let rawPressed: boolean;
       if (typeof processed === "boolean") rawPressed = processed;
@@ -807,7 +822,7 @@ export class PlayerInput {
       else rawPressed = Math.sqrt(processed.x ** 2 + processed.y ** 2) > 0;
 
       // The key went down and up between two frames: the binding reads both edges in this frame.
-      let both = pressedAndReleased(entry.source, this._devices);
+      let both = rawValue !== undefined && pressedAndReleased(entry.source, this._devices);
 
       // AllOf: all specified keys must be held simultaneously
       for (const interaction of entry.interactions) {
@@ -817,6 +832,8 @@ export class PlayerInput {
           break;
         }
       }
+
+      const ends = endsTaken(this, entry, rawPressed);
 
       // Chosen by a press that is still down.
       if (this._chosen.has(entry)) rawPressed = both = false;
@@ -844,6 +861,11 @@ export class PlayerInput {
         };
       } else {
         result = ip.evaluate(rawPressed, dt, getState);
+      }
+      if (ends && result.isJustTriggered) {
+        // A `Tap` or a `Release` that ends because a context took its key starts nothing.
+        ip.rest();
+        result = { ...ip.evaluate(false, 0), isJustReleased: result.isJustReleased };
       }
 
       if (both) tapResult ??= result;
@@ -880,17 +902,14 @@ export class PlayerInput {
     }
   }
 
-  private _evaluateAxis1DBindings(
-    ref: ActionRef<ActionType>,
-    bindings: BindingEntry[],
-    slot: number,
-  ): void {
+  private _evaluateAxis1DBindings(ref: ActionRef<ActionType>, bindings: BindingEntry[]): void {
     RAW.start();
     PROCESSED.start();
     for (const entry of bindings) {
       if (this._chosen.has(entry)) continue;
       const pp = this._getOrCreatePP(entry);
-      const rawValue = resolveSource(entry.source, this._devices, slot);
+      const rawValue = readSource(this, entry);
+      if (rawValue === undefined) continue;
       const processed = pp.process(rawValue, entry.processors);
       const amount = isAmount(entry.source);
 
@@ -901,17 +920,14 @@ export class PlayerInput {
     this._axis1dStates.set(ref.id, { value: PROCESSED.number(), rawValue: RAW.number() });
   }
 
-  private _evaluateAxis2DBindings(
-    ref: ActionRef<ActionType>,
-    bindings: BindingEntry[],
-    slot: number,
-  ): void {
+  private _evaluateAxis2DBindings(ref: ActionRef<ActionType>, bindings: BindingEntry[]): void {
     RAW.start();
     PROCESSED.start();
     for (const entry of bindings) {
       if (this._chosen.has(entry)) continue;
       const pp = this._getOrCreatePP(entry);
-      const rawValue = resolveSource(entry.source, this._devices, slot);
+      const rawValue = readSource(this, entry);
+      if (rawValue === undefined) continue;
       const processed = pp.process(rawValue, entry.processors);
       const amount = isAmount(entry.source);
 
@@ -923,6 +939,7 @@ export class PlayerInput {
   }
 
   private _notifyBindingsChanged(actionName?: string, bindingIndex?: number): void {
+    updateTaken(this, false);
     this._onBindingsChanged?.(this.exportBindings());
     if (actionName !== undefined && bindingIndex !== undefined) {
       this._onHookBindingChanged?.(actionName, bindingIndex);

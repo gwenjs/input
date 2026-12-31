@@ -114,7 +114,7 @@ Defines a named, prioritized set of action bindings.
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `name` | `string` | Unique context name. Used with `player.activateContext(name)`. |
-| `config.priority` | `number` | Higher values take precedence. Typical: gameplay = 0, menu = 10. |
+| `config.priority` | `number` | An active context takes its inputs from those of a lower priority. Typical: gameplay = 0, menu = 10. |
 | `config.bindings` | `BindingEntry[]` | Binding entries created with `bind()`. |
 
 ```ts

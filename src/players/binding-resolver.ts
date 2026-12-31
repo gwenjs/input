@@ -4,6 +4,7 @@ import type {
   InteractionDescriptor,
   MotionGestureSource,
 } from "../contexts/binding.js";
+import { isComposite } from "../contexts/inputs.js";
 import { InputDeviceDisabledError } from "../errors.js";
 import { isMouseButton, mouseButtonIndex } from "../contexts/mouse-sources.js";
 import type { KeyboardDevice } from "../devices/keyboard.js";
@@ -87,11 +88,6 @@ function tellCut(source: MotionGestureSource, feature: "gyro" | "motion"): void 
   told.add(source);
   console.warn(new InputDeviceDisabledError(feature, "MotionGesture").message);
 }
-
-/** A composite in a composite is never "down". Not read: from JavaScript, it can hold itself. */
-const isComposite = (source: BindingSource): boolean =>
-  typeof source === "object" &&
-  (source?._type === "composite1d" || source?._type === "composite2d");
 
 /** One key or button of a composite: 1 when it is down. */
 const part = (source: BindingSource, devices: DeviceSet, slot: number): number =>

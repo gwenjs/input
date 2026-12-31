@@ -24,7 +24,7 @@ export const GameplayContext = defineInputContext('gameplay', {
 })
 
 export const MenuContext = defineInputContext('menu', {
-  priority: 10,  // higher priority — overrides gameplay
+  priority: 10,  // takes its keys from gameplay
   bindings: [
     bind(Confirm, Keys.Enter),
     bind(Back, Keys.Escape),
@@ -36,7 +36,7 @@ export const MenuContext = defineInputContext('menu', {
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `priority` | `number` | Higher values take precedence. Typical: gameplay = 0, in-vehicle = 1, menu = 10, cutscene = 20. |
+| `priority` | `number` | An active context takes its inputs from those of a lower priority. Typical: gameplay = 0, in-vehicle = 1, menu = 10, cutscene = 20. |
 | `bindings` | `BindingEntry[]` | All bindings for this context, created with `bind()`. |
 
 ## Activating and deactivating contexts
@@ -65,19 +65,27 @@ The key that opens or closes a menu acts once. The player can hold it: it does n
 
 A context that a scene opens as it starts follows `lockHeldOnSceneChange`: with `false`, a held key is a press for it, unless it already waits for its release. A key that was down when the context closed, and is down when it opens, goes on: `isPressed`, with no new `isJustTriggered`. See [Buttons held across a scene change](./actions.md#buttons-held-across-a-scene-change). A context opened by hand always asks for the release.
 
-## Context priority stacking
+## Context priority
 
-Multiple contexts can be active simultaneously. When the same action is bound in multiple active contexts, the context with the highest `priority` wins. On ties, the most recently activated context wins.
+Several contexts can be active at the same time. An active context **takes** each input that it binds from the active contexts of a lower `priority`: they read it at rest, not pressed or 0. All the other inputs still reach them.
 
 ```
-Active contexts:        gameplay (0)   vehicle (1)   menu (10)
-                        ──────────────────────────────────────
-Evaluated first: ────────────────────────────────▶  menu (10)
-If not consumed: ───────────────────────▶  vehicle (1)
-Fallback: ──────────────▶  gameplay (0)
+Key:                 Enter    Escape    W A S D    Space
+                     ─────────────────────────────────────
+dialog (20)          takes
+menu (10)            rest     takes
+gameplay (0)         rest     rest      reads      reads
 ```
 
-This means a menu context can override gameplay inputs without you needing to deactivate the gameplay context. When the menu is dismissed, deactivate the menu context and gameplay bindings are automatically restored.
+- An input is a key, a button, one axis of a stick or a gesture. If the menu binds W, `Move` keeps A, S, D and the arrows. If it binds `GamepadStick.LeftX`, the game still reads Y.
+- Two contexts of the same priority both answer, and so do two actions of one context.
+- One action with a key in two contexts answers to both keys.
+- A binding with `AllOf` or `ChordedWith` takes nothing: with Ctrl+S in the menu, S still reaches the game.
+- The keys chosen with `rebind()` count, not those that they replace.
+- The action that loses a held key ends as if the player let it go, but a `Tap` or a `Release` does not start. When the menu closes, the key counts again once it is released, or at once when a scene closes the menu with `lockHeldOnSceneChange: false`. What a `Toggle` turned on stays on.
+- A context that is covered by a modal or asleep takes nothing. Raw reads (`usePointer()`, `useKeyboard()`) always see every input.
+
+A menu that must stop the whole game also turns the gameplay context off, with `deactivateContext()`, or opens as a modal scene.
 
 ## Registering contexts
 
@@ -105,13 +113,13 @@ export default defineConfig({
 
 `defaultActiveContexts` lists which contexts are active from frame 1. If omitted, every declared context is active. A name that is not in `contexts` is a TypeScript error, and the config load fails on `defaultActiveContexts.<i>`.
 
-Write it as soon as you have more than one context. Without it, the gameplay context stays active behind an open menu or dialogue, and the hero still moves.
+Write it as soon as you have more than one context. Without it, a menu of a higher priority takes its keys from the game from the first frame, with no menu on the screen.
 
 The config load checks the types of the other options too: the numbers of `gyro` and `devOverlay`, the corner of `devOverlay`, and the virtual controls of `touch`. The error gives the place and what it takes: `"modules.0.gyro.smoothing" expected a number, received string`. All the mistakes are in one error. `InputPlugin()` in code gives the same error in development, for `"gyro.smoothing"`. A production build checks the players, the clock, the contexts and the bindings only.
 
 ### Contexts of a package
 
-A package exports its contexts under its own names. Spread them beside yours: both are registered, and the actions of both answer.
+A package exports its contexts under its own names. Spread them beside yours: both are registered.
 
 ```ts
 import { controls } from 'my-kit' // { platformer: PlatformerContext }

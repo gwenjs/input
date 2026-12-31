@@ -71,7 +71,8 @@ function valueOf(
     return resolveSource({ _type: source._type, ...keys }, player._devices, slot);
   }
   const value = resolveSource(source, player._devices, slot);
-  const [x = "", y = ""] = inputsOf(source);
+  // A mouse move is one input with two values.
+  const [x = "", y = x] = inputsOf(source);
   if (typeof value !== "object") return reads(x) && value;
   return { x: reads(x) ? value.x : 0, y: reads(y) ? value.y : 0 };
 }
@@ -117,11 +118,14 @@ export function updateTaken(player: PlayerInput, keep: boolean): void {
     const back = inputs.filter((input) => !after?.get(entry)?.inputs.includes(input));
     // Another input of the source holds the action: it goes on.
     if (isDown(readSource(player, entry))) continue;
-    // A press that waits for a frame, or what the last frame saw.
-    if (back.some((input) => pendingPress(input, player._devices) !== undefined))
-      lockChosen(player._chosen, entry, player._devices, slot);
-    else if (isDown(valueOf(player, entry.source, (input) => back.includes(input))))
-      (player._locked ??= new Set()).add(entry);
+    // Down in the last frame, or since. One by one: two opposite keys give 0.
+    const down = (input: string): boolean =>
+      isDown(valueOf(player, entry.source, (other) => other === input)) ||
+      pendingPress(input, player._devices) !== undefined;
+    if (!back.some(down)) continue;
+    // Keys and buttons, then a source with a value.
+    lockChosen(player._chosen, entry, player._devices, slot);
+    (player._locked ??= new Set()).add(entry);
   }
   player._taken = after;
 }

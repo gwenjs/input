@@ -76,7 +76,7 @@ export interface RemappableAction {
     context: string;
     /** The raw input source (current effective source, override or default). */
     source: BindingSource;
-    /** Human-readable label for the source, e.g. `"Left Shift"`, `"South (Gamepad)"`. */
+    /** The name to show, e.g. `"Left Shift"`. A key can change its name after the start: read it again. */
     displayName: string;
     /** `true` if the user has overridden this binding from its default. */
     isOverridden: boolean;
@@ -711,7 +711,7 @@ export class PlayerInput {
    * Returns all actions registered across the player's contexts, active or not, with their
    * current binding sources and display names.
    *
-   * Use this to populate a settings or accessibility remapping UI.
+   * Call it each time the menu opens: the browser tells the letters of the keys after the start.
    *
    * @returns An array of remappable actions in registration order.
    */
@@ -736,7 +736,7 @@ export class PlayerInput {
               index,
               context,
               source,
-              displayName: sourceName(source),
+              displayName: sourceName(source, this._devices.keyboard.letters),
               isOverridden: overrides?.has(index) ?? false,
             };
           }),

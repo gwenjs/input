@@ -16,6 +16,7 @@
 
 import type { InputDevice } from "./index.js";
 import { ButtonStateMachine } from "./button-state-machine.js";
+import { KeyLetters } from "./key-letters.js";
 
 export type KeyState = "idle" | "justPressed" | "held" | "justReleased";
 
@@ -30,6 +31,8 @@ function hasCode(e: Event): e is KeyboardEvent {
 export class KeyboardDevice implements InputDevice {
   /** @internal */
   readonly machine = new ButtonStateMachine<string>();
+  /** @internal */
+  readonly letters = new KeyLetters();
 
   private onKeyDown = (e: Event): void => {
     if (!hasCode(e)) return;
@@ -48,6 +51,7 @@ export class KeyboardDevice implements InputDevice {
 
   /** Attach `keydown`, `keyup` listeners to `target` and `blur` on `window`. */
   attach(target: EventTarget): void {
+    void this.letters.ask();
     target.addEventListener("keydown", this.onKeyDown);
     target.addEventListener("keyup", this.onKeyUp);
     if (typeof window !== "undefined") {

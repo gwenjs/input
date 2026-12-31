@@ -202,7 +202,20 @@ for (const { name, bindings } of p2.getRemappableActions())
 | `GyroAxis.RotationRate`, `MotionGesture.Shake()` | `Gyro Rotation Rate`, `Shake` |
 | `Composite2D({ up: Keys.W, down: Keys.S, left: Keys.A, right: Keys.D })` | `W / S / A / D` |
 
-Les noms sont en anglais. Le nom d'une touche est celui qu'elle porte sur un clavier américain. Un code est une place sur le clavier : sur un clavier français AZERTY, `Keys.W` affiche `W`, alors que la touche porte `Z`. Une touche qui n'est pas dans `Keys` affiche son code.
+Les noms sont en anglais. Les touches de ce tableau portent leur nom d'un clavier américain. Un code est une place sur le clavier, et ce qu'il y a à cette place dépend du clavier du joueur. Avec la disposition française AZERTY :
+
+| Navigateur | `Keys.W` | `Keys.Semicolon` | `Keys.M` | `Keys.Digit1` |
+|------------|-----|-----|-----|-----|
+| Chrome, Edge, Opera | `Z` | `M` | `,` | `1` |
+| Firefox, Safari | `W` | `;` | `M` | `1` |
+
+- Chrome, Edge et Opera donnent le caractère que la touche écrit sans Maj : une lettre, affichée en majuscule, ou un signe. `ß` reste tel quel, car JavaScript en fait `SS`.
+- Un chiffre reste un chiffre. Sur ce clavier, la touche 1 écrit `&` sans Maj, mais un joueur dit « la touche 1 ».
+- La disposition est celle du système, pas ce qui est imprimé sur les touches. Pour une disposition qui n'écrit aucune lettre latine, comme le russe, le navigateur donne les lettres d'une autre disposition du système qui en écrit, s'il y en a une.
+- Le navigateur demande une page HTTPS ou `localhost`. Pour un jeu dans une iframe d'un autre site, ce site doit écrire `<iframe allow="keyboard-map">`. Sinon, les noms sont ceux d'un clavier américain.
+- Le navigateur répond juste après le démarrage du plugin. Un menu ouvert avant la réponse affiche les noms d'un clavier américain. Appelez `getRemappableActions()` à chaque ouverture du menu : ne gardez pas les noms.
+- La disposition est lue une seule fois. Un joueur qui la change pendant le jeu voit les nouveaux noms après un rechargement.
+- Une touche qui n'est pas dans `Keys` affiche son code quand le navigateur n'en dit rien.
 
 ## Persister les bindings
 

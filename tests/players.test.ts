@@ -10,12 +10,16 @@ import { GyroDevice } from "../src/devices/gyro.js";
 import { InputRecorder } from "../src/recording/recorder.js";
 import { InputPlayback } from "../src/recording/playback.js";
 import { defineAction } from "../src/actions/define-action.js";
+import { InputDebugAPIImpl } from "../src/debug/debug-api.js";
 import { bind } from "../src/contexts/binding.js";
 import { defineInputContext } from "../src/contexts/define-input-context.js";
 import { resolveSource } from "../src/players/binding-resolver.js";
 import { AllOf } from "../src/interactions/all-of.js";
 import { Press } from "../src/interactions/press.js";
 import type { BindingSource, CompositeSource, Composite1DSource } from "../src/contexts/binding.js";
+import type { DeviceSet } from "../src/players/binding-resolver.js";
+import { VirtualControlsOverlay } from "../src/virtual/virtual-controls-overlay.js";
+import { makePad, southDown } from "./fixtures/pad.js";
 
 function makeDevices() {
   return {
@@ -161,7 +165,7 @@ describe("PlayerInput", () => {
     const state = player.action(action);
     expect(state.type).toBe("axis1d");
     // Boolean true → summed as 1
-    expect((state as any).value).toBe(1);
+    expect(state.value).toBe(1);
 
     devices.keyboard.detach(window);
   });
@@ -340,23 +344,8 @@ describe("PlayerInput", () => {
     const context = new InputContext();
     const player = new PlayerInput(0, context, devices, { type: "gamepad", slot: 0 });
 
-    const mockGamepad = {
-      connected: true,
-      buttons: [
-        { pressed: true, value: 1, touched: true },
-        ...Array(16).fill({ pressed: false, value: 0, touched: false }),
-      ],
-      axes: [0, 0, 0, 0],
-      index: 0,
-      id: "Mock",
-      mapping: "standard" as GamepadMappingType,
-      timestamp: 0,
-      hapticActuators: [],
-      vibrationActuator: null,
-    };
-
     Object.defineProperty(navigator, "getGamepads", {
-      value: () => [mockGamepad, null, null, null],
+      value: southDown,
       configurable: true,
       writable: true,
     });
@@ -635,6 +624,19 @@ describe("InputService", () => {
 });
 
 describe("resolveSource", () => {
+  /** What the gyroscope reads: with no smoothing, one frame gives the values of the event. */
+  const GYRO = { roll: 10, pitch: 20, yaw: 30, rate: { x: 4, y: 5 } };
+  const turnGyro = (): void => {
+    const gyro = new GyroDevice(1);
+    gyro.attach(window);
+    const turned = { alpha: GYRO.yaw, beta: GYRO.pitch, gamma: GYRO.roll };
+    window.dispatchEvent(Object.assign(new Event("deviceorientation"), turned));
+    const rotationRate = { alpha: 3, beta: GYRO.rate.x, gamma: GYRO.rate.y };
+    window.dispatchEvent(Object.assign(new Event("devicemotion"), { rotationRate }));
+    gyro.update();
+    gyro.detach(window);
+    devices.gyro = gyro;
+  };
   let devices: ReturnType<typeof makeDevices>;
 
   beforeEach(() => {
@@ -662,22 +664,7 @@ describe("resolveSource", () => {
   });
 
   it("resolves gamepad button by number", () => {
-    const mockGamepad = {
-      connected: true,
-      buttons: [
-        { pressed: true, value: 1, touched: true },
-        ...Array(16).fill({ pressed: false, value: 0, touched: false }),
-      ],
-      axes: [0, 0, 0, 0],
-      index: 0,
-      id: "Mock",
-      mapping: "standard",
-      timestamp: 0,
-      hapticActuators: [],
-      vibrationActuator: null,
-    };
-
-    vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad as any, null, null, null]);
+    vi.spyOn(navigator, "getGamepads").mockReturnValue(southDown());
     devices.gamepad.update();
 
     const result = resolveSource(0, devices, 0);
@@ -714,7 +701,7 @@ describe("resolveSource", () => {
 
     const result = resolveSource(source, devices, 0);
 
-    expect((result as { x: number; y: number }).y).toBeLessThan(0); // up is negative Y
+    expect(result).toEqual({ x: 0, y: -1 }); // up is negative Y
 
     devices.keyboard.detach(window);
   });
@@ -762,17 +749,7 @@ describe("resolveSource", () => {
 
   it("resolves gamepad:stick:left", () => {
     vi.spyOn(navigator, "getGamepads").mockReturnValue([
-      {
-        connected: true,
-        buttons: Array(17).fill({ pressed: false, value: 0, touched: false }),
-        axes: [0.5, -0.3, 0, 0],
-        index: 0,
-        id: "",
-        mapping: "standard",
-        timestamp: 0,
-        hapticActuators: [],
-        vibrationActuator: null,
-      } as any,
+      makePad(0, [0.5, -0.3, 0, 0]),
       null,
       null,
       null,
@@ -781,25 +758,14 @@ describe("resolveSource", () => {
 
     const result = resolveSource("gamepad:stick:left", devices, 0);
 
-    expect(typeof (result as any).x).toBe("number");
-    expect(typeof (result as any).y).toBe("number");
+    expect(result).toEqual({ x: 0.5, y: -0.3 });
 
     vi.restoreAllMocks();
   });
 
   it("resolves gamepad:stick:right", () => {
     vi.spyOn(navigator, "getGamepads").mockReturnValue([
-      {
-        connected: true,
-        buttons: Array(17).fill({ pressed: false, value: 0, touched: false }),
-        axes: [0, 0, 0.7, 0.2],
-        index: 0,
-        id: "",
-        mapping: "standard",
-        timestamp: 0,
-        hapticActuators: [],
-        vibrationActuator: null,
-      } as any,
+      makePad(0, [0, 0, 0.7, 0.2]),
       null,
       null,
       null,
@@ -808,24 +774,14 @@ describe("resolveSource", () => {
 
     const result = resolveSource("gamepad:stick:right", devices, 0);
 
-    expect(typeof (result as any).x).toBe("number");
+    expect(result).toEqual({ x: 0.7, y: 0.2 });
 
     vi.restoreAllMocks();
   });
 
   it("resolves gamepad:stick:left:x", () => {
     vi.spyOn(navigator, "getGamepads").mockReturnValue([
-      {
-        connected: true,
-        buttons: Array(17).fill({ pressed: false, value: 0, touched: false }),
-        axes: [0.8, 0, 0, 0],
-        index: 0,
-        id: "",
-        mapping: "standard",
-        timestamp: 0,
-        hapticActuators: [],
-        vibrationActuator: null,
-      } as any,
+      makePad(0, [0.8, 0, 0, 0]),
       null,
       null,
       null,
@@ -833,24 +789,14 @@ describe("resolveSource", () => {
     devices.gamepad.update();
 
     const result = resolveSource("gamepad:stick:left:x", devices, 0);
-    expect(typeof result).toBe("number");
+    expect(result).toBe(0.8);
 
     vi.restoreAllMocks();
   });
 
   it("resolves gamepad:stick:left:y", () => {
     vi.spyOn(navigator, "getGamepads").mockReturnValue([
-      {
-        connected: true,
-        buttons: Array(17).fill({ pressed: false, value: 0, touched: false }),
-        axes: [0, 0.5, 0, 0],
-        index: 0,
-        id: "",
-        mapping: "standard",
-        timestamp: 0,
-        hapticActuators: [],
-        vibrationActuator: null,
-      } as any,
+      makePad(0, [0, 0.5, 0, 0]),
       null,
       null,
       null,
@@ -858,24 +804,14 @@ describe("resolveSource", () => {
     devices.gamepad.update();
 
     const result = resolveSource("gamepad:stick:left:y", devices, 0);
-    expect(typeof result).toBe("number");
+    expect(result).toBe(0.5);
 
     vi.restoreAllMocks();
   });
 
   it("resolves gamepad:stick:right:x", () => {
     vi.spyOn(navigator, "getGamepads").mockReturnValue([
-      {
-        connected: true,
-        buttons: Array(17).fill({ pressed: false, value: 0, touched: false }),
-        axes: [0, 0, 0.3, 0],
-        index: 0,
-        id: "",
-        mapping: "standard",
-        timestamp: 0,
-        hapticActuators: [],
-        vibrationActuator: null,
-      } as any,
+      makePad(0, [0, 0, 0.3, 0]),
       null,
       null,
       null,
@@ -883,24 +819,14 @@ describe("resolveSource", () => {
     devices.gamepad.update();
 
     const result = resolveSource("gamepad:stick:right:x", devices, 0);
-    expect(typeof result).toBe("number");
+    expect(result).toBe(0.3);
 
     vi.restoreAllMocks();
   });
 
   it("resolves gamepad:stick:right:y", () => {
     vi.spyOn(navigator, "getGamepads").mockReturnValue([
-      {
-        connected: true,
-        buttons: Array(17).fill({ pressed: false, value: 0, touched: false }),
-        axes: [0, 0, 0, 0.4],
-        index: 0,
-        id: "",
-        mapping: "standard",
-        timestamp: 0,
-        hapticActuators: [],
-        vibrationActuator: null,
-      } as any,
+      makePad(0, [0, 0, 0, 0.4]),
       null,
       null,
       null,
@@ -908,55 +834,67 @@ describe("resolveSource", () => {
     devices.gamepad.update();
 
     const result = resolveSource("gamepad:stick:right:y", devices, 0);
-    expect(typeof result).toBe("number");
+    expect(result).toBe(0.4);
 
     vi.restoreAllMocks();
   });
 
   it("resolves gyro:roll string source", () => {
+    turnGyro();
     const result = resolveSource("gyro:roll", devices, 0);
-    expect(typeof result).toBe("number");
+    expect(result).toBe(GYRO.roll);
   });
 
   it("resolves gyro:pitch string source", () => {
+    turnGyro();
     const result = resolveSource("gyro:pitch", devices, 0);
-    expect(typeof result).toBe("number");
+    expect(result).toBe(GYRO.pitch);
   });
 
   it("resolves gyro:yaw string source", () => {
+    turnGyro();
     const result = resolveSource("gyro:yaw", devices, 0);
-    expect(typeof result).toBe("number");
+    expect(result).toBe(GYRO.yaw);
   });
 
   it("resolves gyro:rotation-rate string source", () => {
+    turnGyro();
     const result = resolveSource("gyro:rotation-rate", devices, 0);
-    expect(typeof (result as any).x).toBe("number");
-    expect(typeof (result as any).y).toBe("number");
+    expect(result).toEqual(GYRO.rate);
   });
 
   it("resolves mouse:wheel object source", () => {
+    devices.mouse.attach(window);
+    window.dispatchEvent(new WheelEvent("wheel", { deltaY: -120 }));
+    devices.mouse.update();
     const result = resolveSource({ _type: "mouse:wheel" }, devices, 0);
-    expect(typeof result).toBe("number");
+    expect(result).toBe(devices.mouse.wheel);
+    expect(result).not.toBe(0);
+    devices.mouse.detach(window);
   });
 
   it("resolves gyro:roll object source", () => {
+    turnGyro();
     const result = resolveSource({ _type: "gyro:roll" }, devices, 0);
-    expect(typeof result).toBe("number");
+    expect(result).toBe(GYRO.roll);
   });
 
   it("resolves gyro:pitch object source", () => {
+    turnGyro();
     const result = resolveSource({ _type: "gyro:pitch" }, devices, 0);
-    expect(typeof result).toBe("number");
+    expect(result).toBe(GYRO.pitch);
   });
 
   it("resolves gyro:yaw object source", () => {
+    turnGyro();
     const result = resolveSource({ _type: "gyro:yaw" }, devices, 0);
-    expect(typeof result).toBe("number");
+    expect(result).toBe(GYRO.yaw);
   });
 
   it("resolves gyro:rotation-rate object source", () => {
+    turnGyro();
     const result = resolveSource({ _type: "gyro:rotation-rate" }, devices, 0);
-    expect(typeof (result as any).x).toBe("number");
+    expect(result).toEqual(GYRO.rate);
   });
 
   it("resolves gesture:tap — inactive gesture returns false", () => {
@@ -990,7 +928,8 @@ describe("resolveSource", () => {
   });
 
   it("returns false for null/unknown source", () => {
-    const result = resolveSource(null as any, devices, 0);
+    // @ts-expect-error -- a saved binding can hold anything
+    const result = resolveSource(null, devices, 0);
     expect(result).toBe(false);
   });
 
@@ -1005,7 +944,7 @@ describe("resolveSource", () => {
       0,
     );
 
-    expect((result as { x: number; y: number }).x).toBeGreaterThan(0);
+    expect(result).toEqual({ x: 1, y: 0 });
     devices.keyboard.detach(window);
   });
 
@@ -1020,7 +959,7 @@ describe("resolveSource", () => {
       0,
     );
 
-    expect((result as { x: number; y: number }).x).toBeLessThan(0);
+    expect(result).toEqual({ x: -1, y: 0 });
     devices.keyboard.detach(window);
   });
 
@@ -1035,7 +974,7 @@ describe("resolveSource", () => {
       0,
     );
 
-    expect((result as { x: number; y: number }).y).toBeGreaterThan(0);
+    expect(result).toEqual({ x: 0, y: 1 });
     devices.keyboard.detach(window);
   });
 
@@ -1050,7 +989,7 @@ describe("resolveSource", () => {
       0,
     );
 
-    expect(result as number).toBeLessThan(0);
+    expect(result).toBe(-1);
     devices.keyboard.detach(window);
   });
 
@@ -1058,21 +997,20 @@ describe("resolveSource", () => {
     const touchDev = new TouchDevice();
     touchDev.attach(window);
 
-    const makeTouch = (id: number, x: number, y: number): Touch =>
-      ({
-        identifier: id,
-        clientX: x,
-        clientY: y,
-        pageX: x,
-        pageY: y,
-        screenX: x,
-        screenY: y,
-        radiusX: 1,
-        radiusY: 1,
-        rotationAngle: 0,
-        force: 1,
-        target: document.body,
-      }) as Touch;
+    const makeTouch = (id: number, x: number, y: number): Touch => ({
+      identifier: id,
+      clientX: x,
+      clientY: y,
+      pageX: x,
+      pageY: y,
+      screenX: x,
+      screenY: y,
+      radiusX: 1,
+      radiusY: 1,
+      rotationAngle: 0,
+      force: 1,
+      target: document.body,
+    });
 
     const t = makeTouch(0, 100, 100);
     const fireTouchEvent = (type: string, touches: Touch[]): void => {
@@ -1128,7 +1066,7 @@ describe("PlayerInput - branch coverage", () => {
 
     const state = player.action(action);
     // boolean true → 1
-    expect((state as any).value).toBeGreaterThan(0);
+    expect(state.value).toBe(1);
 
     devices.keyboard.detach(window);
   });
@@ -1214,25 +1152,7 @@ describe("PlayerInput - branch coverage", () => {
     player.activateContext("gameplay");
     player.assignDevice("gamepad", 0);
 
-    vi.spyOn(navigator, "getGamepads").mockReturnValue([
-      {
-        connected: true,
-        buttons: [
-          { pressed: true, value: 1, touched: true },
-          ...Array(16).fill({ pressed: false, value: 0, touched: false }),
-        ],
-        axes: [0, 0, 0, 0],
-        index: 0,
-        id: "",
-        mapping: "standard",
-        timestamp: 0,
-        hapticActuators: [],
-        vibrationActuator: null,
-      } as any,
-      null,
-      null,
-      null,
-    ]);
+    vi.spyOn(navigator, "getGamepads").mockReturnValue(southDown());
 
     devices.gamepad.update();
     player._updateFrame(0.016);
@@ -1316,7 +1236,7 @@ describe("PlayerInput - advanced branch coverage", () => {
 
     // Value should be 0 (object doesn't contribute to sum)
     const state = player.action(action);
-    expect((state as any).value).toBe(0);
+    expect(state.value).toBe(0);
   });
 
   it("axis1d with boolean processed after processor", () => {
@@ -1335,7 +1255,7 @@ describe("PlayerInput - advanced branch coverage", () => {
     player._updateFrame(0.016);
 
     const state = player.action(action);
-    expect((state as any).value).toBe(1); // true → 1
+    expect(state.value).toBe(1); // true → 1
 
     devices.keyboard.detach(window);
   });
@@ -1389,7 +1309,7 @@ describe("PlayerInput - uncovered branch coverage", () => {
     player._updateFrame(0.016);
 
     const state = player.action(action);
-    expect((state as any).value).toBe(0); // false → 0
+    expect(state.value).toBe(0); // false → 0
 
     devices.keyboard.detach(window);
   });
@@ -1460,17 +1380,7 @@ describe("PlayerInput - AllOf with gamepad button and _getButtonValue", () => {
 
     const south = { pressed: false, value: 0, touched: false };
     vi.spyOn(navigator, "getGamepads").mockReturnValue([
-      {
-        connected: true,
-        buttons: [south],
-        axes: [0, 0, 0, 0],
-        index: 0,
-        id: "",
-        mapping: "standard",
-        timestamp: 0,
-        hapticActuators: [],
-        vibrationActuator: null,
-      } as any,
+      { ...makePad(), buttons: [south] },
       null,
       null,
       null,
@@ -1537,7 +1447,7 @@ describe("PlayerInput - AllOf with gamepad button and _getButtonValue", () => {
 // ─── Additional InputService coverage ────────────────────────────────────────
 
 describe("InputService — extended coverage", () => {
-  function makeService(extraDevices: Record<string, unknown> = {}) {
+  function makeService(extraDevices: Partial<DeviceSet> = {}) {
     const devices = makeDevices();
     const context = new InputContext();
     const player = new PlayerInput(0, context, devices, { type: "keyboard+mouse", slot: 0 });
@@ -1553,9 +1463,9 @@ describe("InputService — extended coverage", () => {
   });
 
   it("virtualControls returns instance when configured", () => {
-    const fakeOverlay = { id: "overlay" };
-    const { service } = makeService({ virtualControls: fakeOverlay });
-    expect(service.virtualControls).toBe(fakeOverlay);
+    const overlay = new VirtualControlsOverlay();
+    const { service } = makeService({ virtualControls: overlay });
+    expect(service.virtualControls).toBe(overlay);
   });
 
   it("debug getter returns null by default", () => {
@@ -1564,10 +1474,10 @@ describe("InputService — extended coverage", () => {
   });
 
   it("debug getter returns assigned value", () => {
-    const { service } = makeService();
-    const fakeDebug = { kind: "debug" };
-    service._debug = fakeDebug as any;
-    expect(service.debug).toBe(fakeDebug);
+    const { service, player, devices } = makeService();
+    const debug = new InputDebugAPIImpl([player], devices, service);
+    service._debug = debug;
+    expect(service.debug).toBe(debug);
   });
 
   it("getAccessibilityProfiles returns empty array when none registered", () => {
@@ -1749,10 +1659,10 @@ describe("PlayerInput — logger and error paths", () => {
 // ─── PlayerInput — _getSourceDisplayName via getRemappableActions ─────────────
 
 describe("PlayerInput — getRemappableActions display names", () => {
-  function makePlayerWithAction(source: unknown) {
+  function makePlayerWithAction(source: BindingSource) {
     const { player, context } = makePlayer();
     const action = defineAction("test", { type: "button" });
-    const binding = bind(action, source as any);
+    const binding = bind(action, source);
     const def = defineInputContext("ctx", { priority: 0, bindings: [binding] });
     context.register(def);
     player.activateContext("ctx");
@@ -1866,6 +1776,7 @@ describe("PlayerInput — getRemappableActions display names", () => {
   });
 
   it("gyro:rotationRate source returns 'Gyro Rotation Rate'", () => {
+    // @ts-expect-error -- a wrong name: the type says `gyro:rotation-rate`, see #114
     const player = makePlayerWithAction({ _type: "gyro:rotationRate" });
     const [action] = player.getRemappableActions();
     expect(action.bindings[0].displayName).toBe("Gyro Rotation Rate");
@@ -1884,13 +1795,15 @@ describe("PlayerInput — getRemappableActions display names", () => {
   });
 
   it("unknown _type object returns the _type string", () => {
+    // @ts-expect-error -- a saved binding can hold anything
     const player = makePlayerWithAction({ _type: "custom:thing" });
     const [action] = player.getRemappableActions();
     expect(action.bindings[0].displayName).toBe("custom:thing");
   });
 
   it("object without _type returns String(source) fallback", () => {
-    const player = makePlayerWithAction({ someOtherProp: 42 } as any);
+    // @ts-expect-error -- a saved binding can hold anything
+    const player = makePlayerWithAction({ someOtherProp: 42 });
     const [action] = player.getRemappableActions();
     expect(action.bindings[0].displayName).toBe("[object Object]");
   });
@@ -1925,19 +1838,22 @@ describe("PlayerInput.importBindings — snapshot validation", () => {
 
   it("silently ignores and warns when snapshot is null", () => {
     const { player, log } = makeValidatedPlayer();
-    player.importBindings(null as any);
+    // @ts-expect-error -- the game reads it from a file
+    player.importBindings(null);
     expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("invalid snapshot"));
   });
 
   it("silently ignores and warns when version is wrong", () => {
     const { player, log } = makeValidatedPlayer();
-    player.importBindings({ version: 3, player: 0, overrides: [] } as any);
+    // @ts-expect-error -- the game reads it from a file
+    player.importBindings({ version: 3, player: 0, overrides: [] });
     expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("invalid snapshot"));
   });
 
   it("silently ignores and warns when overrides is not an array", () => {
     const { player, log } = makeValidatedPlayer();
-    player.importBindings({ version: 2, player: 0, overrides: "bad" } as any);
+    // @ts-expect-error -- the game reads it from a file
+    player.importBindings({ version: 2, player: 0, overrides: "bad" });
     expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("invalid snapshot"));
   });
 
@@ -1946,7 +1862,8 @@ describe("PlayerInput.importBindings — snapshot validation", () => {
     player.importBindings({
       version: 2,
       player: 0,
-      overrides: [{ actionId: 123, context: "game", bindingIndex: 0, newBinding: "Space" }] as any,
+      // @ts-expect-error -- the game reads it from a file
+      overrides: [{ actionId: 123, context: "game", bindingIndex: 0, newBinding: "Space" }],
     });
     expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("malformed override"));
   });
@@ -1956,7 +1873,8 @@ describe("PlayerInput.importBindings — snapshot validation", () => {
     player.importBindings({
       version: 2,
       player: 0,
-      overrides: [{ actionId: "Jump", context: "game", bindingIndex: 0, newBinding: null }] as any,
+      // @ts-expect-error -- the game reads it from a file
+      overrides: [{ actionId: "Jump", context: "game", bindingIndex: 0, newBinding: null }],
     });
     expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("malformed override"));
   });

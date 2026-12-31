@@ -3,6 +3,7 @@ import { KeyboardDevice } from "../src/devices/keyboard.js";
 import { MouseDevice } from "../src/devices/mouse.js";
 import { GamepadDevice } from "../src/devices/gamepad.js";
 import { GyroDevice } from "../src/devices/gyro.js";
+import { makePad, type TestPad } from "./fixtures/pad.js";
 
 describe("KeyboardDevice", () => {
   let keyboard: KeyboardDevice;
@@ -405,29 +406,6 @@ describe("MouseDevice", () => {
     expect(mouse.getButtonState(0)).toBe("idle");
   });
 });
-
-/** A gamepad that the test moves. */
-interface TestPad extends Gamepad {
-  readonly buttons: GamepadButton[];
-  axes: number[];
-}
-
-/** A connected gamepad at rest, with 17 buttons and 4 axes. */
-function makePad(index: number): TestPad {
-  return {
-    connected: true,
-    buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0, touched: false })),
-    axes: [0, 0, 0, 0],
-    index,
-    id: "Mock Gamepad",
-    mapping: "standard",
-    timestamp: 0,
-    vibrationActuator: {
-      playEffect: async () => "complete",
-      reset: async () => "complete",
-    },
-  };
-}
 
 describe("GamepadDevice", () => {
   let gamepad: GamepadDevice;

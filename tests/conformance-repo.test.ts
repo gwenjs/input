@@ -56,7 +56,7 @@ describe("the gates read the whole tests folder", () => {
   it("lint, format and format:check name the folder, and no file", () => {
     const { lint, format, "format:check": check } = manifest.scripts;
     expect([lint, format, check]).toEqual([
-      "oxlint src tests fixtures",
+      "oxlint --config oxlint.json src tests fixtures scripts",
       "oxfmt src tests fixtures",
       "oxfmt --check src tests fixtures",
     ]);

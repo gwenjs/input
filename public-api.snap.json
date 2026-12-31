@@ -110,6 +110,7 @@
       "InputRecordingFrame",
       "InputRecordingState",
       "InputSchemaResult",
+      "InputServiceKey",
       "InteractionDescriptor",
       "InteractionResult",
       "KeyCode",

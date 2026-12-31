@@ -86,6 +86,15 @@ export const { actions, context } = defineInputSchema("platformer", {
     expect(written).toContain('InputContextDef<"platformer">');
   });
 
+  it("#65 A4 a kit that exports InputPlugin({...}) writes its declarations, with no TS2883", () => {
+    const { tsc, written } = declarations(`import { InputPlugin } from "@gwenjs/input";
+
+export const plugin = InputPlugin({ players: 1 });
+`);
+    expect(tsc).toEqual({ code: 0, text: "" });
+    expect(written).toContain("InputServiceKey");
+  });
+
   it("InputModuleConfig is imported from @gwenjs/input/module", () => {
     const { tsc } =
       declarations(`import input, { type InputModuleConfig } from "@gwenjs/input/module";

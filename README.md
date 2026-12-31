@@ -304,6 +304,7 @@ Exports of the package root, and of `@gwenjs/input/module` where a row says so, 
 | `PlayerInput` | One player: context stack, device assignment, action evaluation, rebinding, binding snapshots |
 | `InputRecorder`, `InputPlayback` | Capture a delta-encoded recording, and replay it over the live input |
 | `InputPluginConfig` | Options accepted by `InputPlugin()`, all optional |
+| `InputServiceKey` | The names of the services `InputPlugin()` provides: `"input"` and `"player:0"` to `"player:3"`. TypeScript writes it in the declarations of a kit that exports its input plugin |
 | `InputModuleConfig` | Options accepted by `input()` in `gwen.config.ts`, from `@gwenjs/input/module` |
 | `PointerState` | Value returned by `usePointer()`: mouse or touch, whichever is active |
 

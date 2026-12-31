@@ -73,19 +73,21 @@ bind(Fire, Keys.F,          { interactions: [Repeat({ interval: 0.1 })] })
 | Champ | Type | Description |
 |-------|------|-------------|
 | `processors` | `ProcessorDescriptor[]` | Transformateurs de valeur appliqués dans l'ordre avant l'écriture de l'état de l'action. |
-| `interactions` | `InteractionDescriptor[]` | Conditionnent la sémantique de déclenchement. Une seule interaction peut être active par binding à la fois. |
+| `interactions` | `InteractionDescriptor[]` | Disent quand l'action se déclenche. S'il y en a plusieurs, une seule qui se déclenche suffit. `AllOf` et `ChordedWith` sont des conditions : les autres les attendent. |
 
 ### Processeurs intégrés
 
 | Processeur | Description |
 |------------|-------------|
-| `DeadZone(threshold)` | Retourne 0 quand `|value| ≤ threshold`. Défaut : `0.15`. |
+| `DeadZone(threshold)` | Retourne 0 quand la valeur absolue, ou la longueur du vecteur 2D, est sous `threshold`. |
 | `Scale(factor)` | Multiplie la valeur par `factor`. |
-| `Invert()` | Inverse la valeur. |
+| `Invert()` | Inverse la valeur, sur les deux axes d'une valeur 2D. |
+| `InvertX()` | Inverse `x` d'une valeur 2D. |
+| `InvertY()` | Inverse `y` d'une valeur 2D. |
 | `Clamp(min, max)` | Plafonne à `[min, max]`. |
 | `Normalize()` | Ramène la magnitude à `[0, 1]` pour les vecteurs 2D. |
 | `Smooth(factor)` | Interpole linéairement vers la cible chaque frame. `factor` dans `[0, 1]`. |
-| `Swizzle(x, y)` | Réordonne ou inverse les axes d'une valeur 2D. |
+| `SwizzleXY()` | Échange `x` et `y` d'une valeur 2D. |
 
 ### Interactions intégrées
 
@@ -93,12 +95,13 @@ bind(Fire, Keys.F,          { interactions: [Repeat({ interval: 0.1 })] })
 |-------------|-------------|
 | `Hold({ holdTime })` | Se déclenche uniquement après que la source soit maintenue `holdTime` secondes. |
 | `Tap({ maxDuration })` | Se déclenche uniquement sur les appuis rapides (relâché dans `maxDuration` secondes). |
-| `DoubleTap({ maxGap })` | Se déclenche sur deux appuis rapides consécutifs dans `maxGap`. |
+| `DoubleTap({ maxGap })` | Se déclenche sur deux appuis rapides consécutifs en moins de `maxGap` secondes. |
 | `Toggle()` | Alterne `isPressed` entre `true` et `false` à chaque appui. |
-| `Repeat({ interval })` | Se redéclenche toutes les `interval` secondes tant que maintenu. |
+| `Repeat({ interval, delay })` | Se déclenche à l'appui, puis toutes les `interval` secondes tant que maintenu. La première répétition vient `delay` + `interval` secondes après l'appui ; `delay` vaut `interval` par défaut. |
 | `Press()` | Défaut : se déclenche à l'appui (isJustTriggered sur front montant). |
 | `Release()` | Se déclenche au relâchement plutôt qu'à l'appui. |
 | `ChordedWith(action, condition)` | Se déclenche uniquement pendant que `action` est enfoncée (`"isPressed"`), ou à la frame où elle se déclenche (`"isJustTriggered"`). |
+| `AllOf(...keys)` | Se déclenche uniquement pendant que toutes ces touches et tous ces boutons de souris sont enfoncés. |
 
 ## defineInputContext
 

@@ -91,6 +91,8 @@ bind(Sprint, Keys.ShiftLeft, { interactions: [Hold({ holdTime: 0.1 })] })
 
 Une touche du clavier est un `KeyboardEvent.code`, pas la lettre : `Keys.Q` vaut `'KeyQ'`. Un build de développement refuse `bind(Left, 'Q')` et dit d'écrire `KeyQ`. C'est pareil pour `Composite`, `Composite2D` et `AllOf`. Un code absent de `Keys` marche aussi, comme `'IntlBackslash'`. Un mot que GWEN ne connaît pas passe donc sans message : vérifiez l'orthographe de `'Jumpp'`, ou écrivez `Keys.…`.
 
+Créez une source avec sa fonction : elle voit une faute dans le nom d'une option. `TouchGesture.Tap({ finger: 2 })` est une erreur de type, car l'option est `fingers`. Dans `bind()`, un objet écrit à la main peut cacher une telle faute.
+
 Un nombre seul est toujours un bouton de manette : `bind(Attack, 0)` répond à `GamepadButtons.South`, jamais à un clic. Pour la souris, écrivez `bind(Attack, MouseButton.Left)`.
 
 Une action `axis1d` prend une source d'un axe, ou un bouton (0 ou 1). Une action `axis2d` prend une source de deux axes. Une autre source est une erreur de type, dans `bind()` et dans `defineInputSchema()`. Le chargement de `gwen.config.ts` et un build de développement la refusent aussi, avec l'action, la source et ce qu'il faut lier :

@@ -340,10 +340,9 @@ describe("Repeat interaction", () => {
   it("repeats after initial delay", () => {
     const pipeline = new InteractionPipeline([Repeat({ interval: 100, delay: 200 })]);
 
-    pipeline.evaluate(true, 16); // first trigger, delayRemaining=200
-    pipeline.evaluate(true, 16); // delay running: 200-16=184
-    pipeline.evaluate(true, 200); // delay expires: 184-200=-16; intervalRemaining=84
-    const result = pipeline.evaluate(true, 100); // interval: 84-100=-16 <= 0 → trigger
+    pipeline.evaluate(true, 16); // the press
+    expect(pipeline.evaluate(true, 96).isJustTriggered).toBe(false);
+    const result = pipeline.evaluate(true, 104); // 200 since the press
 
     expect(result.isJustTriggered).toBe(true);
   });
@@ -372,9 +371,8 @@ describe("Repeat interaction", () => {
   it("uses interval as default delay", () => {
     const pipeline = new InteractionPipeline([Repeat({ interval: 100 })]);
 
-    pipeline.evaluate(true, 16); // first trigger, delay=100
-    pipeline.evaluate(true, 100); // delay expires: 100-100=0, intervalRemaining=100
-    const result = pipeline.evaluate(true, 100); // interval: 100-100=0 <= 0 → trigger
+    pipeline.evaluate(true, 16); // the press
+    const result = pipeline.evaluate(true, 100);
 
     expect(result.isJustTriggered).toBe(true);
   });

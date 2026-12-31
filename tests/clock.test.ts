@@ -43,8 +43,8 @@ const menu = defineInputContext("menu", {
     bind(Charge, Keys.Space),
   ],
 });
-/** Frames from the press to the 8th Repeat fire: 1 + 16 + 7 × 8. */
-const EIGHT_FIRES = 73;
+/** Frames from the press to the 8th Repeat fire: 1 + 16 + 6 × 8. */
+const EIGHT_FIRES = 65;
 
 const opened: RealEngineHandle[] = [];
 const plain: Engine[] = [];

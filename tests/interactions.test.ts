@@ -501,12 +501,12 @@ describe("Tap interaction — pendingRelease branch", () => {
     const pipeline = new InteractionPipeline([Tap({ maxDuration: 500 })]);
 
     // Press and release quickly → isJustTriggered on release frame
-    const frameTrigger = pipeline.evaluate(true, 16);   // press
-    expect(frameTrigger.isJustTriggered).toBe(false);   // not yet
+    const frameTrigger = pipeline.evaluate(true, 16); // press
+    expect(frameTrigger.isJustTriggered).toBe(false); // not yet
 
-    const frameRelease = pipeline.evaluate(false, 16);  // release → triggers
+    const frameRelease = pipeline.evaluate(false, 16); // release → triggers
     expect(frameRelease.isJustTriggered).toBe(true);
-    expect(frameRelease.isJustReleased).toBe(false);    // pendingRelease set
+    expect(frameRelease.isJustReleased).toBe(false); // pendingRelease set
 
     // Next frame: pendingRelease fires isJustReleased
     const frameAfter = pipeline.evaluate(false, 16);

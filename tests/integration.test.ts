@@ -52,7 +52,12 @@ function makeService(playerCount = 1) {
   const devices = playerEntries[0].devices;
   const recorder = new InputRecorder(players);
   const playback = new InputPlayback(players);
-  const service = new InputService(players, { ...devices, virtualControls: undefined }, recorder, playback);
+  const service = new InputService(
+    players,
+    { ...devices, virtualControls: undefined },
+    recorder,
+    playback,
+  );
   return { service, playerEntries, players, recorder, playback };
 }
 
@@ -92,7 +97,10 @@ describe("defineInputSchema integration", () => {
 describe("context stack integration", () => {
   it("higher-priority context overrides lower", () => {
     const Jump = defineAction("Jump", { type: "button" });
-    const gameplay = defineInputContext("gameplay", { priority: 0, bindings: [bind(Jump, "Space")] });
+    const gameplay = defineInputContext("gameplay", {
+      priority: 0,
+      bindings: [bind(Jump, "Space")],
+    });
     const menu = defineInputContext("menu", { priority: 10, bindings: [bind(Jump, "Enter")] });
 
     const { player, context } = makePlayer();
@@ -108,7 +116,10 @@ describe("context stack integration", () => {
 
   it("deactivating a context removes it from the stack", () => {
     const Jump = defineAction("Jump", { type: "button" });
-    const gameplay = defineInputContext("gameplay", { priority: 0, bindings: [bind(Jump, "Space")] });
+    const gameplay = defineInputContext("gameplay", {
+      priority: 0,
+      bindings: [bind(Jump, "Space")],
+    });
 
     const { player, context } = makePlayer();
     context.register(gameplay);

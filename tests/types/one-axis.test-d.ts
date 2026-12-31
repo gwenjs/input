@@ -3,7 +3,12 @@ import { defineAction } from "../../src/actions/define-action.js";
 import { defineInputSchema } from "../../src/actions/define-input-schema.js";
 import { GamepadStick, GyroAxis } from "../../src/constants/gamepad.js";
 import { Keys, type KeyCode } from "../../src/constants/keys.js";
-import { bind, type BindingEntry, type BindingSource, type VirtualSource } from "../../src/contexts/binding.js";
+import {
+  bind,
+  type BindingEntry,
+  type BindingSource,
+  type VirtualSource,
+} from "../../src/contexts/binding.js";
 import { Composite, Composite2D } from "../../src/contexts/composite.js";
 import { MouseDelta, MouseWheel } from "../../src/contexts/mouse-sources.js";
 import { TouchGesture, VirtualButton, VirtualJoystick } from "../../src/contexts/touch-sources.js";
@@ -33,28 +38,49 @@ test("a two-axis source on an axis1d action is a type error", () => {
 });
 
 test("a two-axis source on an axis1d action of a schema is a type error", () => {
-  // @ts-expect-error the whole left stick has two axes.
-  defineInputSchema("a", { priority: 0, actions: { Steer: { type: "axis1d", bindings: [GamepadStick.Left] } } });
-  // @ts-expect-error so has the mouse, beside a key.
-  defineInputSchema("a", { priority: 0, actions: { Steer: { type: "axis1d", bindings: [Keys.A, MouseDelta()] } } });
-  // @ts-expect-error also in a source with options.
-  defineInputSchema("a", { priority: 0, actions: { Steer: { type: "axis1d", bindings: [{ source: GamepadStick.Left }] } } });
+  defineInputSchema("a", {
+    priority: 0,
+    // @ts-expect-error the whole left stick has two axes.
+    actions: { Steer: { type: "axis1d", bindings: [GamepadStick.Left] } },
+  });
+  defineInputSchema("a", {
+    priority: 0,
+    // @ts-expect-error so has the mouse, beside a key.
+    actions: { Steer: { type: "axis1d", bindings: [Keys.A, MouseDelta()] } },
+  });
+  defineInputSchema("a", {
+    priority: 0,
+    // @ts-expect-error also in a source with options.
+    actions: { Steer: { type: "axis1d", bindings: [{ source: GamepadStick.Left }] } },
+  });
 });
 
 test("a source typed string does not hide the two-axis source beside it", () => {
   const code: string = "MyKey";
-  // @ts-expect-error the whole left stick has two axes.
-  defineInputSchema("a", { priority: 0, actions: { S: { type: "axis1d", bindings: [code, GamepadStick.Left] } } });
+  defineInputSchema("a", {
+    priority: 0,
+    // @ts-expect-error the whole left stick has two axes.
+    actions: { S: { type: "axis1d", bindings: [code, GamepadStick.Left] } },
+  });
 });
 
 test("a typo in an option of a binding of a schema is a type error, for every type of action", () => {
   const typo = { procesors: [Scale(2)] };
-  // @ts-expect-error `procesors` does not exist.
-  defineInputSchema("a", { priority: 0, actions: { S: { type: "axis1d", bindings: [{ source: Keys.A, ...typo }] } } });
-  // @ts-expect-error `procesors` does not exist.
-  defineInputSchema("a", { priority: 0, actions: { S: { type: "axis2d", bindings: [{ source: GamepadStick.Left, ...typo }] } } });
-  // @ts-expect-error `procesors` does not exist.
-  defineInputSchema("a", { priority: 0, actions: { S: { type: "button", bindings: [{ source: Keys.A, ...typo }] } } });
+  defineInputSchema("a", {
+    priority: 0,
+    // @ts-expect-error `procesors` does not exist.
+    actions: { S: { type: "axis1d", bindings: [{ source: Keys.A, ...typo }] } },
+  });
+  defineInputSchema("a", {
+    priority: 0,
+    // @ts-expect-error `procesors` does not exist.
+    actions: { S: { type: "axis2d", bindings: [{ source: GamepadStick.Left, ...typo }] } },
+  });
+  defineInputSchema("a", {
+    priority: 0,
+    // @ts-expect-error `procesors` does not exist.
+    actions: { S: { type: "button", bindings: [{ source: Keys.A, ...typo }] } },
+  });
 });
 
 test("the other sources of a schema keep their types", () => {
@@ -101,10 +127,16 @@ test("a source with no two axes on an axis2d action is a type error (#65)", () =
   bind(Move, VirtualButton("b"));
   // @ts-expect-error a gamepad button has none.
   bind(Move, 7);
-  // @ts-expect-error also in a schema.
-  defineInputSchema("a", { priority: 0, actions: { Move: { type: "axis2d", bindings: [GamepadStick.LeftX] } } });
-  // @ts-expect-error also in a source with options.
-  defineInputSchema("a", { priority: 0, actions: { Move: { type: "axis2d", bindings: [{ source: Keys.W }] } } });
+  defineInputSchema("a", {
+    priority: 0,
+    // @ts-expect-error also in a schema.
+    actions: { Move: { type: "axis2d", bindings: [GamepadStick.LeftX] } },
+  });
+  defineInputSchema("a", {
+    priority: 0,
+    // @ts-expect-error also in a source with options.
+    actions: { Move: { type: "axis2d", bindings: [{ source: Keys.W }] } },
+  });
 });
 
 test("a helper for some types of action takes any source that fits them all (#65)", () => {

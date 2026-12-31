@@ -45,9 +45,9 @@ describe("defineInputSchema type inference", () => {
     const { actions } = defineInputSchema("game", {
       priority: 0,
       actions: {
-        Jump:   { type: "button", bindings: [] },
-        Move:   { type: "axis2d", bindings: [] },
-        Steer:  { type: "axis1d", bindings: [] },
+        Jump: { type: "button", bindings: [] },
+        Move: { type: "axis2d", bindings: [] },
+        Steer: { type: "axis1d", bindings: [] },
       },
     });
 

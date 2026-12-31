@@ -533,7 +533,10 @@ describe("getBindingMap - formatSource coverage", () => {
     const action = defineAction("stick", { type: "axis2d" });
     const source = { _type: "virtual:joystick" as const, id: "left" };
     const oneAxis = { ...source, axis: "x" as const };
-    const bindings = [bind(action, source), bind(defineAction("steer", { type: "axis1d" }), oneAxis)];
+    const bindings = [
+      bind(action, source),
+      bind(defineAction("steer", { type: "axis1d" }), oneAxis),
+    ];
     const def = defineInputContext("gameplay", { priority: 10, bindings });
 
     context.register(def);

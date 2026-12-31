@@ -1744,9 +1744,7 @@ describe("PlayerInput — logger and error paths", () => {
       overrides: [{ actionId: "ghost_action", bindingIndex: 0, newBinding: "Space" }],
     });
 
-    expect(log.warn).toHaveBeenCalledWith(
-      expect.stringContaining("unknown action"),
-    );
+    expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("unknown action"));
   });
 });
 
@@ -1801,7 +1799,11 @@ describe("PlayerInput — getRemappableActions display names", () => {
   });
 
   it("composite1d source returns 'Composite'", () => {
-    const player = makePlayerWithAction({ _type: "composite1d", negative: "KeyA", positive: "KeyD" });
+    const player = makePlayerWithAction({
+      _type: "composite1d",
+      negative: "KeyA",
+      positive: "KeyD",
+    });
     const [action] = player.getRemappableActions();
     expect(action.bindings[0].displayName).toBe("Composite");
   });
@@ -1963,7 +1965,11 @@ describe("PlayerInput.importBindings — snapshot validation", () => {
 
   it("applies valid overrides normally", () => {
     const { player } = makeValidatedPlayer();
-    player.importBindings({ version: 1, player: 0, overrides: [{ actionId: "Jump", bindingIndex: 0, newBinding: "KeyZ" }] });
+    player.importBindings({
+      version: 1,
+      player: 0,
+      overrides: [{ actionId: "Jump", bindingIndex: 0, newBinding: "KeyZ" }],
+    });
     const remappable = player.getRemappableActions();
     const jumpAction = remappable.find((a) => a.name === "Jump");
     expect(jumpAction?.bindings[0].source).toBe("KeyZ");

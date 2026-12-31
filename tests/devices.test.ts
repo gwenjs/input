@@ -494,7 +494,6 @@ describe("GamepadDevice", () => {
     mockGamepad.buttons[0] = { pressed: true, value: 1, touched: true };
     vi.spyOn(navigator, "getGamepads").mockReturnValue([mockGamepad as Gamepad, null, null, null]);
 
-
     gamepad.update();
     gamepad.update();
 

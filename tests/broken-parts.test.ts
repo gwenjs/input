@@ -1,6 +1,7 @@
 /**
  * Tickets #107 and #112: an entry of `interactions` or `processors` that is not one is named, beside
- * the other mistakes, and a binding with no list too. In a dev build (project `unit`) and in a production build (`dev-off`). Real engine.
+ * the other mistakes, and a binding with no list too. In a dev build (project `unit`) and in a
+ * production build (`dev-off`). Real engine.
  */
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import { afterEach, describe, expect, it } from "vitest";
@@ -103,6 +104,13 @@ describe.each([
       `"contexts.kit.bindings.0.${list}" expected a list of ${list}, [] for none, received ${received}`,
     );
   });
+});
+
+it("#107 a hole in the keys of AllOf does not hide the other mistakes", async () => {
+  const keys = ["KeyA"];
+  keys[2] = "KeyB";
+  const message = await useError({ interactions: [{ _type: "allof", keys }] }, { players: 9 });
+  expect(message).toContain('"players" expected an integer from 1 to 4');
 });
 
 it("#107 each interaction and each processor of the package is accepted", async () => {

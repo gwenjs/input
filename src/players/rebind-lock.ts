@@ -20,7 +20,7 @@ const SCENES = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;
  * `unseen`: down, and no frame saw the press yet. `tapped`: the same, and already up.
  * `over`: up now, the next frame ends the lock.
  */
-type Lock = "unseen" | "tapped" | "held" | "over";
+export type Lock = "unseen" | "tapped" | "held" | "over";
 export type RebindLocks = Map<BindingEntry, Lock>;
 
 /** The keys and buttons of a composite, none for another source. A saved one can hold numbers. */

@@ -35,7 +35,9 @@ export function changedBetween(
   const { _devices: devices, _deviceAssignment: assigned } = player;
   // Most frames end here: no list is made.
   if (devices.keyboard.machine.both.size + devices.mouse.buttons.both.size === 0) return false;
-  const short = partsLeft(player, entry).filter((part) => pressedAndReleased(part, devices));
+  const short = partsLeft(player, entry).filter(
+    (part) => pressedAndReleased(part, devices) && !player._parts?.get(entry)?.has(part),
+  );
   if (short.length === 0) return false;
   const now = pressOf(entry, value);
   // `Smooth` goes on from what it read: a short release does not bring it to 0, as a rule.

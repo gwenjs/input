@@ -4,6 +4,7 @@
  * game, and for a scene change (`scene-input.ts`). Axis actions are never locked.
  */
 import type { BindingEntry } from "../contexts/binding.js";
+import { ProcessorPipeline, type RawValue } from "../processors/pipeline.js";
 import { chordHeld, resolveSource } from "./binding-resolver.js";
 import type { PlayerInput } from "./player-input.js";
 import { lockChosen } from "./rebind-lock.js";
@@ -14,23 +15,32 @@ const SCENE_KEEPALIVE =
   typeof __GWEN_SCENE_KEEPALIVE__ !== "undefined" ? __GWEN_SCENE_KEEPALIVE__ : true;
 const SUSPENDS = SCENE_STACK || SCENE_KEEPALIVE;
 
+/** Keeps nothing: it reads with no `Smooth`. */
+const STEADY = new ProcessorPipeline();
+
+/** `true` when a processed value is a press. */
+export const isPress = (value: RawValue): boolean =>
+  typeof value === "object"
+    ? Math.sqrt(value.x ** 2 + value.y ** 2) > 0
+    : value !== 0 && value !== false;
+
+/** The source is down as of the last frame. A held stick is, before `Smooth` lets it through. */
+const sourceDown = (player: PlayerInput, { source, processors }: BindingEntry, slot: number) =>
+  isPress(STEADY.process(resolveSource(source, player._devices, slot), processors, true));
+
+/** The source is up, and what `Smooth` has left of it is still a press. */
+export function onlySmoothed(player: PlayerInput, entry: BindingEntry, slot: number): boolean {
+  const smoothed = player._processorPipelines.get(entry)?._smoothed;
+  return smoothed !== undefined && isPress(smoothed) && !sourceDown(player, entry, slot);
+}
+
 /**
  * True when the source of a button binding is down, after its processors and its AllOf gate.
- * The same reading as `PlayerInput._evaluateButtonBindings`, as of the last frame.
+ * The same reading as `PlayerInput._evaluateButtonBindings`, as of the last frame, with no `Smooth`.
  */
 export function rawPressed(player: PlayerInput, entry: BindingEntry, slot: number): boolean {
-  const devices = player._devices;
-  const processed = player
-    ._getOrCreatePP(entry)
-    .process(resolveSource(entry.source, devices, slot), entry.processors);
-  const down =
-    typeof processed === "boolean"
-      ? processed
-      : typeof processed === "number"
-        ? processed !== 0
-        : Math.sqrt(processed.x ** 2 + processed.y ** 2) > 0;
-  if (!down) return false;
-  return entry.interactions.every((interaction) => chordHeld(interaction, devices, slot));
+  if (!sourceDown(player, entry, slot)) return false;
+  return entry.interactions.every((interaction) => chordHeld(interaction, player._devices, slot));
 }
 
 /** The contexts of the player whose bindings are read: active, and not suspended by a scene. */
@@ -42,6 +52,27 @@ export function readContexts(player: PlayerInput): readonly string[] {
 const inUse = (player: PlayerInput, contexts: readonly string[]): BindingEntry[] =>
   contexts.flatMap((name) => player._context.getEntriesOf(name, player._bindingOverrides));
 
+/** The bindings of the context `name`, less those that another read context has too: these go on. */
+function opened(player: PlayerInput, name: string): BindingEntry[] {
+  const others = inUse(
+    player,
+    readContexts(player).filter((context) => context !== name),
+  );
+  return inUse(player, [name]).filter((entry) => !others.includes(entry));
+}
+
+/**
+ * The context `name` is read again: `Smooth` starts from 0, not from what was held before (#125).
+ *
+ * @param keep - A button that is down goes on: see `openAtRest`.
+ */
+export function smoothFromRest(player: PlayerInput, name: string, keep: boolean): void {
+  const slot = player._deviceAssignment.slot;
+  for (const entry of opened(player, name))
+    if (!keep || entry.action.type !== "button" || !rawPressed(player, entry, slot))
+      player._processorPipelines.get(entry)?.rest();
+}
+
 /**
  * The context `name` opens. Its button actions start at rest: no edge is left from the last time it
  * was open, and what is down now, seen by a frame or not, is no press until it is released once.
@@ -51,13 +82,9 @@ const inUse = (player: PlayerInput, contexts: readonly string[]): BindingEntry[]
 export function openAtRest(player: PlayerInput, name: string, keep: boolean): void {
   const slot = player._deviceAssignment.slot;
   const locked = (player._locked ??= new Set());
-  // A binding object that another read context has too goes on.
-  const others = inUse(
-    player,
-    readContexts(player).filter((context) => context !== name),
-  );
-  for (const entry of inUse(player, [name])) {
-    if (entry.action.type !== "button" || others.includes(entry)) continue;
+  smoothFromRest(player, name, keep);
+  for (const entry of opened(player, name)) {
+    if (entry.action.type !== "button") continue;
     const down = rawPressed(player, entry, slot);
     if (keep && down) continue;
     player._interactionPipelines.get(entry)?.rest();

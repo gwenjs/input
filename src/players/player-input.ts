@@ -23,7 +23,7 @@ import {
 import type { BindingImportIssue, BindingsSnapshot } from "./bindings-snapshot.js";
 import { bindingsOf, settleBindings } from "./changed-bindings.js";
 import type { GamepadOwners } from "./gamepad-owner.js";
-import { endHeldLocks, openAtRest, readContexts } from "./held-lock.js";
+import { endHeldLocks, isPress, openAtRest, readContexts } from "./held-lock.js";
 import { endLocks, lockChosen, type RebindLocks } from "./rebind-lock.js";
 import { activateOwned, forgetOwners, opensWithScene, type ContextOwners } from "./scene-input.js";
 import { endsTaken, inOrder, readSource, updateTaken, type Taken } from "./taken.js";
@@ -255,7 +255,8 @@ export class PlayerInput {
    * asleep. Called outside any scene, it stays active until `deactivateContext`.
    *
    * A key or a button that is down when the context opens is not a press of its button actions: they
-   * read rest until it is released once. An axis action reads its value at once.
+   * read rest until it is released once. An axis action reads its value at once, and `Smooth` starts
+   * from 0.
    *
    * @param name - The context name as defined in `defineInputContext({ name })`.
    * @throws {Error} If the context was never registered.
@@ -820,8 +821,7 @@ export class PlayerInput {
     map.set(bindingIndex, entry);
   }
 
-  /** @internal */
-  _getOrCreatePP(entry: BindingEntry): ProcessorPipeline {
+  private _getOrCreatePP(entry: BindingEntry): ProcessorPipeline {
     let pp = this._processorPipelines.get(entry);
     if (!pp) {
       pp = new ProcessorPipeline();
@@ -857,10 +857,7 @@ export class PlayerInput {
       const rawValue = readSource(this, entry);
       const processed = rawValue === undefined ? false : pp.process(rawValue, entry.processors);
 
-      let rawPressed: boolean;
-      if (typeof processed === "boolean") rawPressed = processed;
-      else if (typeof processed === "number") rawPressed = processed !== 0;
-      else rawPressed = Math.sqrt(processed.x ** 2 + processed.y ** 2) > 0;
+      let rawPressed = isPress(processed);
 
       // The key went down and up between two frames: the binding reads both edges in this frame.
       let both = rawValue !== undefined && pressedAndReleased(entry.source, this._devices);
@@ -877,11 +874,14 @@ export class PlayerInput {
       const ends = endsTaken(this, entry, rawPressed);
 
       // Chosen by a press that is still down.
-      if (this._chosen.has(entry)) rawPressed = both = false;
+      const chosen = this._chosen.has(entry);
+      if (chosen) rawPressed = both = false;
 
       // Locked at a scene change, or when its context opened: "not pressed" until released once.
-      const locked = this._locked;
-      if (locked !== undefined && locked.size > 0 && locked.has(entry)) {
+      const locked = this._locked?.has(entry) ? this._locked : undefined;
+      // `Smooth` starts from 0 when the lock ends: nothing is left of what was held.
+      if (chosen || locked) pp.rest();
+      if (locked) {
         // A release in this frame ends the lock, even when the key is down again. A key that a menu
         // takes reads at rest here, and keeps its lock: `endHeldLocks` sees when it is up.
         if (both) locked.delete(entry);

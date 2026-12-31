@@ -8,7 +8,9 @@ Définissez le nombre de joueurs dans la config du plugin :
 
 ```ts
 // gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
 import input from '@gwenjs/input/module'
+import { GameplayContext } from './src/contexts'
 
 export default defineConfig({
   modules: [
@@ -85,14 +87,14 @@ p1.activateContext('menu')
 Utilisez `forPlayers` pour enregistrer un système une fois par joueur sans dupliquer la logique :
 
 ```ts
+// src/scenes/level.ts
+import { defineScene, useSystem } from '@gwenjs/core/scene'
 import { forPlayers } from '@gwenjs/input'
-import { defineConfig } from '@gwenjs/core'
+import { CameraSystem, MovementSystem } from '../systems'
 
-export default defineConfig({
-  systems: [
-    ...forPlayers(2, (playerIndex) => movementSystem(playerIndex)),
-    ...forPlayers(2, (playerIndex) => cameraSystem(playerIndex)),
-  ],
+export const Level = defineScene('Level', () => {
+  for (const system of forPlayers(2, MovementSystem)) useSystem(system)
+  for (const system of forPlayers(2, CameraSystem)) useSystem(system)
 })
 ```
 

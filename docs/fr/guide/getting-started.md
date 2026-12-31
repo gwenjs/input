@@ -42,8 +42,8 @@ engine.start()
 Définissez une action avec `defineAction`, liez-la à une source d'entrée avec `bind`, et regroupez-la dans un contexte d'entrée avec `defineInputContext` :
 
 ```ts
-// actions.ts
-import { defineAction, defineInputContext, bind } from '@gwenjs/input'
+// src/actions.ts
+import { bind, Composite2D, defineAction, defineInputContext } from '@gwenjs/input'
 import { Keys, GamepadButtons } from '@gwenjs/input/constants'
 
 export const Jump = defineAction('Jump', { type: 'button' })
@@ -63,8 +63,9 @@ Enregistrez le contexte avec le plugin :
 
 ```ts
 // gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
 import input from '@gwenjs/input/module'
-import { GameplayContext } from './actions'
+import { GameplayContext } from './src/actions'
 
 export default defineConfig({
   modules: [input({ contexts: { gameplay: GameplayContext }, defaultActiveContexts: ['gameplay'] })],

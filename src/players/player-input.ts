@@ -21,6 +21,7 @@ import {
   type DeviceType,
 } from "./binding-resolver.js";
 import type { BindingImportIssue, BindingsSnapshot } from "./bindings-snapshot.js";
+import { bindingsOf, settleBindings } from "./changed-bindings.js";
 import type { GamepadOwners } from "./gamepad-owner.js";
 import { endHeldLocks, openAtRest, readContexts } from "./held-lock.js";
 import { endLocks, lockChosen, type RebindLocks } from "./rebind-lock.js";
@@ -566,13 +567,18 @@ export class PlayerInput {
   resetBinding(action: ActionRef<ActionType>, bindingIndex: number): void {
     const overrides = this._bindingOverrides.get(action.id);
     if (!overrides) return;
+    const before = bindingsOf(this);
     overrides.delete(bindingIndex);
     if (overrides.size === 0) this._bindingOverrides.delete(action.id);
+    settleBindings(this, before);
     this._notifyBindingsChanged(action.name, bindingIndex);
   }
 
   /**
    * Removes all binding overrides for this player, restoring all defaults.
+   *
+   * A key that is held then is not a press of the button action that gets it, until it is released
+   * once. The same for `resetBinding()`, `importBindings()` and `activateAccessibilityProfile()`.
    *
    * @example
    * ```typescript
@@ -581,7 +587,9 @@ export class PlayerInput {
    * ```
    */
   resetBindings(): void {
+    const before = bindingsOf(this);
     this._bindingOverrides.clear();
+    settleBindings(this, before);
     this._notifyBindingsChanged();
   }
 
@@ -669,6 +677,7 @@ export class PlayerInput {
     }
 
     const issues: BindingImportIssue[] = [];
+    const before = bindingsOf(this);
     this._bindingOverrides.clear();
 
     // Build a name→ActionRef lookup from all registered contexts
@@ -726,6 +735,7 @@ export class PlayerInput {
       this._setOverride(actionRef.id, number, newEntry);
     }
 
+    settleBindings(this, before);
     this._notifyBindingsChanged();
     return issues;
   }

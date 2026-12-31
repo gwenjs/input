@@ -4,7 +4,7 @@
  */
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import { defineInputContext, InputPlugin } from "../../src/index.js";
-import type { ActionRef, BindingEntry, PlayerInput } from "../../src/index.js";
+import type { ActionRef, BindingEntry, InputPluginConfig, PlayerInput } from "../../src/index.js";
 import { makePad } from "./pad.js";
 
 const opened: RealEngineHandle[] = [];
@@ -30,6 +30,7 @@ export async function openLevels(
   levels: Record<string, Level>,
   active: string[] = Object.keys(levels),
   players = 1,
+  more: InputPluginConfig = {},
 ) {
   const pad = makePad();
   Object.defineProperty(navigator, "getGamepads", { value: () => [pad], configurable: true });
@@ -43,7 +44,7 @@ export async function openLevels(
     ]),
   );
   await handle.engine.use(
-    InputPlugin({ contexts, defaultActiveContexts: active, eventTarget: target, players }),
+    InputPlugin({ contexts, defaultActiveContexts: active, eventTarget: target, players, ...more }),
   );
   await handle.engine.startExternal();
   const input = handle.engine.inject("input");

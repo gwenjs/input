@@ -650,7 +650,7 @@ export class PlayerInput {
       const actionRef = actionsByName.get(actionId);
       if (!actionRef) {
         this._log?.warn(
-          `[@gwenjs/input] player ${this.index}: importBindings — unknown action "${actionId}", skipping`,
+          `[@gwenjs/input] player ${this.index}: importBindings — entry ${place}: unknown action "${actionId}" in context "${context}", skipping`,
         );
         continue;
       }

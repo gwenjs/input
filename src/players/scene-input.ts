@@ -11,7 +11,7 @@ import { getCurrentScope } from "@gwenjs/kit";
 import type { GwenScopeState, IGwenScope } from "@gwenjs/schema";
 import type { BindingEntry } from "../contexts/binding.js";
 import type { ButtonStateMachine } from "../devices/button-state-machine.js";
-import { onlySmoothed, rawPressed, smoothFromRest } from "./held-lock.js";
+import { goOn, onlySmoothed, rawPressed } from "./held-lock.js";
 import type { PlayerInput } from "./player-input.js";
 import { updateTaken } from "./taken.js";
 
@@ -100,7 +100,7 @@ function refresh(player: PlayerInput, name: string): void {
   if (suspended) (player._suspended = set ?? new Set()).add(name);
   else if (set !== undefined && set.delete(name) && set.size === 0) player._suspended = undefined;
   // What is held: `lockHeldActions` ends it, or it goes on.
-  if (!suspended) smoothFromRest(player, name, true);
+  if (!suspended) goOn(player, name);
   // A scene is covered, falls asleep, or comes back.
   updateTaken(player, player._entered !== undefined);
 }

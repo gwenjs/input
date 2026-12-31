@@ -74,6 +74,22 @@ export function smoothFromRest(player: PlayerInput, name: string, keep: boolean)
 }
 
 /**
+ * A scene gives the context `name` back. What is still down goes on, and a button that was let go in
+ * between is up, with no release (#128).
+ */
+export function goOn(player: PlayerInput, name: string): void {
+  const slot = player._deviceAssignment.slot;
+  smoothFromRest(player, name, true);
+  for (const entry of opened(player, name)) {
+    const interactions = player._interactionPipelines.get(entry);
+    if (!interactions?._down) continue;
+    // Down as of the last frame: the next one sees a key that was let go since.
+    if (rawPressed(player, entry, slot)) interactions._back = true;
+    else interactions.rest();
+  }
+}
+
+/**
  * The context `name` opens. Its button actions start at rest: no edge is left from the last time it
  * was open, and what is down now, seen by a frame or not, is no press until it is released once.
  *
@@ -86,8 +102,12 @@ export function openAtRest(player: PlayerInput, name: string, keep: boolean): vo
   for (const entry of opened(player, name)) {
     if (entry.action.type !== "button") continue;
     const down = rawPressed(player, entry, slot);
-    if (keep && down) continue;
-    player._interactionPipelines.get(entry)?.rest();
+    const interactions = player._interactionPipelines.get(entry);
+    if (keep && down) {
+      if (interactions?._down) interactions._back = true;
+      continue;
+    }
+    interactions?.rest();
     if (keep) continue;
     // A key or a button, with the press that waits for a frame. Then what is down with a value.
     lockChosen(player._chosen, entry, player._devices, slot);

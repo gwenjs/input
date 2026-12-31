@@ -73,7 +73,8 @@ export function openAtRest(player: PlayerInput, name: string, keep: boolean): vo
  * a context that is closed or suspended, too.
  */
 export function endHeldLocks(player: PlayerInput): void {
+  const locked = player._locked;
+  if (locked === undefined || locked.size === 0) return;
   const slot = player._deviceAssignment.slot;
-  for (const entry of player._locked ?? [])
-    if (!rawPressed(player, entry, slot)) player._locked?.delete(entry);
+  for (const entry of locked) if (!rawPressed(player, entry, slot)) locked.delete(entry);
 }

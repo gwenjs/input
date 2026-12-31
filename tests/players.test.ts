@@ -1843,11 +1843,11 @@ describe("PlayerInput.importBindings — snapshot validation", () => {
     expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("invalid snapshot"));
   });
 
-  it("silently ignores and warns when version is wrong", () => {
+  it("ignores a version it does not read, and warns with its number", () => {
     const { player, log } = makeValidatedPlayer();
     // @ts-expect-error -- the game reads it from a file
     player.importBindings({ version: 3, player: 0, overrides: [] });
-    expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("invalid snapshot"));
+    expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("version 3"));
   });
 
   it("silently ignores and warns when overrides is not an array", () => {

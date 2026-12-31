@@ -164,7 +164,7 @@ The bound key (`Keys.Z`) is the main trigger; the keys passed to `AllOf` are the
 The main trigger waits, the modifiers do not. A key, a button or a stick that is held already starts nothing until it is released once, even if the modifiers are pressed later. This applies:
 
 - when its context opens;
-- when the bindings are reset or imported, and the action gets this source;
+- when `rebind()`, a reset or an import of the bindings gives this source to the action;
 - when [`assignDevice()`](./multiplayer.md#gamepads) gives a gamepad to another player, for a binding that reads this gamepad;
 - [at a scene change](./actions.md#buttons-held-across-a-scene-change), unless `lockHeldOnSceneChange` is `false`.
 

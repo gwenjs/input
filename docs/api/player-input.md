@@ -125,7 +125,7 @@ Returns `true` when the binding changed. Returns `false` when it did not, with t
 
 `rebind()` and `importBindings()` do not check the code of a key: `'Q'` passes with no message and never answers, the code is `Keys.Q`. For a key, `captureNextInput()` gives its code.
 
-When the key or the button of `newSource` is down, the action does not read it until it is released once. The press that chooses a control in a menu is not a press of the action, even when the menu calls `rebind()` some frames later. This applies to keys, mouse buttons, gamepad buttons and virtual buttons, in a game with or without scenes. A composite reads 0 until none of its keys is down. Get the source from `captureNextInput()`: a DOM listener of your own can run before the input plugin knows the key.
+When the key, the button or the stick of `newSource` is held, a button action does not read it until it is released once. The press that chooses a control in a menu is not a press of the action, even when the menu calls `rebind()` some frames later. This applies to keys, mouse buttons, gamepad buttons, virtual buttons and sticks, in a game with or without scenes. An axis action waits for a key or a button too, and a composite reads 0 until none of its keys is down. An axis action reads a stick at once. For a button action, a source that never reads 0, such as a gyroscope axis in a hand, needs a `DeadZone` ([why](../guide/interactions.md#allof)). For a key or a button, get the source from `captureNextInput()`: a DOM listener of your own can run before the input plugin knows the key.
 
 ### resetBinding
 

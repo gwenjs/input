@@ -164,7 +164,7 @@ La touche du binding (`Keys.Z`) est le déclencheur principal ; les touches pass
 Le déclencheur principal attend, pas les modificateurs. Une touche, un bouton ou un stick déjà tenu ne démarre rien avant d'être relâché une fois, même si les modificateurs sont enfoncés ensuite. Cela vaut :
 
 - quand son contexte s'ouvre ;
-- quand les liaisons sont réinitialisées ou importées, et que l'action reçoit cette source ;
+- quand `rebind()`, une réinitialisation ou un import des liaisons donne cette source à l'action ;
 - quand [`assignDevice()`](./multiplayer.md#manettes) donne une manette à un autre joueur, pour une liaison qui lit cette manette ;
 - [lors d'un changement de scène](./actions.md#boutons-maintenus-pendant-un-changement-de-scene), sauf si `lockHeldOnSceneChange` vaut `false`.
 

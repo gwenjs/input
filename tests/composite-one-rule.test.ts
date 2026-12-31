@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { defineScene, useScenes } from "#gwen/scene";
 import { AllOf, bind, ChordedWith, Composite, Composite2D, defineAction } from "../src/index.js";
 import { Clamp, defineInputContext, InputPlugin, Keys, MouseButton } from "../src/index.js";
+import { Release, Tap } from "../src/index.js";
 import type { BindingEntry, BindingSource, InputPluginConfig } from "../src/index.js";
 import { readButton } from "./fixtures/levels-world.js";
 import { A, touchEvent } from "./fixtures/touch-world.js";
@@ -493,5 +494,37 @@ describe("#163 a menu takes a key, or gives one back", () => {
       "PJ- P-- P-- --R",
       "--- --- --- --- PJ-",
     ]);
+  });
+});
+
+describe("#166 a menu opens and closes before a frame, with A held all the time", () => {
+  const sources = [Keys.A, sides];
+  const shortMenus = ["a.mM..A..", "a.nmNM..A.."];
+
+  it("a `Release` starts nothing, and starts when A is let go after its next press", async () => {
+    for (const source of sources) {
+      const release = bind(jump, source, { interactions: [Release()] });
+      for (const script of shortMenus)
+        expect(await play(release, `${script}a.A..`)).toBe("--R --- --- --- --- --R PJ- ---");
+      // The player lets A go in that frame: this is a release.
+      expect(await play(release, "a.mMA...")).toBe("--R PJ- --- ---");
+    }
+  });
+
+  it("a `Tap` starts nothing, and starts with the next tap", async () => {
+    for (const source of sources) {
+      const tap = bind(jump, source, { interactions: [Tap()] });
+      for (const script of shortMenus)
+        expect(await play(tap, `${script}a.A..`)).toBe("--- --- --- --- --- --- -J- --R");
+      expect(await play(tap, "a.mMA...")).toBe("--- -J- --R ---");
+    }
+  });
+
+  it("the same when the menu has the Ctrl of the action", async () => {
+    const menu = bind(ok, Keys.ControlLeft);
+    const chord = (each: ReturnType<typeof Tap>) =>
+      bind(jump, sides, { interactions: [AllOf(Keys.ControlLeft), each] });
+    expect(await play(chord(Tap()), "ca.mM...", { menu })).toBe("--- --- --- ---");
+    expect(await play(chord(Release()), "ca.mM...", { menu })).toBe("--R --- --- ---");
   });
 });

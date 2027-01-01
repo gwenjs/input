@@ -54,10 +54,12 @@ export interface Taken {
   readonly needs: ReadonlyMap<string, ReadonlySet<string>> | undefined;
 }
 
-/** The actions that the `ChordedWith` of a button binding name. */
-const named = ({ action, interactions }: BindingEntry): string[] =>
+/** The actions that the `ChordedWith` of a button binding name, but with the condition `but`. */
+const named = ({ action, interactions }: BindingEntry, but?: string): string[] =>
   action.type === "button"
-    ? interactions.flatMap((each) => (each._type === "chordedwith" ? [each.actionId] : []))
+    ? interactions.flatMap((each) =>
+        each._type === "chordedwith" && each.condition !== but ? [each.actionId] : [],
+      )
     : [];
 
 function compute(player: PlayerInput): Taken | undefined {
@@ -386,6 +388,19 @@ export function endedByContext(player: PlayerInput, entry: BindingEntry): boolea
   // What a menu leaves of a stick can be a press.
   return !pressOf(entry, readerOf(player, entry.source, (input) => stays.includes(input))());
 }
+
+/**
+ * `true` when a context ended an action that a `ChordedWith` of `entry` needs pressed. With
+ * `"isJustTriggered"`, the condition ends on its own in the next frame.
+ */
+export const chordEnded = (player: PlayerInput, entry: BindingEntry): boolean =>
+  named(entry, "isJustTriggered").some(
+    (id) =>
+      !player._currentStates.get(id)?.isPressed &&
+      [...(player._counted ?? [])].some(
+        ([other]) => other.action.id === id && endedByContext(player, other),
+      ),
+  );
 
 /**
  * Computes again what is taken, and gives back the rest.

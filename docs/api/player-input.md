@@ -164,6 +164,8 @@ const source = await player.captureNextInput({ timeout: 5000 })
 if (source !== null) player.rebind(Jump, 0, source)
 ```
 
+A click on a button of a menu is for the menu, and `captureNextInput()` does not see it. In a menu, give it a zone with `data-gwen-input="on"` to click on: see [A menu over the game](../guide/devices.md#a-menu-over-the-game).
+
 Some virtual keyboards press a key and give it no name. Such a key cannot be bound: `captureNextInput()` leaves it out and goes on waiting. For "press any key", read `input.keyboard.getJustPressedKeys()` each frame, with `input = useInput()`: it sees a key with no name too, as `""`.
 
 ## Binding import/export

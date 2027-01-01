@@ -53,6 +53,36 @@ Le périphérique clavier enregistre un écouteur `blur` sur `window` et réinit
 - L'option `canvas` de `InputPlugin()` sert à un canvas à vous, comme une carte à côté du jeu : les positions partent alors de son coin, en pixels de la page. Le canvas d'un renderer GWEN y est ignoré.
 - Sans service d'écran dans le moteur, ou avec un service à vous sans `toGamePoint`, les positions sont en pixels de la page : depuis le coin de `canvas`, ou de la fenêtre.
 
+## Un menu sur le jeu
+
+Un clic ou un doigt sur un bouton d'un menu en HTML est pour le menu : le jeu ne le voit pas. La molette non plus. Il n'y a aucune option à régler.
+
+- Cela vaut pour un `<button>`, un lien, `<input>`, `<select>`, `<textarea>`, `<label>`, `<summary>`, `<dialog>`, un élément `contenteditable`, et les rôles `button`, `menu` et `dialog`.
+- Tout le reste, comme un score écrit sur le jeu, laisse passer le clic. Un `<div>` avec un `onclick` aussi, et un doigt ne lui donne alors pas de `click` : utilisez un `<button>`.
+- Pour garder les clics d'un panneau entier, son fond et ses textes aussi, écrivez `data-gwen-input="off"` dessus :
+
+```html
+<div class="pause" data-gwen-input="off">
+  <h2>Pause</h2>
+  <button>Reprendre</button>
+</div>
+```
+
+- Pour donner un bouton au jeu, comme une carte que le jeu joue lui-même, écrivez `data-gwen-input="on"` dessus, ou sur un élément qui l'entoure :
+
+```html
+<div class="hand" data-gwen-input="on">
+  <button>Chevalier</button>
+  <button>Dragon</button>
+</div>
+```
+
+La marque la plus proche gagne. Seul le début compte : un appui dans le jeu qui finit sur un menu est relâché, et un doigt reste là où il a commencé jusqu'à ce qu'il se lève. La position de la souris continue de bouger au-dessus d'un menu : lisez un appui, pas la position seule.
+
+Un navigateur peut ne pas donner de `click` à un deuxième doigt, quand le premier tient un stick virtuel par exemple. Pour un bouton utilisé pendant l'action, écoutez `pointerdown`, et appelez-y `event.preventDefault()` : sans cela, un bouton qui cache son menu laisse le clic tomber dans le jeu.
+
+Un jeu sans moteur de rendu GWEN, montré dans un `<dialog>`, a besoin de `data-gwen-input="on"` sur son canvas.
+
 ## MouseDevice
 
 Suit l'état des boutons, la position du curseur, le delta de frame et la molette.
@@ -142,7 +172,7 @@ for (const point of touch.points.values()) {
 
 Dans un système, `deltaPosition` vaut `{ x: 0, y: 0 }` et `phase` vaut `stationary` après un déplacement : chaque frame change `began` et `moved` en `stationary` avant que le jeu lise. Pour le déplacement d'un doigt dans une frame, lisez `usePointer().delta` : la somme des déplacements du doigt depuis la dernière frame.
 
-Un doigt est vu dans la frame qui suit. `usePointer()` lit le plus ancien doigt posé : `isJustPressed` est `true` une frame, puis `isPressed`, puis `isJustReleased` une frame. Un doigt qui vient et part entre deux frames donne `isJustPressed` et `isJustReleased` ensemble, avec `isPressed` à `false`. Un doigt annulé par le système est un relâchement.
+Un doigt est vu dans la frame qui suit. `usePointer()` lit le plus ancien doigt posé : `isJustPressed` est `true` une frame, puis `isPressed`, puis `isJustReleased` une frame. Un doigt qui vient et part entre deux frames donne `isJustPressed` et `isJustReleased` ensemble, avec `isPressed` à `false`. Un doigt annulé par le système est un relâchement. `usePointer()` ne lit pas un doigt qui commence sur un contrôle virtuel.
 
 Une perte de focus (`blur`) ou `reset()` abandonne tous les doigts : aucun appui ne suit. Un changement de scène abandonne un doigt venu et parti sans frame pour le voir, comme pour une touche, dans les deux modes de `lockHeldOnSceneChange`. Un doigt encore posé est gardé.
 

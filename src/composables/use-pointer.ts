@@ -24,7 +24,8 @@ export interface PointerState {
 /**
  * Returns the current unified pointer state (mouse or touch, whichever is active).
  *
- * When any touch point is detected, touch takes priority over mouse.
+ * When any touch point is detected, touch takes priority over mouse. A press on a menu of the page,
+ * and a finger on a virtual control, are not read.
  * Falls back to mouse when no touch is active.
  *
  * Must be called inside an active engine context (inside `defineSystem()`,

@@ -2,6 +2,7 @@ import type { InputDevice } from "./index.js";
 import type { GestureSource } from "../contexts/binding.js";
 import { ButtonStateMachine } from "./button-state-machine.js";
 import { OVERLAY_ID } from "./overlay-id.js";
+import { isForPage } from "./page-element.js";
 import { pagePointReader, type PointInGame, type ScreenReader } from "./page-point.js";
 import { forgetUnseen, updateSparse } from "./sparse-machine.js";
 
@@ -45,7 +46,7 @@ interface InternalTouchPoint extends TouchPoint {
   pendDy: number;
   frameDx: number;
   frameDy: number;
-  /** The finger began on a virtual control: it makes no gesture. */
+  /** The finger began on a virtual control: it makes no gesture, and it is not the pointer. */
   control: boolean;
   /** The finger was down at a scene change: its end is no tap and no swipe. */
   carried: boolean;
@@ -264,11 +265,13 @@ export class TouchDevice implements InputDevice {
     | undefined {
     let live: InternalTouchPoint | undefined;
     for (const p of this._points.values()) {
-      if (p.phase === "ended" || p.phase === "cancelled") continue;
+      if (isGone(p) || p.control) continue;
       if (live === undefined || p.order < live.order) live = p;
     }
     let gone: InternalTouchPoint | undefined;
-    for (const p of this._ended.values()) if (gone === undefined || p.order < gone.order) gone = p;
+    for (const p of this._ended.values()) {
+      if (!p.control && (gone === undefined || p.order < gone.order)) gone = p;
+    }
     const machine = this.machine;
     if (live !== undefined) {
       const justPressed = machine.wasPressed(live.id);
@@ -337,13 +340,22 @@ export class TouchDevice implements InputDevice {
 
   private _handleTouchStart(e: Event): void {
     if (!isTouchEvent(e)) return;
+    if (isForPage(e)) {
+      // The id of a finger of the game whose end was lost: the game must not read this one.
+      this._cancel(e);
+      return;
+    }
     e.preventDefault();
+    // When the game removes the element where a finger began, only this element gets its end.
+    const origin = e.composedPath()[0];
+    origin?.addEventListener("touchend", this._onTouchEnd, { passive: false, once: true });
+    origin?.addEventListener("touchcancel", this._onTouchCancel, { once: true });
     const control = e.target instanceof Element && e.target.closest(`#${OVERLAY_ID}`) !== null;
-    // A finger that holds a control makes no gesture: it is not one of the fingers of a tap.
+    // A finger that holds a control, or that is for the page, is not one of the fingers of a tap.
     let fingerCount = e.touches.length;
     for (let i = 0; i < e.touches.length; i++) {
       const id = e.touches[i].identifier;
-      if (this._points.get(id)?.control !== true) continue;
+      if (this._live(e.touches[i])?.control === false) continue;
       let isNew = false;
       for (let j = 0; j < e.changedTouches.length; j++) {
         if (e.changedTouches[j].identifier === id) isNew = true;
@@ -388,12 +400,12 @@ export class TouchDevice implements InputDevice {
 
   private _handleTouchMove(e: Event): void {
     if (!isTouchEvent(e)) return;
-    e.preventDefault();
 
     for (let i = 0; i < e.changedTouches.length; i++) {
       const touch = e.changedTouches[i];
-      const point = this._points.get(touch.identifier);
+      const point = this._live(touch);
       if (!point) continue;
+      e.preventDefault();
 
       const pos = this._getPos(touch);
       point.position = { ...pos };
@@ -415,12 +427,12 @@ export class TouchDevice implements InputDevice {
 
   private _handleTouchEnd(e: Event): void {
     if (!isTouchEvent(e)) return;
-    e.preventDefault();
 
     for (let i = 0; i < e.changedTouches.length; i++) {
       const touch = e.changedTouches[i];
-      const point = this._points.get(touch.identifier);
+      const point = this._live(touch);
       if (!point) continue;
+      e.preventDefault();
 
       point.phase = "ended";
       point.timestamp = e.timeStamp;
@@ -465,12 +477,19 @@ export class TouchDevice implements InputDevice {
   }
 
   private _handleTouchCancel(e: Event): void {
-    if (!isTouchEvent(e)) return;
-    e.preventDefault();
+    if (isTouchEvent(e)) this._cancel(e);
+  }
 
+  /** The finger of the game with the id of `touch`, when it is down. */
+  private _live(touch: Touch): InternalTouchPoint | undefined {
+    const point = this._points.get(touch.identifier);
+    return point === undefined || isGone(point) ? undefined : point;
+  }
+
+  private _cancel(e: TouchEvent): void {
     for (let i = 0; i < e.changedTouches.length; i++) {
       const touch = e.changedTouches[i];
-      const point = this._points.get(touch.identifier);
+      const point = this._live(touch);
       if (!point) continue;
 
       point.phase = "cancelled";
@@ -517,6 +536,8 @@ export class TouchDevice implements InputDevice {
     this._rotatePrevAngle = angle;
   }
 }
+
+const isGone = ({ phase }: TouchPoint): boolean => phase === "ended" || phase === "cancelled";
 
 function hasGesture(
   list: readonly Gesture[],

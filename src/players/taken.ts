@@ -18,7 +18,7 @@ import { holdInputs } from "./held-parts.js";
 import { KeptInputs } from "./kept-inputs.js";
 import type { PlayerInput } from "./player-input.js";
 import { readContexts } from "./read-contexts.js";
-import { lockChosen, pendingPress } from "./rebind-lock.js";
+import { isNewPress, lockChosen, pendingPress } from "./rebind-lock.js";
 
 type Value = ReturnType<typeof resolveSource>;
 /** No key has this code. */
@@ -332,30 +332,28 @@ function giveBack(
   (player._locked ??= new Set()).add(entry);
 }
 
-/**
- * Before the reading of a button binding. `true` in the frame where a context takes one of its
- * inputs: an action that ends there starts nothing.
- */
-export function takesMore(player: PlayerInput, entry: BindingEntry): boolean {
+/** Before the reading of a button binding: what is taken by a condition can change in each frame. */
+export function takeInFrame(player: PlayerInput, entry: BindingEntry): void {
   const lost = player._taken?.from.get(entry);
-  if (lost === undefined) return false;
+  if (lost === undefined) return;
   const { last, held } = lost;
   const now = lost.taken.now();
   if (lost.down) lost.held = lost.down.now();
   // The same list: nothing was taken or given back in this frame.
-  return now !== last && changeTaken(player, entry, lost, now, held);
+  if (now !== last) changeTaken(player, entry, lost, now, held);
 }
 
-/** The inputs that are taken changed. `true` when a context takes one more. */
+/** The inputs that are taken changed. */
 function changeTaken(
   player: PlayerInput,
   entry: BindingEntry,
   lost: Lost,
   now: readonly string[],
   held: readonly string[],
-): boolean {
+): void {
   const { last } = lost;
   const counted = player._counted?.get(entry) ?? held.filter((input) => !last.includes(input));
+  (player._counted ??= new Map()).set(entry, counted);
   lost.last = now;
   // What went down in this frame is a new press.
   const both = lost.held.filter((input) => held.includes(input));
@@ -363,7 +361,30 @@ function changeTaken(
     giveBack(player, entry, last, now, counted, both, true);
     lost.held = lost.down.now();
   }
-  return now.some((input) => !last.includes(input));
+}
+
+/**
+ * `true` when a context ended the action of `entry`, and not the player: without the keys that a
+ * context has, or made wait since the last frame, those that counted in it are no press. A `Tap` or a
+ * `Release` starts nothing then.
+ */
+export function endedByContext(player: PlayerInput, entry: BindingEntry): boolean {
+  const counted = player._counted?.get(entry);
+  if (counted === undefined) return false;
+  const taken = takenNow(player, entry);
+  if (player._locked?.has(entry) || share(conditionInputs(entry), taken)) return true;
+  // A key that was let go and pressed again waits too: the player ended that press.
+  const waits = (player._parts?.get(entry)?.waits ?? []).filter(
+    ({ part }) => !isNewPress(part, player._devices),
+  );
+  const stays = counted.filter(
+    (input) => !taken.includes(input) && !waits.some(({ inputs }) => inputs.includes(input)),
+  );
+  if (stays.length === counted.length) return false;
+  // Two opposite keys gave no press already: the player ended it.
+  if (isComposite(entry.source)) return gives(entry, counted) && !gives(entry, stays);
+  // What a menu leaves of a stick can be a press.
+  return !pressOf(entry, readerOf(player, entry.source, (input) => stays.includes(input))());
 }
 
 /**
@@ -389,7 +410,7 @@ export function updateTaken(player: PlayerInput, keep: boolean): void {
     if (!keep && entry.action.type === "button")
       giveBack(player, entry, taken, now, counted, down, false);
     // Two opposite keys, and a scene takes one: the other one counts from now on.
-    const both = keep && !gives(entry, counted);
+    const both = keep && isComposite(entry.source) && !gives(entry, counted);
     const left = both ? counted.filter((input) => !now.includes(input)) : counted;
     (player._counted ??= new Map()).set(entry, left);
     const lost = player._taken?.from.get(entry);

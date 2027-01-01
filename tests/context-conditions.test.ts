@@ -19,7 +19,7 @@ import {
   Tap,
   Toggle,
 } from "../src/index.js";
-import type { BindingEntry } from "../src/index.js";
+import type { BindingEntry, InteractionDescriptor } from "../src/index.js";
 import { closeLevels, openLevels } from "./fixtures/levels-world.js";
 
 type Levels = Awaited<ReturnType<typeof openLevels>>;
@@ -358,6 +358,88 @@ describe("#166 a context ends a press that is not over", () => {
     // Two presses of the player start it. The menu between them ends none.
     expect(await play(twice, "a.mM.A.a.A.a.A.", Keys.A)).toBe("--- --- --- --- --- --- PJ-");
     expect(await play(twice, "a.A.mM.a.A.", Keys.A)).toBe("--- --- --- --- PJ-");
+  });
+});
+
+describe("#170 a context ends a ChordedWith, and the player lets nothing go", () => {
+  const ofCtrl = bind(ctrl, Keys.ControlLeft);
+  const jumpWith = (...interactions: InteractionDescriptor[]) =>
+    bind(jump, Keys.A, { interactions });
+  /** What `Jump` reads with a `Tap`, then with a `Release`. `m` opens the menu, `M` closes it. */
+  async function play(
+    script: string,
+    conditions: InteractionDescriptor[],
+    {
+      game,
+      menu,
+      open = ["game"],
+    }: { game: BindingEntry[]; menu: BindingEntry[]; open?: string[] },
+  ): Promise<string> {
+    const read: string[] = [];
+    for (const each of [Tap(), Release()]) {
+      const level = [...game, jumpWith(...conditions, each)];
+      const w = await openLevels({ game: [0, level], menu: [10, menu] }, open);
+      const seen: string[] = [];
+      const codes: Record<string, string> = { a: Keys.A, s: Keys.S, d: Keys.D, w: Keys.W };
+      codes.c = Keys.ControlLeft;
+      for (const step of script) {
+        const code = codes[step.toLowerCase()];
+        if (step === ".") seen.push(await w.frame(jump));
+        else if (code !== undefined) (step === step.toLowerCase() ? w.down : w.up)(code);
+        else if (step === "m") w.player.activateContext("menu");
+        else w.player.deactivateContext("menu");
+      }
+      read.push(seen.join(" "));
+    }
+    return read.join(" | ");
+  }
+  const nothing = "--- --- --- --- | --R --- --- ---";
+  const starts = "--- -J- --R --- | --R PJ- --- ---";
+
+  /** `Jump` needs `Save`, on S, that needs `Ctrl`. */
+  const chain = [ofCtrl, bind(save, Keys.S, { interactions: [ChordedWith(ctrl, "isPressed")] })];
+
+  it("a chain: a menu takes the key of the last action, and a Tap or a Release starts nothing", async () => {
+    const levels = { game: chain, menu: [bind(ok, Keys.ControlLeft)] };
+    for (const script of ["csa.m...", "csa.mM..."])
+      expect(await play(script, [ChordedWith(save, "isPressed")], levels)).toBe(nothing);
+  });
+
+  it("a chain: the player lets Ctrl go, csa.C...: a Tap and a Release start", async () => {
+    const levels = { game: chain, menu: [bind(ok, Keys.K)] };
+    for (const script of ["csa.C...", "csa.mC...", "csa.S..."])
+      expect(await play(script, [ChordedWith(save, "isPressed")], levels)).toBe(starts);
+  });
+
+  it("the menu that has the only key of the action closes: a Tap or a Release starts nothing", async () => {
+    const levels = { game: [], menu: [ofCtrl], open: ["game", "menu"] };
+    const conditions = [ChordedWith(ctrl, "isPressed")];
+    expect(await play("ca.M...", conditions, levels)).toBe(nothing);
+    // The player lets a key go, and the menu stays open.
+    for (const script of ["ca.C...", "ca.A..."])
+      expect(await play(script, conditions, levels)).toBe(starts);
+  });
+
+  it("the action has a second binding, that needs an action of a closed menu: the player lets Ctrl go, and it starts", async () => {
+    const second = bind(ctrl, Keys.S, { interactions: [ChordedWith(save, "isPressed")] });
+    const levels = { game: [ofCtrl, second], menu: [bind(save, Keys.W)] };
+    for (const script of ["ca.C...", "csa.C..."])
+      expect(await play(script, [ChordedWith(ctrl, "isPressed")], levels)).toBe(starts);
+  });
+
+  it("with an isJustTriggered too, the press ends on its own: it starts as the menu takes Ctrl", async () => {
+    const levels = { game: [ofCtrl, bind(save, Keys.W)], menu: [bind(ok, Keys.ControlLeft)] };
+    const two = [ChordedWith(ctrl, "isPressed"), ChordedWith(save, "isJustTriggered")];
+    const late = "--- --- -J- --R --- | --- --R PJ- --- ---";
+    expect(await play("ca.w....", two, levels)).toBe(late);
+    expect(await play("ca.w.m...", two, levels)).toBe(late);
+  });
+
+  it("two actions that name each other: the end of one starts the Tap and the Release of the other", async () => {
+    const back = bind(save, Keys.S, { interactions: [ChordedWith(jump, "isPressed")] });
+    const levels = { game: [bind(save, Keys.D), back], menu: [bind(ok, Keys.K)] };
+    for (const script of ["dsa.D...", "dsa.mD..."])
+      expect(await play(script, [ChordedWith(save, "isPressed")], levels)).toBe(starts);
   });
 });
 

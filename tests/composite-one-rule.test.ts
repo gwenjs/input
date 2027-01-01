@@ -8,7 +8,15 @@ import { createRealEngine, startScenes } from "@gwenjs/core/testing";
 import { describe, expect, it } from "vitest";
 import { defineScene, useScenes } from "#gwen/scene";
 import { AllOf, bind, ChordedWith, Composite, Composite2D, defineAction } from "../src/index.js";
-import { Clamp, defineInputContext, InputPlugin, Keys, MouseButton } from "../src/index.js";
+import {
+  Clamp,
+  DeadZone,
+  defineInputContext,
+  InputPlugin,
+  Keys,
+  MouseButton,
+} from "../src/index.js";
+import { Release, Smooth, Tap } from "../src/index.js";
 import type { BindingEntry, BindingSource, InputPluginConfig } from "../src/index.js";
 import { readButton } from "./fixtures/levels-world.js";
 import { A, touchEvent } from "./fixtures/touch-world.js";
@@ -493,5 +501,165 @@ describe("#163 a menu takes a key, or gives one back", () => {
       "PJ- P-- P-- --R",
       "--- --- --- --- PJ-",
     ]);
+  });
+});
+
+describe("#166 a context takes a key that is not held", () => {
+  const withCtrl = bind(ok, Keys.A, { interactions: [AllOf(Keys.ControlLeft)] });
+  const tap = bind(jump, sides, { interactions: [Tap()] });
+  const release = bind(jump, sides, { interactions: [Release()] });
+
+  it("Ctrl+A is always active: Ctrl goes down in the frame where D is let go, and D still ends its Tap or its Release", async () => {
+    const shortcut: Game = { menu: withCtrl, active: both };
+    const read = [
+      await play(tap, "d.cD...", shortcut),
+      await play(release, "d.cD...", shortcut),
+      // A is held: Ctrl takes it, and it starts nothing.
+      await play(tap, "a.c...", shortcut),
+      await play(release, "a.c...", shortcut),
+    ];
+    expect(read).toEqual([
+      "--- -J- --R ---",
+      "--R PJ- --- ---",
+      "--- --- --- ---",
+      "--R --- --- ---",
+    ]);
+  });
+
+  it("the same with a menu that opens and has A", async () => {
+    // Then the player goes from D to A in the frame where the menu opens.
+    for (const script of ["d.mD...", "d.aDm..."]) {
+      expect(await play(tap, script)).toBe("--- -J- --R ---");
+      expect(await play(release, script)).toBe("--R PJ- --- ---");
+    }
+  });
+
+  it("a menu takes the Ctrl of the action, that is held: its end starts nothing, with D let go or not", async () => {
+    const menu = bind(ok, Keys.ControlLeft);
+    const chord = (each: ReturnType<typeof Tap>) =>
+      bind(jump, sides, { interactions: [AllOf(Keys.ControlLeft), each] });
+    for (const script of ["cd.m...", "cd.mD..."]) {
+      expect(await play(chord(Tap()), script, { menu })).toBe("--- --- --- ---");
+      expect(await play(chord(Release()), script, { menu })).toBe("--R --- --- ---");
+    }
+  });
+
+  it("the menu takes A, that is held: W that held the action too, let go in that frame, ends its Tap", async () => {
+    const tapOfFour = bind(jump, wasd, { interactions: [Tap()] });
+    expect(await play(tapOfFour, "aw.mW...")).toBe("--- -J- --R ---");
+    expect(await play(tapOfFour, "aw.m.W...")).toBe("--- --- -J- --R ---");
+    // A was the only one: the menu ended it.
+    expect(await play(tapOfFour, "a.mw.W..")).toBe("--- --- -J- --R");
+  });
+
+  it("with `Smooth`, D ends the press of A, and then a menu takes one: the action ends as with no menu", async () => {
+    const processors = [Smooth(0.5), DeadZone(0.2)];
+    const tap = bind(jump, sides, { interactions: [Tap()], processors });
+    const read = "--- --- --- --- --- -J- --R";
+    expect(await play(tap, "a...d....")).toBe(read);
+    for (const key of [Keys.A, Keys.D])
+      expect(await play(tap, "a...d.m...", { menu: bind(ok, key) })).toBe(read);
+  });
+
+  it("a scene opens a menu that has A, with `false`: the `Tap` of A starts nothing", async () => {
+    const tapOfA = bind(jump, Keys.A, { interactions: [Tap()] });
+    expect(await play(tapOfA, "a.3...", { lock: false })).toBe("--- --- --- ---");
+  });
+
+  it("with `Smooth`, the action ends at once and starts nothing, as the one of a key", async () => {
+    const processors = [Smooth(0.5), DeadZone(0.2)];
+    const read: string[] = [];
+    for (const source of [Keys.A, sides]) {
+      const tap = bind(jump, source, { interactions: [Tap()], processors });
+      // The menu stays open, or closes before the frame. Then the player lets A go in that frame.
+      for (const script of ["a.m.....", "a.mM.....", "a.mA....."])
+        read.push(await play(tap, script));
+      read.push(await play(bind(jump, source, { processors }), "a.m..."));
+    }
+    const nothing = "--- --- --- --- --- ---";
+    const ofOne = [nothing, nothing, nothing, "PJ- --R --- ---"];
+    expect(read).toEqual([...ofOne, ...ofOne]);
+  });
+});
+
+describe("#166 a menu opens and closes before a frame, with A held all the time", () => {
+  const sources = [Keys.A, sides];
+  const shortMenus = ["a.mM..A..", "a.nmNM..A.."];
+
+  it("a `Release` starts nothing, and starts when A is let go after its next press", async () => {
+    for (const source of sources) {
+      const release = bind(jump, source, { interactions: [Release()] });
+      for (const script of shortMenus)
+        expect(await play(release, `${script}a.A..`)).toBe("--R --- --- --- --- --R PJ- ---");
+      // The player lets A go in that frame: this is a release.
+      expect(await play(release, "a.mMA...")).toBe("--R PJ- --- ---");
+    }
+  });
+
+  it("a `Tap` starts nothing, and starts with the next tap", async () => {
+    for (const source of sources) {
+      const tap = bind(jump, source, { interactions: [Tap()] });
+      for (const script of shortMenus)
+        expect(await play(tap, `${script}a.A..`)).toBe("--- --- --- --- --- --- -J- --R");
+      expect(await play(tap, "a.mMA...")).toBe("--- -J- --R ---");
+    }
+  });
+
+  it("the same when the menu has the Ctrl of the action", async () => {
+    const menu = bind(ok, Keys.ControlLeft);
+    const chord = (each: ReturnType<typeof Tap>) =>
+      bind(jump, sides, { interactions: [AllOf(Keys.ControlLeft), each] });
+    expect(await play(chord(Tap()), "ca.mM...", { menu })).toBe("--- --- --- ---");
+    expect(await play(chord(Release()), "ca.mM...", { menu })).toBe("--R --- --- ---");
+  });
+
+  it("the same when the menu opens again, another one opens, or the bindings are loaded again", async () => {
+    for (const script of ["a.mMm...", "a.mMn...", "a.mMi..."]) {
+      expect(await play(bind(jump, sides, { interactions: [Tap()] }), script)).toBe(
+        "--- --- --- ---",
+      );
+      expect(await play(bind(jump, sides, { interactions: [Release()] }), script)).toBe(
+        "--R --- --- ---",
+      );
+    }
+  });
+
+  it("what the player ends starts a `Tap`: a key that still held the action, a short press, a new press", async () => {
+    const ends = (source: BindingSource, script: string) =>
+      play(bind(jump, source, { interactions: [Tap()] }), script);
+    const read = [
+      // W is let go. Then D is tapped while A waits.
+      await ends(wasd, "aw.mMW..."),
+      await ends(sides, "a.mMdD..."),
+      // A is let go and pressed again, under the menu or before it.
+      await ends(sides, "a.mAaM..."),
+      await ends(sides, "a.AamM..."),
+    ];
+    expect(read).toEqual(read.map(() => "--- -J- --R ---"));
+  });
+});
+
+describe("#166 known limits: several changes around one frame", () => {
+  const withCtrl = bind(ok, Keys.A, { interactions: [AllOf(Keys.ControlLeft)] });
+
+  it("A is pressed again and S let go in one frame: one more trigger, as with no scene change", async () => {
+    // The order of the two keys is not known.
+    expect(await play(wasd, "a.2.s..AaS..A.")).toBe("PJ- --- PJ- P-- PJR P-- --R");
+    expect(await play(wasd, "as..AaS..A.")).toBe("PJ- P-- PJR P-- --R");
+  });
+
+  it("A is let go just before a menu takes it, and D is held: D waits for its next press", async () => {
+    expect(await play(sides, "ad.Am..D.d.")).toBe("--- --- --- --- PJ-");
+  });
+
+  it("A is let go and pressed again as Ctrl gives it back: it waits for its next press", async () => {
+    const read = await play(Keys.A, "ca.CAa..A.a.", { menu: withCtrl, active: both });
+    expect(read).toBe("--- --- --- --- PJ-");
+  });
+
+  it("a scene opens a menu that has A with `ChordedWith`: D waits for its next press, and not with `AllOf`", async () => {
+    const opens = (menu: BindingEntry) => play(sides, "cad.3...D.d.", { menu, lock: false });
+    expect(await opens(chorded)).toBe("--- --- --- --- --- PJ-");
+    expect(await opens(withCtrl)).toBe("--- PJ- P-- P-- --R PJ-");
   });
 });

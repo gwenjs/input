@@ -122,8 +122,9 @@ describe("#158 a press of a composite that is shorter than the frame", () => {
     const read = [
       await play(wasd, ".mwW.."),
       await play(wasd, ".mwW..", { interactions: [Toggle()] }),
-      // The menu takes D, that holds the `Tap`: it starts nothing.
+      // The menu takes D, that holds the `Tap`. W is not of the menu: it is a tap, as a frame later.
       await play(wasd, "d.mwW..", { interactions: [Tap()] }),
+      await play(wasd, "d.m.wW..", { interactions: [Tap()] }),
       // W is not of the menu. S ends the `Tap`, not the menu: it is one, as a frame later.
       await play(wasd, "w.msS..", { interactions: [Tap()] }),
       await play(wasd, "w.m.sS..", { interactions: [Tap()] }),
@@ -133,7 +134,8 @@ describe("#158 a press of a composite that is shorter than the frame", () => {
     expect(read).toEqual([
       "--- -JR ---",
       "--- PJ- P--",
-      "---> --- ---",
+      "---> -J- --R",
+      "---> --- -J- --R",
       "--- -JR ---",
       "--- --- -JR ---",
       "PJ- --- --- -JR ---",

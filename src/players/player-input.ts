@@ -31,7 +31,14 @@ import { endHeldParts, type HeldParts } from "./held-parts.js";
 import { readContexts } from "./read-contexts.js";
 import { endLocks, type RebindLocks } from "./rebind-lock.js";
 import { activateOwned, forgetOwners, opensWithScene, type ContextOwners } from "./scene-input.js";
-import { endedByContext, readSource, takeInFrame, type Taken, updateTaken } from "./taken.js";
+import {
+  chordEnded,
+  endedByContext,
+  readSource,
+  takeInFrame,
+  type Taken,
+  updateTaken,
+} from "./taken.js";
 
 // Build flags set by `gwen:features`. No define (tests, a plain bundler) means on.
 const SCENES = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;
@@ -833,7 +840,7 @@ export class PlayerInput {
 
       takeInFrame(this, entry);
       // Most frames have no `_counted`. `Smooth` leaves nothing of a key that the player holds.
-      const byContext = this._counted !== undefined && endedByContext(this, entry);
+      const byContext = this._counted && endedByContext(this, entry);
       if (byContext) pp.rest();
       const rawValue = readSource(this, entry);
       const processed = rawValue === undefined ? false : pp.process(rawValue, entry.processors);
@@ -868,7 +875,7 @@ export class PlayerInput {
       if (locked) rawPressed = false;
 
       // Only what the last frame read as down can end. A short press of this frame is a press.
-      const ends = !rawPressed && !both && ip._canEnd && byContext;
+      const canEnd = !both && ip._canEnd;
 
       let result: InteractionResult;
       if (both) {
@@ -885,8 +892,9 @@ export class PlayerInput {
         // One object for each binding: two contexts can have one binding object.
         result = ip.evaluate(rawPressed, dt, this._stateOf, (RESULTS[place] ??= restResult()));
       }
-      if (ends && result.isJustTriggered) {
-        // A `Tap` or a `Release` that ends because a context took its key starts nothing.
+      if (canEnd && !ip._canEnd && (byContext || chordEnded(this, entry))) {
+        // A `Tap` or a `Release` that ends because a context took its key starts nothing, and it is
+        // not the first press of a `DoubleTap`.
         ip.rest();
         result = { ...ip.evaluate(false, 0), isJustReleased: result.isJustReleased };
       }

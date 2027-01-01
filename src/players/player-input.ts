@@ -31,7 +31,7 @@ import { endHeldParts, type HeldParts } from "./held-parts.js";
 import { readContexts } from "./read-contexts.js";
 import { endLocks, type RebindLocks } from "./rebind-lock.js";
 import { activateOwned, forgetOwners, opensWithScene, type ContextOwners } from "./scene-input.js";
-import { readSource, takesMore, type Taken, updateTaken } from "./taken.js";
+import { endedByContext, readSource, takeInFrame, type Taken, updateTaken } from "./taken.js";
 
 // Build flags set by `gwen:features`. No define (tests, a plain bundler) means on.
 const SCENES = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;
@@ -831,7 +831,10 @@ export class PlayerInput {
       const pp = this._getOrCreatePP(entry);
       const ip = this._getOrCreateIP(entry);
 
-      const more = takesMore(this, entry);
+      takeInFrame(this, entry);
+      // Most frames have no `_counted`. `Smooth` leaves nothing of a key that the player holds.
+      const byContext = this._counted !== undefined && endedByContext(this, entry);
+      if (byContext) pp.rest();
       const rawValue = readSource(this, entry);
       const processed = rawValue === undefined ? false : pp.process(rawValue, entry.processors);
 
@@ -853,9 +856,6 @@ export class PlayerInput {
         }
       }
 
-      // Only what the last frame read as down can end: a short press of this frame is one.
-      const ends = more && !rawPressed && ip._canEnd;
-
       // Chosen by a press that is still down.
       const chosen = this._chosen.has(entry);
       if (chosen) rawPressed = both = false;
@@ -866,6 +866,9 @@ export class PlayerInput {
       if (locked) pp.rest();
       // `endHeldLocks` ended it, if the source was let go: under a menu that takes the key too.
       if (locked) rawPressed = false;
+
+      // Only what the last frame read as down can end. A short press of this frame is a press.
+      const ends = !rawPressed && !both && ip._canEnd && byContext;
 
       let result: InteractionResult;
       if (both) {

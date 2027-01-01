@@ -54,12 +54,10 @@ export interface Taken {
   readonly needs: ReadonlyMap<string, ReadonlySet<string>> | undefined;
 }
 
-/** The actions that the `ChordedWith` of a button binding name, but with the condition `but`. */
-const named = ({ action, interactions }: BindingEntry, but?: string): string[] =>
+/** The actions that the `ChordedWith` of a button binding name. */
+const named = ({ action, interactions }: BindingEntry): string[] =>
   action.type === "button"
-    ? interactions.flatMap((each) =>
-        each._type === "chordedwith" && each.condition !== but ? [each.actionId] : [],
-      )
+    ? interactions.flatMap((each) => (each._type === "chordedwith" ? [each.actionId] : []))
     : [];
 
 function compute(player: PlayerInput): Taken | undefined {
@@ -390,16 +388,28 @@ export function endedByContext(player: PlayerInput, entry: BindingEntry): boolea
 }
 
 /**
- * `true` when a context ended an action that a `ChordedWith` of `entry` needs pressed. With
- * `"isJustTriggered"`, the condition ends on its own in the next frame.
+ * `true` when a context ended an action that a `ChordedWith` of `entry` names: it took the key of
+ * this action, or of one that this action names in its turn, or no open context reads it any more.
+ * The last frame read the action that `entry` names as pressed, or there is no press to end. It is
+ * not known of the next ones, that can have no open context all the time. With an
+ * `"isJustTriggered"`, the press ends on its own in the next frame. `seen` stops two actions that
+ * name each other.
  */
-export const chordEnded = (player: PlayerInput, entry: BindingEntry): boolean =>
-  named(entry, "isJustTriggered").some(
-    (id) =>
+export const chordEnded = (
+  player: PlayerInput,
+  entry: BindingEntry,
+  seen: readonly string[] = [],
+): boolean =>
+  !entry.interactions.some((each) => "condition" in each && each.condition === "isJustTriggered") &&
+  (player._plan ?? []).some(
+    ({ ref: { id }, bindings }) =>
+      named(entry).includes(id) &&
+      !seen.includes(id) &&
       !player._currentStates.get(id)?.isPressed &&
-      [...(player._counted ?? [])].some(
-        ([other]) => other.action.id === id && endedByContext(player, other),
-      ),
+      ((bindings.length === 0 && seen.length === 0) ||
+        bindings.some(
+          (other) => endedByContext(player, other) || chordEnded(player, other, [...seen, id]),
+        )),
   );
 
 /**

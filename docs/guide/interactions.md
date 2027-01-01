@@ -204,6 +204,8 @@ bind(Parry, Keys.P, {
 
 Alone, `ChordedWith` starts a `button` action as `Press()` does, like `AllOf`. An `axis1d` or `axis2d` action reads no interaction.
 
+The named action can have a `ChordedWith` too, and the order of the bindings does not matter, unless two actions wait for each other. Two actions that name each other do not work both ways: one of them never starts with the other.
+
 ---
 
 ## Processors

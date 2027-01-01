@@ -204,6 +204,8 @@ bind(Parade, Keys.P, {
 
 Seul, `ChordedWith` démarre une action `button` comme `Press()`, comme `AllOf`. Une action `axis1d` ou `axis2d` ne lit aucune interaction.
 
+L'action nommée peut avoir un `ChordedWith` elle aussi, et l'ordre des bindings ne compte pas, sauf si deux actions s'attendent l'une l'autre. Deux actions qui se nomment l'une l'autre ne marchent pas dans les deux sens : l'une d'elles ne démarre jamais avec l'autre.
+
 ---
 
 ## Processeurs

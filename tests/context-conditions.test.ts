@@ -11,11 +11,13 @@ import {
   Composite,
   Composite2D,
   defineAction,
+  DoubleTap,
   GamepadButtons,
   Hold,
   Keys,
   Release,
   Tap,
+  Toggle,
 } from "../src/index.js";
 import type { BindingEntry } from "../src/index.js";
 import { closeLevels, openLevels } from "./fixtures/levels-world.js";
@@ -243,6 +245,119 @@ describe("#98 AllOf and ChordedWith are conditions", () => {
     w.down("KeyS");
     expect(await w.frame(jump, save)).toBe("--- PJ-");
     expect(await w.frame(jump, save)).toBe("--- P--");
+  });
+});
+
+describe("#166 a context ends a press that is not over", () => {
+  const sides = Composite({ negative: Keys.A, positive: Keys.D });
+  /** `c` is Ctrl, for the action `Ctrl`. `m` opens the menu, that has `taken`. A capital ends each. */
+  async function play(
+    binding: BindingEntry,
+    script: string,
+    taken: string,
+    ofCtrl: BindingEntry[] = [bind(ctrl, Keys.ControlLeft)],
+  ): Promise<string> {
+    const game = [...ofCtrl, binding];
+    const w = await openLevels({ game: [0, game], menu: [10, [bind(ok, taken)]] }, ["game"]);
+    const codes: Record<string, string> = { a: Keys.A, d: Keys.D, c: Keys.ControlLeft };
+    const read: string[] = [];
+    for (const step of script) {
+      const code = codes[step.toLowerCase()];
+      if (step === ".") read.push(await w.frame(jump));
+      else if (code !== undefined) (step === step.toLowerCase() ? w.down : w.up)(code);
+      else if (step === "m") w.player.activateContext("menu");
+      else w.player.deactivateContext("menu");
+    }
+    return read.join(" ");
+  }
+
+  it.each([
+    ["a key", Keys.A],
+    ["a composite", sides],
+  ])(
+    "%s with ChordedWith: a menu takes the key of its action, and a Tap or a Release starts nothing",
+    async (_, source) => {
+      const chorded = (each: ReturnType<typeof Tap>) =>
+        bind(jump, source, { interactions: [ChordedWith(ctrl, "isPressed"), each] });
+      // The menu stays open, or closes before the frame.
+      for (const script of ["ca.m...", "ca.mM..."]) {
+        expect(await play(chorded(Tap()), script, Keys.ControlLeft)).toBe("--- --- --- ---");
+        expect(await play(chorded(Release()), script, Keys.ControlLeft)).toBe("--R --- --- ---");
+      }
+      // The player lets Ctrl go: both start, with a menu that takes another key too.
+      for (const script of ["ca.C...", "ca.mC..."]) {
+        expect(await play(chorded(Tap()), script, Keys.K)).toBe("--- -J- --R ---");
+        expect(await play(chorded(Release()), script, Keys.K)).toBe("--R PJ- --- ---");
+      }
+    },
+  );
+
+  it("ChordedWith: the menu takes another key of its action, and the player lets Ctrl go: a Tap starts", async () => {
+    const tap = bind(jump, Keys.A, { interactions: [ChordedWith(ctrl, "isPressed"), Tap()] });
+    const ofCtrl = [bind(ctrl, Composite({ negative: Keys.ControlLeft, positive: Keys.D }))];
+    expect(await play(tap, "ca.mC...", Keys.D, ofCtrl)).toBe("--- -J- --R ---");
+  });
+
+  it.each<[string, BindingEntry[], string]>([
+    ["another binding holds its action", [bind(ctrl, Keys.D), bind(ctrl, Keys.ControlLeft)], "cda"],
+    [
+      "a Toggle holds its action",
+      [bind(ctrl, Keys.ControlLeft, { interactions: [Toggle()] })],
+      "ca",
+    ],
+  ])(
+    "ChordedWith: %s when the menu takes Ctrl, and the player lets A go: it starts",
+    async (_, ofCtrl, held) => {
+      const chorded = (each: ReturnType<typeof Tap>) =>
+        bind(jump, Keys.A, { interactions: [ChordedWith(ctrl, "isPressed"), each] });
+      const ends = (each: ReturnType<typeof Tap>, script: string) =>
+        play(chorded(each), held + script, Keys.ControlLeft, ofCtrl);
+      for (const script of [".mA...", ".mMA..."]) {
+        expect(await ends(Tap(), script)).toBe("--- -J- --R ---");
+        expect(await ends(Release(), script)).toBe("--R PJ- --- ---");
+      }
+    },
+  );
+
+  it("ChordedWith: a Toggle holds its action when the menu takes Ctrl, and the AllOf of the binding ends: it starts", async () => {
+    const ofCtrl = [bind(ctrl, Keys.ControlLeft, { interactions: [Toggle()] })];
+    const chorded = (each: ReturnType<typeof Tap>) =>
+      bind(jump, Keys.A, { interactions: [AllOf(Keys.D), ChordedWith(ctrl, "isPressed"), each] });
+    const ends = (each: ReturnType<typeof Tap>) =>
+      play(chorded(each), "cda.mD...", Keys.ControlLeft, ofCtrl);
+    expect(await ends(Tap())).toBe("--- -J- --R ---");
+    expect(await ends(Release())).toBe("--R PJ- --- ---");
+  });
+
+  it("ChordedWith: the menu ends another action, on D, and the player lets Ctrl go: a Tap starts", async () => {
+    const tap = bind(jump, Keys.A, { interactions: [ChordedWith(ctrl, "isPressed"), Tap()] });
+    const others = [bind(ctrl, Keys.ControlLeft), bind(save, Keys.D)];
+    expect(await play(tap, "cda.mC...", Keys.D, others)).toBe("--- -J- --R ---");
+  });
+
+  it("A is held with no Ctrl when a menu takes it: the first press of Ctrl+A twice still counts", async () => {
+    const twice = bind(jump, Keys.A, { interactions: [AllOf(Keys.ControlLeft), DoubleTap()] });
+    const read = await play(twice, "ca.A.Ca.mM.Ac.a.A.", Keys.A);
+    expect(read).toBe("--- --- --- --- --- --- PJ-");
+  });
+
+  it("ChordedWith on the start of an action ends on its own: a Tap starts, with the menu or not", async () => {
+    const interactions = [ChordedWith(ctrl, "isJustTriggered"), Tap()];
+    const tap = bind(jump, Keys.A, { interactions });
+    expect(await play(tap, "a.c....", Keys.ControlLeft)).toBe("--- --- -J- --R ---");
+    expect(await play(tap, "a.c.m...", Keys.ControlLeft)).toBe("--- --- -J- --R ---");
+  });
+
+  it.each([
+    ["a key", Keys.A],
+    ["a composite", sides],
+  ])("%s: a press that a menu ends is not the first one of a DoubleTap", async (_, source) => {
+    const twice = bind(jump, source, { interactions: [DoubleTap()] });
+    for (const script of ["a.mM.A.a.A.", "a.m.A.M.a.A."])
+      expect(await play(twice, script, Keys.A)).not.toContain("J");
+    // Two presses of the player start it. The menu between them ends none.
+    expect(await play(twice, "a.mM.A.a.A.a.A.", Keys.A)).toBe("--- --- --- --- --- --- PJ-");
+    expect(await play(twice, "a.A.mM.a.A.", Keys.A)).toBe("--- --- --- --- PJ-");
   });
 });
 

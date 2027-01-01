@@ -55,7 +55,7 @@ export interface Taken {
 }
 
 /** The actions that the `ChordedWith` of a button binding name. */
-const named = ({ action, interactions }: BindingEntry): string[] =>
+export const named = ({ action, interactions }: BindingEntry): string[] =>
   action.type === "button"
     ? interactions.flatMap((each) => (each._type === "chordedwith" ? [each.actionId] : []))
     : [];

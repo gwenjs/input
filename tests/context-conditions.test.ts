@@ -373,11 +373,19 @@ describe("#170 a context ends a ChordedWith, and the player lets nothing go", ()
       game,
       menu,
       open = ["game"],
-    }: { game: BindingEntry[]; menu: BindingEntry[]; open?: string[] },
+      or,
+    }: {
+      game: BindingEntry[];
+      menu: BindingEntry[];
+      open?: string[];
+      /** The conditions of a second binding of `Jump`. */
+      or?: InteractionDescriptor[];
+    },
   ): Promise<string> {
     const read: string[] = [];
     for (const each of [Tap(), Release()]) {
       const level = [...game, jumpWith(...conditions, each)];
+      if (or) level.push(jumpWith(...or, each));
       const w = await openLevels({ game: [0, level], menu: [10, menu] }, open);
       const seen: string[] = [];
       const codes: Record<string, string> = { a: Keys.A, s: Keys.S, d: Keys.D, w: Keys.W };
@@ -440,6 +448,42 @@ describe("#170 a context ends a ChordedWith, and the player lets nothing go", ()
     const levels = { game: [bind(save, Keys.D), back], menu: [bind(ok, Keys.K)] };
     for (const script of ["dsa.D...", "dsa.mD..."])
       expect(await play(script, [ChordedWith(save, "isPressed")], levels)).toBe(starts);
+  });
+
+  /** What the guide says to write when the menu that closes had a key of the named action (#173). */
+  it("an AllOf for each key in place of ChordedWith: a menu that had one closes, nothing starts", async () => {
+    const named = { game: [bind(ctrl, Keys.S)], menu: [ofCtrl], or: [AllOf(Keys.S)] };
+    const open = ["game", "menu"];
+    const read = (script: string, levels: { open?: string[] } = {}) =>
+      play(script, [AllOf(Keys.ControlLeft)], { ...named, ...levels });
+    expect(await read("ca.M...", { open })).toBe("--- --- --- --- | --- --- --- ---");
+    // The player lets a key go: with the menu closed, each of the two starts it.
+    for (const script of ["ca.C...", "ca.A...", "sa.S...", "sa.A..."])
+      expect(await read(script)).toBe(starts);
+  });
+
+  it("an AllOf with the keys of a chain: a menu that had one closes, and nothing starts", async () => {
+    const levels = { game: chain.slice(1), menu: [ofCtrl] };
+    const keys = [AllOf(Keys.ControlLeft, Keys.S)];
+    const open = ["game", "menu"];
+    const silent = "--- --- --- --- | --- --- --- ---";
+    expect(await play("csa.M...", keys, { ...levels, open })).toBe(silent);
+    for (const script of ["csa.C...", "csa.S...", "csa.A..."])
+      expect(await play(script, keys, levels)).toBe(starts);
+  });
+
+  it("the named action has its keys in one context: a menu closes, and nothing starts", async () => {
+    const both = [ofCtrl, bind(ctrl, Keys.S)];
+    const other = [bind(ok, Keys.K)];
+    for (const levels of [
+      { game: [], menu: both, open: ["game", "menu"] },
+      { game: both, menu: other, open: ["game", "menu"] },
+    ]) {
+      const named = [ChordedWith(ctrl, "isPressed")];
+      expect(await play("ca.M...", named, levels)).toBe(nothing);
+      for (const script of ["ca.C...", "ca.A...", "sa.S..."])
+        expect(await play(script, named, levels)).toBe(starts);
+    }
   });
 });
 

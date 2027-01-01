@@ -478,6 +478,21 @@ describe("#98 a key that is held when a context takes it, or gives it back", () 
     expect([...seen]).toEqual(["---"]);
   });
 
+  it.each([
+    ["X", GamepadStick.LeftX],
+    ["Y", GamepadStick.LeftY],
+  ])("a smooth stick that is held stays pressed when a menu takes its %s", async (_, axis) => {
+    const stick = bind(jump, GamepadStick.Left, { processors: [Smooth(0.5), DeadZone(0.5)] });
+    const menu = [bind(turn, axis)];
+    const w = await openLevels({ game: [0, [stick]], menu: [10, menu] }, ["game"]);
+    w.pad.axes.splice(0, 2, 0.8, 0.6);
+    for (let i = 0; i < 8; i += 1) await w.frame();
+    w.player.activateContext("menu");
+    const seen = new Set<string>();
+    for (let i = 0; i < 5; i += 1) seen.add(await w.frame(jump));
+    expect([...seen]).toEqual(["P--"]);
+  });
+
   it("a smooth axis has no tail of what was taken", async () => {
     const smooth = bind(move, wasd, { processors: [Smooth(0.5)] });
     const w = await openLevels({ game: [0, [smooth]], menu: [10, [bind(look, wasd)]] }, ["game"]);

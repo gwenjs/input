@@ -27,6 +27,8 @@ interface Options {
   /** An action has the right button. */
   right?: boolean;
   contextMenu?: boolean;
+  /** The id of a canvas of the page, which the positions then start from. */
+  canvas?: string;
 }
 const Order = defineAction("Order", { type: "button" });
 const orders = defineInputContext("orders", {
@@ -57,7 +59,7 @@ const reader = (read: Read) =>
 async function openGame(
   id: string,
   size?: readonly [number, number],
-  { right = false, contextMenu }: Options = {},
+  { right = false, contextMenu, canvas }: Options = {},
 ): Promise<void> {
   const container = document.getElementById(id);
   if (container === null) throw new Error(`no element ${id}`);
@@ -69,7 +71,14 @@ async function openGame(
     engine.provide("screenSizeProvider", StaticSizeProvider({ width, height }));
   }
   engine.inject("layerManager").register(surface());
-  await engine.use(InputPlugin({ contexts: right ? { orders } : {}, mouse: { contextMenu } }));
+  const own = canvas === undefined ? null : document.getElementById(canvas);
+  await engine.use(
+    InputPlugin({
+      contexts: right ? { orders } : {},
+      mouse: { contextMenu },
+      canvas: own instanceof HTMLCanvasElement ? own : undefined,
+    }),
+  );
   const read: Read = { type: "", point: [0, 0], moved: [0, 0], pressed: [0, 0] };
   await engine.use(reader(read)());
   await engine.start();

@@ -9,7 +9,7 @@ declare global {
     openGame?: (
       id: string,
       size?: readonly [number, number],
-      options?: { right?: boolean; contextMenu?: boolean },
+      options?: { right?: boolean; contextMenu?: boolean; canvas?: string },
     ) => Promise<void>;
     games?: Record<string, { type: string; point: number[]; moved: number[]; pressed: number[] }>;
   }

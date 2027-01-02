@@ -7,6 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 interface Options {
   right?: boolean;
   contextMenu?: boolean;
+  canvas?: string;
 }
 declare global {
   // `openGame` and `games` are in game-point.pw.ts.
@@ -29,6 +30,7 @@ async function openGames(page: Page, a: Options, b: Options): Promise<void> {
         "beforeend",
         element("a", 40) +
           element("b", 440) +
+          `<canvas id="own" width="80" height="80" style="position:absolute;left:800px;top:20px"></canvas>` +
           `<b style="position:absolute;left:40px;top:20px">Score</b>` +
           `<input style="position:absolute;left:200px;top:20px;width:100px;height:30px">`,
       );
@@ -88,4 +90,11 @@ test("the menu of the browser is stopped on the game that has the right button, 
 test("each game stops the menu on itself only, as its setting says", async ({ page }) => {
   await openGames(page, { right: true, contextMenu: true }, { contextMenu: false });
   expect(await menusAt(page, [A, B, BESIDE])).toEqual([true, false, true]);
+});
+
+test("a canvas of your own is the game for the menu, as it is for the positions", async ({
+  page,
+}) => {
+  await openGames(page, { contextMenu: false, canvas: "own" }, {});
+  expect(await menusAt(page, [[840, 60], A, BESIDE])).toEqual([false, true, true]);
 });

@@ -226,6 +226,20 @@ describe("the menu of the browser (#177)", () => {
     }
   });
 
+  it("a right click that the player chose stops the menu until its release, also when the game refuses it", async () => {
+    const w = await openWith(Left);
+    const chosen = w.handle.engine.inject("input").player(0).captureNextInput();
+    fire(w, "mousedown", 10, 10, 2);
+    await frame(w);
+    const source = await chosen;
+    await frame(w);
+    // Windows asks for the menu just after the release.
+    fire(w, "mouseup", 10, 10, 2);
+    const atRelease = stopped(w);
+    await frame(w);
+    expect([source, atRelease, stopped(w)]).toEqual([Right, true, false]);
+  });
+
   it("the plugin stopped, it stops no menu any more", async () => {
     const w = await openWith(Right);
     const before = stopped(w);

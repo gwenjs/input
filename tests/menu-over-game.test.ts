@@ -4,7 +4,7 @@
  * `e2e/menu-over-game.pw.ts`.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { usePointer } from "../src/index.js";
+import { TouchGesture, usePointer } from "../src/index.js";
 import {
   A,
   B,
@@ -219,6 +219,31 @@ describe("a finger stays where it began (#178)", () => {
     },
   );
 
+  it("a finger slides on a card, which the game keeps or removes: a swipe with its whole move, and no tap", async () => {
+    const w = await open();
+    const { touch } = w.handle.engine.inject("input");
+    const seen: unknown[] = [];
+    for (const removed of [false, true]) {
+      const card = put(`<button id="at" data-gwen-input="on">Card</button>`);
+      finger(card, "touchstart", [A], [A]);
+      if (removed) card.remove();
+      const there = { ...A, x: A.x + 200 };
+      finger(card, "touchmove", [there], [there]);
+      const point = touch?.points.get(A.id);
+      seen.push([point?.position.x, point?.deltaPosition.x]);
+      finger(card, "touchend", [there]);
+      await frame(w);
+      const gestures = [TouchGesture.Swipe({ direction: "right" }), TouchGesture.Tap()];
+      seen.push(gestures.map((gesture) => touch?.isGestureActive(gesture)));
+      await frame(w);
+    }
+    const slide = [
+      [A.x + 200, 200],
+      [true, false],
+    ];
+    expect(seen).toEqual([...slide, ...slide]);
+  });
+
   it("two fingers on a card, then on a card and around it: the game removes it, and each end counts", async () => {
     const w = await open();
     const seen: string[] = [];
@@ -311,5 +336,17 @@ describe("a finger on a virtual control is not the pointer (#178)", () => {
     await frame(w);
     seen.push(pointer(w));
     expect(seen).toEqual(["touch --R", "touch PJ-"]);
+  });
+
+  it("a tap that no frame saw, its id then on a control: the next scene does not read it", async () => {
+    const w = await openWorld({ target: window, buttons: ["jump"] });
+    const control = document.getElementById("gwen-input-overlay")?.children[0];
+    if (control === undefined) throw new Error("no virtual button");
+    finger(document.body, "touchstart", [A], [A]);
+    finger(document.body, "touchend", [A]);
+    finger(control, "touchstart", [A], [A]);
+    await w.scenes.replace(w.other);
+    await frame(w);
+    expect(pointer(w)).toBe("mouse ---");
   });
 });

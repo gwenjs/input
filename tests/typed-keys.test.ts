@@ -51,6 +51,7 @@ describe("a key typed in a text field is not for the game (#178)", () => {
     `<input id="at" type="range">`,
     `<input id="at" type="BUTTON">`,
     `<div id="at" contenteditable="false">Name</div>`,
+    `<div contenteditable><div contenteditable="false"><button id="at">Shop</button></div></div>`,
     `<div data-gwen-input="off"><p id="at">Paused</p></div>`,
     `<input id="at" data-gwen-input="on">`,
   ])("the game reads a key pressed on %s", async (html) => {
@@ -73,6 +74,15 @@ describe("a key typed in a text field is not for the game (#178)", () => {
     key(document.body, "keydown");
     const held = await down(w);
     key(field, "keyup");
+    expect([held, await down(w)]).toEqual([true, false]);
+  });
+
+  it("a key held in the game and released beside its canvas is released", async () => {
+    const canvas = put(`<canvas id="at"></canvas>`);
+    const w = await openWorld({ target: canvas });
+    key(canvas, "keydown");
+    const held = await down(w);
+    key(document.body, "keyup");
     expect([held, await down(w)]).toEqual([true, false]);
   });
 

@@ -81,7 +81,7 @@ The nearest mark wins. Only the start counts: a press in the game that ends on a
 
 A browser can give no `click` to a second finger, when the first one holds a virtual stick for example. For a button used during the action, listen to `pointerdown`, and call `event.preventDefault()` in it: without this, a button that hides its menu lets the click fall in the game.
 
-A game with no GWEN renderer, shown in a `<dialog>`, needs `data-gwen-input="on"` on its canvas.
+When the game itself is shown in a dialog (`<dialog>` or `role="dialog"`), write `data-gwen-input="on"` on the element around the game and its texts, and `"off"` on each menu in it.
 
 ## MouseDevice
 

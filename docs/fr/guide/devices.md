@@ -81,7 +81,7 @@ La marque la plus proche gagne. Seul le début compte : un appui dans le jeu qui
 
 Un navigateur peut ne pas donner de `click` à un deuxième doigt, quand le premier tient un stick virtuel par exemple. Pour un bouton utilisé pendant l'action, écoutez `pointerdown`, et appelez-y `event.preventDefault()` : sans cela, un bouton qui cache son menu laisse le clic tomber dans le jeu.
 
-Un jeu sans moteur de rendu GWEN, montré dans un `<dialog>`, a besoin de `data-gwen-input="on"` sur son canvas.
+Quand le jeu lui-même est montré dans une fenêtre (`<dialog>` ou `role="dialog"`), écrivez `data-gwen-input="on"` sur l'élément qui entoure le jeu et ses textes, et `"off"` sur chaque menu dedans.
 
 ## MouseDevice
 

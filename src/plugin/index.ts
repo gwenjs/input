@@ -3,6 +3,7 @@ import type { GwenPluginEngine } from "@gwenjs/schema";
 import { normalizeConfig } from "./config.js";
 import type { InputPluginConfig } from "./config.js";
 import { browserMenu } from "./browser-menu.js";
+import { isOfGame } from "../devices/page-point.js";
 import { inputProvides, PLAYER_KEYS, validateInputOptions } from "./provides.js";
 import { InputService } from "../players/input-service.js";
 import { PlayerInput } from "../players/player-input.js";
@@ -137,7 +138,11 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
           onContextMenu = browserMenu({
             setting: opts.mouse?.contextMenu,
             players: () => players,
-            game: () => [engine.tryInject("layerManager")?.root, cfg.canvas],
+            // The same element as for the positions.
+            game: () =>
+              cfg.canvas && !isOfGame(cfg.canvas)
+                ? cfg.canvas
+                : (engine.tryInject("layerManager")?.root ?? cfg.canvas),
           });
           cfg.eventTarget.addEventListener("contextmenu", onContextMenu);
 

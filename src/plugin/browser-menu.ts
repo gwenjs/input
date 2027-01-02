@@ -30,8 +30,8 @@ interface BrowserMenu {
   /** `true`: never stopped. `false`: always. `undefined`: when an action has the right button. */
   readonly setting: boolean | undefined;
   readonly players: () => readonly PlayerInput[];
-  /** The elements that show the game. With none, it is all that the plugin listens to. */
-  readonly game: () => readonly (Element | null | undefined)[];
+  /** The element that shows the game. With none, it is all that the plugin listens to. */
+  readonly game: () => Element | null | undefined;
 }
 
 /** The listener of `contextmenu` of one game. */
@@ -40,6 +40,6 @@ export const browserMenu =
   (event: Event): void => {
     if (setting === true || !(event instanceof MouseEvent) || isForPage(event)) return;
     if (setting === undefined && !players().some(wantsRight)) return;
-    const shown = game().filter((element) => element instanceof Element);
-    if (shown.length === 0 || shown.some((element) => isOn(element, event))) event.preventDefault();
+    const element = game();
+    if (!element || isOn(element, event)) event.preventDefault();
   };

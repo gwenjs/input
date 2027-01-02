@@ -137,14 +137,16 @@ Un enregistrement ne contient que des actions. Pour un endroit qu'une relecture 
 
 ```ts
 bind(Order, MouseButton.Right)
-bind(OrderAt, MousePressPosition(MouseButton.Right))   // ou MouseReleasePosition()
+bind(OrderAt, MousePressPosition(MouseButton.Right))   // ou MouseReleasePosition(…)
 ```
+
+La relecture a la même limite que pour chaque bouton : [un appui plus court qu'une frame](/fr/guide/recording#notes) n'est pas dans l'enregistrement. Son endroit y est.
 
 Si le joueur peut changer le bouton de `Order`, changez celui de `OrderAt` avec lui.
 
 ### Le menu du clic droit
 
-Un clic droit ouvre le menu du navigateur. Le plugin l'arrête sur le jeu quand une action a le bouton droit, ou pendant que le joueur choisit un bouton avec `captureNextInput()`. Il suit une liaison que le joueur change. À côté du jeu, et sur les boutons et les champs de texte de la page, le menu s'ouvre comme d'habitude.
+Un clic droit ouvre le menu du navigateur. Le plugin l'arrête sur le jeu quand une action a le bouton droit, ou pendant que le joueur choisit un bouton avec `captureNextInput()`. Il suit une liaison que le joueur change. À côté de l'élément du jeu (votre `canvas`, ou le `container` du moteur de rendu), et sur les boutons et les champs de texte de la page, le menu s'ouvre comme d'habitude. Sans `container`, le jeu est toute la page.
 
 ```ts
 InputPlugin({ mouse: { contextMenu: false } })   // jamais sur le jeu

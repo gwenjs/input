@@ -80,6 +80,10 @@ function brokenField(
   source: object,
   kind: string,
 ): { expected: string; received: string } | undefined {
+  const button: unknown = "button" in source ? source.button : undefined;
+  if (kind.endsWith("-position") && typeof button !== "number") {
+    return { expected: `a number for "button" of "${kind}"`, received: typeName(button) };
+  }
   const fields: [string, unknown][] = Object.entries(source);
   for (const [field, value] of fields) {
     if (value === null || ["string", "number", "boolean", "undefined"].includes(typeof value))

@@ -15,7 +15,8 @@ export type ScreenReader = () => ScreenInfoStore | undefined;
 export type PagePointReader = (clientX: number, clientY: number, out: PointInGame) => void;
 
 /** Whether a GWEN renderer draws the game on `canvas`: one that is only inside a layer is not that. */
-const isOfGame = (canvas: HTMLCanvasElement): boolean => canvas.hasAttribute("data-gwen-layer");
+export const isOfGame = (canvas: HTMLCanvasElement): boolean =>
+  canvas.hasAttribute("data-gwen-layer");
 
 /**
  * The first that exists: the box of a `canvas` that is not of the game, the screen service, the box

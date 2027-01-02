@@ -137,14 +137,16 @@ A recording holds actions only. For a place that a replay gives back, bind it to
 
 ```ts
 bind(Order, MouseButton.Right)
-bind(OrderAt, MousePressPosition(MouseButton.Right))   // or MouseReleasePosition()
+bind(OrderAt, MousePressPosition(MouseButton.Right))   // or MouseReleasePosition(…)
 ```
+
+The replay has the same limit as for each button: [a press shorter than one frame](/guide/recording#notes) is not in the recording. Its place is.
 
 If the player can change the button of `Order`, change the one of `OrderAt` with it.
 
 ### The menu of the right click
 
-A right click opens the menu of the browser. The plugin stops it on the game when an action has the right button, or while the player chooses a button with `captureNextInput()`. It follows a binding that the player changes. Beside the game, and on the buttons and the text fields of the page, the menu opens as usual.
+A right click opens the menu of the browser. The plugin stops it on the game when an action has the right button, or while the player chooses a button with `captureNextInput()`. It follows a binding that the player changes. Beside the element of the game (your `canvas`, or the `container` of the renderer), and on the buttons and the text fields of the page, the menu opens as usual. With no `container`, the game is the whole page.
 
 ```ts
 InputPlugin({ mouse: { contextMenu: false } })   // never on the game

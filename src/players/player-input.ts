@@ -194,9 +194,11 @@ export class PlayerInput {
 
   /** Resolve function for an in-progress `captureNextInput` call. */
   private _captureResolve: ((source: BindingSource | null) => void) | null = null;
-  /** @internal The player chooses an input now. */
+  /** The player chose the right button, and holds it since. */
+  private _choseRight = false;
+  /** @internal The player chooses an input now, or still holds the right button just chosen. */
   get _capturing(): boolean {
-    return this._captureResolve !== null;
+    return this._captureResolve !== null || this._choseRight;
   }
   /** Remaining milliseconds until `captureNextInput` times out. */
   private _captureTimeoutMs: number | null = null;
@@ -390,6 +392,7 @@ export class PlayerInput {
     endHeldLocks(this);
     endHeldParts(this);
 
+    this._choseRight &&= this._devices.mouse.isButtonPressed(2);
     // Tick captureNextInput timeout and scan for first just-pressed input
     if (this._captureResolve !== null) {
       // Scan keyboard. A key with no name (virtual keyboard) cannot be bound: every such key has it.
@@ -408,6 +411,7 @@ export class PlayerInput {
         const resolve = this._captureResolve;
         this._captureResolve = null;
         this._captureTimeoutMs = null;
+        this._choseRight = justPressedBtns[0] === 2;
         resolve(mouseButtonSource(justPressedBtns[0]));
         return;
       }

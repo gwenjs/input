@@ -168,6 +168,8 @@ Un clic sur un bouton d'un menu est pour le menu, et `captureNextInput()` ne le 
 
 Certains claviers virtuels envoient un appui sans nommer la touche. Une telle touche ne peut pas être liée à une action : `captureNextInput()` l'écarte et continue d'attendre. Pour « appuyez sur une touche », lisez `input.keyboard.getJustPressedKeys()` à chaque frame, avec `input = useInput()` : il voit aussi une touche sans nom, sous la forme `""`.
 
+Un clavier virtuel s'ouvre pour un champ de texte, et une touche tapée dans un champ est pour le champ. Pour la lire de ces deux façons, écrivez `data-gwen-input="on"` sur ce champ.
+
 ## Import/export des bindings
 
 ### exportBindings

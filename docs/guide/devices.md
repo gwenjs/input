@@ -46,6 +46,8 @@ The keyboard device registers a `blur` listener on `window` and resets all state
 
 A key typed in a text field of the page (`<input>`, `<textarea>`, `<select>`, `contenteditable`) is for the field: a name with a space in it does not make the hero jump. Its release always reaches the game. A `<button>` keeps no key: after a click on it, the hero goes on walking. To give the keys of a field to the game, write `data-gwen-input="on"` on it.
 
+A field keeps the focus, and the keys, after the player has finished with it. If it stays on the page, call `blur()` on it then.
+
 A browser clicks the button that has the focus when the player presses Space or Enter. If the game uses these keys, call `button.blur()` in the click of the button.
 
 ## The point of the game under the pointer

@@ -17,7 +17,9 @@ const FIELD =
  */
 export function isTyped(event: Event): boolean {
   for (const node of event.composedPath()) {
-    if (node instanceof Element && node.matches(FIELD)) return node.getAttribute(MARK) !== "on";
+    if (!(node instanceof Element)) continue;
+    if (node.matches(FIELD)) return node.getAttribute(MARK) !== "on";
+    if (node.matches('[contenteditable="false"]')) return false;
   }
   return false;
 }

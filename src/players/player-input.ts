@@ -592,7 +592,8 @@ export class PlayerInput {
    * Resolves with the first just-pressed source detected.
    * Resolves `null` if the timeout elapses without input.
    * A key with no name (virtual keyboard) is not a source: for "press any key", read
-   * `keyboard.getJustPressedKeys()` of the input service, which sees it too.
+   * `keyboard.getJustPressedKeys()` of the input service, which sees it too. A key typed in a
+   * text field is for the field, unless the field has `data-gwen-input="on"`.
    *
    * Useful for "press a button to rebind" UX flows.
    *

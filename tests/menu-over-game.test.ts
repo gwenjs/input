@@ -219,6 +219,34 @@ describe("a finger stays where it began (#178)", () => {
     },
   );
 
+  it("two fingers on a card, then on a card and around it: the game removes it, and each end counts", async () => {
+    const w = await open();
+    const seen: string[] = [];
+    for (const around of [false, true]) {
+      const card = put(`<div data-gwen-input="on"><button id="at">Card</button></div>`);
+      const hand = card.parentElement ?? card;
+      const first = around ? hand : card;
+      finger(first, "touchstart", [A], [A]);
+      finger(card, "touchstart", [B], [A, B]);
+      finger(card, "touchend", [B], [A]);
+      await frame(w);
+      hand.remove();
+      finger(first, "touchend", [A]);
+      await frame(w);
+      seen.push(pointer(w));
+      await frame(w);
+    }
+    expect(seen).toEqual(["touch --R", "touch --R"]);
+  });
+
+  it("the plugin stopped with a finger down: it keeps no listener on the element", async () => {
+    const w = await open();
+    const card = put(`<button id="at" data-gwen-input="on">Card</button>`);
+    finger(card, "touchstart", [A], [A]);
+    await w.handle.dispose();
+    expect(finger(card, "touchend", [A]).defaultPrevented).toBe(false);
+  });
+
   it("the id of a finger whose end was lost comes back on a button: the game lets it go", async () => {
     const w = await open();
     finger(document.body, "touchstart", [A], [A]);
@@ -265,5 +293,23 @@ describe("a finger on a virtual control is not the pointer (#178)", () => {
     await frame(w);
     lifted.push(pointer(w));
     expect(lifted).toEqual(["touch --R", "mouse ---"]);
+  });
+
+  it("the id of a finger goes to a control, then back, in one frame: each keeps its own release", async () => {
+    const w = await openWorld({ target: window, buttons: ["jump"] });
+    const control = document.getElementById("gwen-input-overlay")?.children[0];
+    if (control === undefined) throw new Error("no virtual button");
+    finger(document.body, "touchstart", [A], [A]);
+    await frame(w);
+    finger(document.body, "touchend", [A]);
+    finger(control, "touchstart", [A], [A]);
+    await frame(w);
+    const seen = [pointer(w)];
+    await frame(w);
+    finger(control, "touchend", [A]);
+    finger(document.body, "touchstart", [A], [A]);
+    await frame(w);
+    seen.push(pointer(w));
+    expect(seen).toEqual(["touch --R", "touch PJ-"]);
   });
 });

@@ -168,6 +168,8 @@ A click on a button of a menu is for the menu, and `captureNextInput()` does not
 
 Some virtual keyboards press a key and give it no name. Such a key cannot be bound: `captureNextInput()` leaves it out and goes on waiting. For "press any key", read `input.keyboard.getJustPressedKeys()` each frame, with `input = useInput()`: it sees a key with no name too, as `""`.
 
+A virtual keyboard opens for a text field, and a key typed in a field is for the field. To read it in these two ways, write `data-gwen-input="on"` on this field.
+
 ## Binding import/export
 
 ### exportBindings

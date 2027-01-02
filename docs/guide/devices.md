@@ -44,6 +44,12 @@ import { Keys } from '@gwenjs/input/constants'
 
 The keyboard device registers a `blur` listener on `window` and resets all states when the page loses focus, preventing stuck keys.
 
+A key typed in a text field of the page (`<input>`, `<textarea>`, `<select>`, `contenteditable`) is for the field: a name with a space in it does not make the hero jump. Its release always reaches the game. A `<button>` keeps no key: after a click on it, the hero goes on walking. To give the keys of a field to the game, write `data-gwen-input="on"` on it.
+
+A field keeps the focus, and the keys, after the player has finished with it. If it stays on the page, call `blur()` on it then.
+
+A browser clicks the button that has the focus when the player presses Space or Enter. If the game uses these keys, call `button.blur()` in the click of the button.
+
 ## The point of the game under the pointer
 
 `usePointer().position`, `useMouse().position` and the `position` of a finger are points of the game. They are in the CSS pixels that `useScreen()` gives, from the top left corner of the game. This holds wherever the game is in the page, and when its picture is stretched. There is no option to set.

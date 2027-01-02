@@ -118,3 +118,21 @@ test("one finger on the stick, one on a button: each does its own", async ({ pag
   const held = { steer: "1.00", pointer: "mouse:---" };
   expect(seen).toMatchObject([held, held, held]);
 });
+
+test("Space typed in a field is written there, and the hero does not jump", async ({ page }) => {
+  const { frame } = await openMenu(page);
+  const jumps = async () => {
+    await frame();
+    return page.evaluate(() => window.jumps);
+  };
+  await page.evaluate(() => {
+    document.body.append(document.createElement("input"));
+  });
+  await page.focus("input");
+  await page.keyboard.press("Space");
+  const typed = await jumps();
+  const text = await page.inputValue("input");
+  await page.evaluate(() => document.querySelector("input")?.blur());
+  await page.keyboard.press("Space");
+  expect([typed, text, await jumps()]).toEqual([0, " ", 1]);
+});

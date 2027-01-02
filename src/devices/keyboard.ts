@@ -17,6 +17,7 @@
 import type { InputDevice } from "./index.js";
 import { ButtonStateMachine } from "./button-state-machine.js";
 import { KeyLetters } from "./key-letters.js";
+import { isTyped } from "./page-element.js";
 
 export type KeyState = "idle" | "justPressed" | "held" | "justReleased";
 
@@ -35,7 +36,7 @@ export class KeyboardDevice implements InputDevice {
   readonly letters = new KeyLetters();
 
   private onKeyDown = (e: Event): void => {
-    if (!hasCode(e)) return;
+    if (!hasCode(e) || isTyped(e)) return;
     // An OS repeat of a key that is not down (held through a lost focus) is not a press.
     if (e.repeat && !this.machine.down.has(e.code)) return;
     this.machine.press(e.code);
@@ -56,6 +57,8 @@ export class KeyboardDevice implements InputDevice {
     target.addEventListener("keyup", this.onKeyUp);
     if (typeof window !== "undefined") {
       window.addEventListener("blur", this.onBlur);
+      // A key of the game can be released in a field that stops the event, or beside `target`.
+      window.addEventListener("keyup", this.onKeyUp, true);
     }
   }
 
@@ -65,6 +68,7 @@ export class KeyboardDevice implements InputDevice {
     target.removeEventListener("keyup", this.onKeyUp);
     if (typeof window !== "undefined") {
       window.removeEventListener("blur", this.onBlur);
+      window.removeEventListener("keyup", this.onKeyUp, true);
     }
   }
 

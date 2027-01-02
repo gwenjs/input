@@ -5,6 +5,23 @@ const OF_PAGE =
   'button, a[href], input, select, textarea, label, summary, dialog, [role="button"], ' +
   '[role="menu"], [role="dialog"], [contenteditable]:not([contenteditable="false"])';
 
+/** Where the player types a text, or a letter that chooses a line of a `<select>`. */
+const FIELD =
+  'textarea, select, input:not([type="button"], [type="checkbox"], [type="color"], ' +
+  '[type="file"], [type="image"], [type="radio"], [type="range"], [type="reset"], ' +
+  '[type="submit"]), [contenteditable]:not([contenteditable="false"])';
+
+/**
+ * `true` when the key of `event` is typed in a field of the page. Only `"on"` on the field itself gives
+ * its keys to the game, and `"off"` on a menu keeps none: the key that closes the menu is for the game.
+ */
+export function isTyped(event: Event): boolean {
+  for (const node of event.composedPath()) {
+    if (node instanceof Element && node.matches(FIELD)) return node.getAttribute(MARK) !== "on";
+  }
+  return false;
+}
+
 /**
  * `true` when the press, the wheel or the finger of `event` is for a menu of the page, and not for
  * the game. The path of the event also goes through an open shadow root, where the target stops.

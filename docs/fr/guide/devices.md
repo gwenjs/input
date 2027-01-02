@@ -44,6 +44,10 @@ import { Keys } from '@gwenjs/input/constants'
 
 Le périphérique clavier enregistre un écouteur `blur` sur `window` et réinitialise tous les états lors de la perte de focus, évitant les touches bloquées.
 
+Une touche tapée dans un champ de texte de la page (`<input>`, `<textarea>`, `<select>`, `contenteditable`) est pour le champ : un nom avec une espace ne fait pas sauter le héros. Son relâchement arrive toujours au jeu. Un `<button>` ne garde aucune touche : après un clic dessus, le héros continue de marcher. Pour donner les touches d'un champ au jeu, écrivez `data-gwen-input="on"` dessus.
+
+Un navigateur clique sur le bouton qui a le focus quand le joueur appuie sur Espace ou Entrée. Si le jeu utilise ces touches, appelez `button.blur()` dans le clic du bouton.
+
 ## Le point du jeu sous le pointeur
 
 `usePointer().position`, `useMouse().position` et la `position` d'un doigt sont des points du jeu. Ils sont dans les pixels CSS que donne `useScreen()`, depuis le coin en haut à gauche du jeu. C'est vrai où que soit le jeu dans la page, et quand son image est étirée. Il n'y a aucune option à régler.

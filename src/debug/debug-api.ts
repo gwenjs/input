@@ -298,6 +298,10 @@ function formatSource(source: unknown): string {
         return `Composite(${String(source["negative"])},${String(source["positive"])})`;
       case "mouse:delta":
         return "MouseDelta";
+      case "mouse:press-position":
+        return `MousePressPosition(${String(source["button"])})`;
+      case "mouse:release-position":
+        return `MouseReleasePosition(${String(source["button"])})`;
       case "mouse:wheel":
         return "MouseWheel";
       case "virtual:joystick":

@@ -7,7 +7,12 @@ import { GamepadButtons } from "../constants/gamepad.js";
 import type { BindingSource } from "./binding.js";
 import { isComposite } from "./inputs.js";
 import { KEY_SIGNS } from "./key-signs.js";
-import { isMouseButton, mouseButtonIndex, mouseButtonName } from "./mouse-sources.js";
+import {
+  isMouseButton,
+  mouseButtonIndex,
+  mouseButtonName,
+  mouseButtonSource,
+} from "./mouse-sources.js";
 
 /** What is on a key of the player, by code. `undefined`: nothing says it. */
 interface KeyLetters {
@@ -78,6 +83,10 @@ export function sourceName(source: BindingSource, letters: KeyLetters): string {
       return partNames(letters, source.negative, source.positive);
     case "mouse:delta":
       return "Mouse Delta";
+    case "mouse:press-position":
+      return `Press Position (${textName(mouseButtonSource(source.button), letters)})`;
+    case "mouse:release-position":
+      return `Release Position (${textName(mouseButtonSource(source.button), letters)})`;
     case "mouse:wheel":
       return "Mouse Wheel";
     case "gesture:tap":

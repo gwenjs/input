@@ -2,6 +2,7 @@ import { definePlugin } from "@gwenjs/kit/plugin";
 import type { GwenPluginEngine } from "@gwenjs/schema";
 import { normalizeConfig } from "./config.js";
 import type { InputPluginConfig } from "./config.js";
+import { browserMenu } from "./browser-menu.js";
 import { inputProvides, PLAYER_KEYS, validateInputOptions } from "./provides.js";
 import { InputService } from "../players/input-service.js";
 import { PlayerInput } from "../players/player-input.js";
@@ -93,6 +94,8 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
   let gyro: GyroDevice | undefined;
   let virtualControls: VirtualControlsOverlay | undefined;
 
+  let onContextMenu: ((event: Event) => void) | undefined;
+
   /** All player instances created during setup. */
   let players: PlayerInput[] = [];
 
@@ -131,6 +134,12 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
           mouse.attach(cfg.eventTarget, cfg.canvas ?? undefined, readScreen);
           touch?.attach(cfg.eventTarget, cfg.canvas ?? undefined, readScreen);
           gyro?.attach(window);
+          onContextMenu = browserMenu({
+            setting: opts.mouse?.contextMenu,
+            players: () => players,
+            game: () => [engine.tryInject("layerManager")?.root, cfg.canvas],
+          });
+          cfg.eventTarget.addEventListener("contextmenu", onContextMenu);
 
           gamepad?.attach(window);
 
@@ -160,6 +169,7 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
           touch?.detach(cfg.eventTarget);
           gyro?.detach(window);
           virtualControls?.detach();
+          cfg.eventTarget.removeEventListener("contextmenu", onContextMenu ?? null);
         }
         throw err;
       }
@@ -358,6 +368,7 @@ function createInputPlugin(opts: Readonly<InputPluginConfig>) {
         touch?.detach(cfg.eventTarget);
         gyro?.detach(window);
         virtualControls?.detach();
+        cfg.eventTarget.removeEventListener("contextmenu", onContextMenu ?? null);
       }
       debugOverlay?.detach();
       log?.info("torn down");

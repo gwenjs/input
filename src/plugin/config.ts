@@ -91,6 +91,15 @@ export interface InputPluginConfig {
   canvas?: HTMLCanvasElement;
   /** Event target for keyboard/mouse DOM listeners. Default: window. */
   eventTarget?: EventTarget;
+  /** Mouse configuration. */
+  mouse?: {
+    /**
+     * Whether a right click on the game opens the menu of the browser. Default: it does not when an
+     * action has the right button. A game that reads this button with `useMouse()` writes `false`.
+     * The rest of the page, and its text fields, keep their menu.
+     */
+    contextMenu?: boolean;
+  };
   /** Touch and virtual controls configuration. */
   touch?: {
     /**

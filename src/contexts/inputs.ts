@@ -57,6 +57,9 @@ export function inputsOf(source: BindingSource): string[] {
       return typeof source.degrees === "number"
         ? [`${source._type}:${source.axis === "pitch" ? "pitch" : "roll"}:${source.degrees}`]
         : [];
+    case "mouse:press-position":
+    case "mouse:release-position":
+      return [`${source._type}:${source.button}`];
     case "motion:shake":
     case "gesture:pinch":
     case "gesture:rotate":

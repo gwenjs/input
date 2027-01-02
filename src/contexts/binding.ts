@@ -50,6 +50,7 @@ export type BindingSource =
   | VirtualSource
   | GyroSource
   | MouseDeltaSource
+  | MousePositionSource
   | MouseWheelSource;
 
 /** A composite 2D source (4 keys → axis2d). Created by `Composite2D()`. */
@@ -71,6 +72,13 @@ export interface Composite1DSource {
 /** Mouse movement delta → axis2d source. Created by `MouseDelta()`. */
 export interface MouseDeltaSource {
   readonly _type: "mouse:delta";
+}
+
+/** Place of a click → axis2d source. Created by `MousePressPosition()`, `MouseReleasePosition()`. */
+export interface MousePositionSource {
+  readonly _type: "mouse:press-position" | "mouse:release-position";
+  /** The number of the button in the DOM. */
+  readonly button: number;
 }
 
 /** Mouse wheel → axis1d source. Created by `MouseWheel()`. */

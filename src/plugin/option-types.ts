@@ -23,6 +23,7 @@ const SIDE: Kind = [
   (value) => value === "left" || value === "right" || value === "custom",
   shown,
 ];
+const BOOLEAN: Kind = ["true or false", (value) => typeof value === "boolean"];
 const FUNCTION: Kind = ["a function", (value) => typeof value === "function"];
 const CANVAS: Kind = [
   "a canvas element",
@@ -116,7 +117,7 @@ function recording(value: unknown): GwenConfigIssue[] {
 
 /** Dev builds and the config load: one issue per option of a type that the plugin cannot read. `provides.ts` checks the contexts. */
 export function wrongTypes(options: Readonly<InputPluginConfig>): GwenConfigIssue[] {
-  const { devOverlay, gyro, touch } = options;
+  const { devOverlay, gyro, mouse, touch } = options;
   const overlay = isRecord(devOverlay) ? devOverlay : undefined;
   return [
     ...optional("eventTarget", options.eventTarget, TARGET),
@@ -124,6 +125,7 @@ export function wrongTypes(options: Readonly<InputPluginConfig>): GwenConfigIssu
     ...optional("onBindingsChanged", options.onBindingsChanged, FUNCTION),
     ...checkList("touch.virtualJoysticks", touch?.virtualJoysticks, "virtual joysticks", joystick),
     ...checkList("touch.virtualButtons", touch?.virtualButtons, "virtual buttons", button),
+    ...optional("mouse.contextMenu", mouse?.contextMenu, BOOLEAN),
     ...optional("gyro.smoothing", gyro?.smoothing, NUMBER),
     ...optional("gyro.deadZone", gyro?.deadZone, NUMBER),
     ...optional("devOverlay.position", overlay?.position, CORNER),

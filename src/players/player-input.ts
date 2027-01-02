@@ -194,6 +194,10 @@ export class PlayerInput {
 
   /** Resolve function for an in-progress `captureNextInput` call. */
   private _captureResolve: ((source: BindingSource | null) => void) | null = null;
+  /** @internal The player chooses an input now. */
+  get _capturing(): boolean {
+    return this._captureResolve !== null;
+  }
   /** Remaining milliseconds until `captureNextInput` times out. */
   private _captureTimeoutMs: number | null = null;
 

@@ -1,4 +1,10 @@
-import type { BindingEntry, BindingSource, CompositeSource, MouseDeltaSource } from "./binding.js";
+import type {
+  BindingEntry,
+  BindingSource,
+  CompositeSource,
+  MouseDeltaSource,
+  MousePositionSource,
+} from "./binding.js";
 import type { ActionType } from "../types.js";
 import { shown, typeName } from "./received.js";
 
@@ -19,6 +25,7 @@ type TwoAxisSource =
   | { readonly _type: "gyro:rotation-rate" }
   | CompositeSource
   | MouseDeltaSource
+  | MousePositionSource
   | JoystickSource;
 
 /** `never` when no value of the type `Source` has two axes. */
@@ -48,6 +55,8 @@ const TWO_AXES = [
   "gamepad:stick:right",
   "gyro:rotation-rate",
   "mouse:delta",
+  "mouse:press-position",
+  "mouse:release-position",
   "composite2d",
 ];
 
@@ -145,6 +154,10 @@ function nameAndFix({ action, source }: BindingEntry): { name: string; fix: stri
       return { name: "GyroAxis.RotationRate", fix: WHOLE };
     case "mouse:delta":
       return { name: "MouseDelta()", fix: WHOLE };
+    case "mouse:press-position":
+      return { name: "MousePressPosition()", fix: WHOLE };
+    case "mouse:release-position":
+      return { name: "MouseReleasePosition()", fix: WHOLE };
     case "composite2d":
       return { name: "Composite2D", fix: "bind Composite({ negative, positive })" };
     case "composite1d":

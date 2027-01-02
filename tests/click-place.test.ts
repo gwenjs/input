@@ -242,6 +242,31 @@ describe("the menu of the browser (#177)", () => {
     expect([source, atRelease, stopped(w)]).toEqual([Right, true, false]);
   });
 
+  it("the chosen right button is held during a second choice, or a change of scene: still no menu at its release", async () => {
+    const seen: boolean[] = [];
+    for (const then of ["choice", "scene"]) {
+      const context = defineInputContext("cp-menu", { priority: 0, bindings: [bind(Order, Left)] });
+      const w = await openWorld({ contexts: [context], mode: "all" });
+      const player = w.handle.engine.inject("input").player(0);
+      const first = player.captureNextInput();
+      fire(w, "mousedown", 10, 10, 2);
+      await frame(w);
+      await first;
+      if (then === "choice") {
+        const second = player.captureNextInput();
+        fire(w, "mousedown", 10, 10, 0);
+        await frame(w);
+        await second;
+      } else await w.scenes.replace(w.other);
+      await frame(w);
+      fire(w, "mouseup", 10, 10, 2);
+      seen.push(stopped(w));
+      await frame(w);
+      seen.push(stopped(w));
+    }
+    expect(seen).toEqual([true, false, true, false]);
+  });
+
   it("the plugin stopped, it stops no menu any more", async () => {
     const w = await openWith(Right);
     const before = stopped(w);

@@ -87,6 +87,7 @@ export interface InputPluginConfig {
    * A canvas of yours that the positions of the mouse and of the fingers start from, in pixels of
    * the page. Leave it out for the game: with a GWEN renderer, the positions are the points of the
    * game already, and the canvas of the renderer is ignored here.
+   * It is also where a right click opens no menu: see `mouse.contextMenu`.
    */
   canvas?: HTMLCanvasElement;
   /** Event target for keyboard/mouse DOM listeners. Default: window. */

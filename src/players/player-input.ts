@@ -392,7 +392,7 @@ export class PlayerInput {
     endHeldLocks(this);
     endHeldParts(this);
 
-    this._choseRight &&= this._devices.mouse.isButtonPressed(2);
+    this._choseRight &&= this._devices.mouse.buttons.down.has(2);
     // Tick captureNextInput timeout and scan for first just-pressed input
     if (this._captureResolve !== null) {
       // Scan keyboard. A key with no name (virtual keyboard) cannot be bound: every such key has it.
@@ -411,7 +411,7 @@ export class PlayerInput {
         const resolve = this._captureResolve;
         this._captureResolve = null;
         this._captureTimeoutMs = null;
-        this._choseRight = justPressedBtns[0] === 2;
+        this._choseRight ||= justPressedBtns[0] === 2;
         resolve(mouseButtonSource(justPressedBtns[0]));
         return;
       }

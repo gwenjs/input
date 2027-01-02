@@ -197,6 +197,12 @@ export function resolveSource(
       case "mouse:delta":
         return devices.mouse.delta;
 
+      case "mouse:press-position":
+        return devices.mouse.getPressPosition(source.button);
+
+      case "mouse:release-position":
+        return devices.mouse.getReleasePosition(source.button);
+
       case "mouse:wheel":
         return devices.mouse.wheel;
 

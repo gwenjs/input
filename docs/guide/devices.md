@@ -122,6 +122,39 @@ A button pressed and released between two frames follows the same rule as a key:
 
 These methods take the number of the button or `MouseButton.Left`, `Middle`, `Right`, `Back`, `Forward`. An action takes only the second form: `bind(Attack, MouseButton.Left)`. A plain number in `bind()` is a gamepad button.
 
+### The place of a click
+
+The mouse can move between a click and the step that reads it. `position` is then where the mouse is now. These two give the place of the click, in pixels of the game:
+
+```ts
+mouse.getPressPosition(MouseButton.Left)     // where it was last pressed
+mouse.getReleasePosition(MouseButton.Left)   // where it was last released
+```
+
+They are `0, 0` before the first click. The place of the press stays during a drag: it is where the drag began. When a button is clicked two times in one step, the last click is kept.
+
+A recording holds actions only. For a place that a replay gives back, bind it to an `axis2d` action, with no other source on this action:
+
+```ts
+bind(Order, MouseButton.Right)
+bind(OrderAt, MousePressPosition(MouseButton.Right))   // or MouseReleasePosition(…)
+```
+
+The replay has the same limit as for each button: [a press shorter than one frame](/guide/recording#notes) is not in the recording. Its place is.
+
+If the player can change the button of `Order`, change the one of `OrderAt` with it.
+
+### The menu of the right click
+
+A right click opens the menu of the browser. The plugin stops it on the game when an action has the right button, or while the player chooses a button with `captureNextInput()`. It follows a binding that the player changes. Beside the element of the game (your `canvas`, or the `container` of the renderer), and on the buttons and the text fields of the page, the menu opens as usual. With no `container`, the game is the whole page.
+
+```ts
+InputPlugin({ mouse: { contextMenu: false } })   // never on the game
+InputPlugin({ mouse: { contextMenu: true } })    // always
+```
+
+Write `false` in a game that reads the right button with `useMouse()` only: the plugin cannot see it.
+
 ## GamepadDevice
 
 Wraps the Web Gamepad API with per-frame snapshotting. It reads every gamepad; an action reads the one of its player only: see [Gamepads](/guide/multiplayer#gamepads). `navigator.getGamepads()` is called once per frame; button states are compared between frames for edge detection.

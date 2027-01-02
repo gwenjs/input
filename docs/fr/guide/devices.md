@@ -122,6 +122,39 @@ Un bouton enfoncé puis relâché entre deux frames suit la même règle qu'une 
 
 Ces méthodes prennent le numéro du bouton ou `MouseButton.Left`, `Middle`, `Right`, `Back`, `Forward`. Une action ne prend que la seconde forme : `bind(Attack, MouseButton.Left)`. Un nombre seul dans `bind()` est un bouton de manette.
 
+### L'endroit d'un clic
+
+La souris peut bouger entre un clic et le pas qui le lit. `position` est alors l'endroit où elle est maintenant. Ces deux méthodes donnent l'endroit du clic, en pixels du jeu :
+
+```ts
+mouse.getPressPosition(MouseButton.Left)     // où il a été pressé pour la dernière fois
+mouse.getReleasePosition(MouseButton.Left)   // où il a été relâché pour la dernière fois
+```
+
+Elles valent `0, 0` avant le premier clic. L'endroit de l'appui reste pendant un glisser : c'est là qu'il a commencé. Si un bouton est cliqué deux fois dans un pas, le dernier clic est gardé.
+
+Un enregistrement ne contient que des actions. Pour un endroit qu'une relecture redonne, liez-le à une action `axis2d`, sans autre source sur cette action :
+
+```ts
+bind(Order, MouseButton.Right)
+bind(OrderAt, MousePressPosition(MouseButton.Right))   // ou MouseReleasePosition(…)
+```
+
+La relecture a la même limite que pour chaque bouton : [un appui plus court qu'une frame](/fr/guide/recording#notes) n'est pas dans l'enregistrement. Son endroit y est.
+
+Si le joueur peut changer le bouton de `Order`, changez celui de `OrderAt` avec lui.
+
+### Le menu du clic droit
+
+Un clic droit ouvre le menu du navigateur. Le plugin l'arrête sur le jeu quand une action a le bouton droit, ou pendant que le joueur choisit un bouton avec `captureNextInput()`. Il suit une liaison que le joueur change. À côté de l'élément du jeu (votre `canvas`, ou le `container` du moteur de rendu), et sur les boutons et les champs de texte de la page, le menu s'ouvre comme d'habitude. Sans `container`, le jeu est toute la page.
+
+```ts
+InputPlugin({ mouse: { contextMenu: false } })   // jamais sur le jeu
+InputPlugin({ mouse: { contextMenu: true } })    // toujours
+```
+
+Écrivez `false` dans un jeu qui lit le bouton droit avec `useMouse()` seulement : le plugin ne peut pas le voir.
+
 ## GamepadDevice
 
 Encapsule l'API Web Gamepad avec un snapshot par frame. Il lit toutes les manettes ; une action ne lit que celle de son joueur : voir [Manettes](/fr/guide/multiplayer#manettes). `navigator.getGamepads()` est appelé une fois par frame ; les états des boutons sont comparés entre frames pour la détection des fronts.

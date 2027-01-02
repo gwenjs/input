@@ -328,11 +328,12 @@ Exports of the package root, and of `@gwenjs/input/module` where a row says so, 
 | Export | Description |
 |---|---|
 | `MouseButton`, `MouseDelta`, `MouseWheel` | Mouse button sources, movement delta source (axis2d) and wheel source (axis1d) |
+| `MousePressPosition`, `MouseReleasePosition` | Where a mouse button was last pressed or released (axis2d, pixels of the game) |
 | `TouchGesture`, `MotionGesture` | Gesture sources for touch and for device motion |
 | `GyroAxis` | Gyroscope axis sources: roll, pitch, yaw (axis1d) and rotation rate (axis2d) |
 | `Composite` | Two keys (negative and positive) as one axis1d source |
 | `GestureSource`, `VirtualSource` | Types of the gesture and on-screen control sources |
-| `CompositeSource`, `Composite1DSource`, `MouseDeltaSource`, `MouseWheelSource` | Types of what `Composite2D`, `Composite`, `MouseDelta` and `MouseWheel` return |
+| `CompositeSource`, `Composite1DSource`, `MouseDeltaSource`, `MousePositionSource`, `MouseWheelSource` | Types of what `Composite2D`, `Composite`, `MouseDelta`, `MousePressPosition` and `MouseWheel` return |
 | `VirtualButton`, `VirtualJoystick` | Sources that bind an action to an on-screen button or joystick declared in `InputPluginConfig.touch`. `{ axis: 'x' }` reads one axis of a joystick |
 | `VirtualButtonConfig`, `VirtualJoystickConfig` | Declarations of on-screen buttons and joysticks |
 | `VirtualControlsOverlay` | DOM overlay that draws the on-screen buttons and joysticks |

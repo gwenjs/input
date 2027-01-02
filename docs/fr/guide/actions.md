@@ -79,6 +79,7 @@ bind(Sprint, Keys.ShiftLeft, { interactions: [Hold({ holdTime: 0.1 })] })
 | Composite 2D | `CompositeSource` | deux axes | `Composite2D({ up, down, left, right })` |
 | Composite 1D | `Composite1DSource` | un axe | `Composite({ negative, positive })` |
 | Delta souris | `MouseDeltaSource` | deux axes | `MouseDelta()` |
+| Endroit d'un clic | `MousePositionSource` | deux axes | `MousePressPosition(MouseButton.Right)`, `MouseReleasePosition(MouseButton.Right)` |
 | Molette souris | `MouseWheelSource` | un axe | `MouseWheel()` |
 | Geste tactile | `GestureSource` | bouton | `TouchGesture.Tap()`, `TouchGesture.Swipe()` |
 | Geste à deux doigts | `GestureSource` | un axe | `TouchGesture.Pinch()`, `TouchGesture.Rotate()` |

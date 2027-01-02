@@ -16,6 +16,8 @@ const table: Record<string, readonly [string | undefined, readonly BindingSource
   Composite: [undefined, [sources.Composite({ negative: "KeyA", positive: "KeyD" })]],
   Composite2D: [undefined, [sources.Composite2D(wasd)]],
   MouseDelta: [undefined, [sources.MouseDelta()]],
+  MousePressPosition: [undefined, [sources.MousePressPosition("mouse:button:0")]],
+  MouseReleasePosition: [undefined, [sources.MouseReleasePosition("mouse:button:0")]],
   MouseWheel: [undefined, [sources.MouseWheel()]],
   MouseButton: [undefined, Object.values(sources.MouseButton)],
   TouchGesture: [

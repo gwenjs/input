@@ -29,6 +29,13 @@ export interface MousePosition {
   screenY: number;
 }
 
+/** A point of the game. */
+interface Place {
+  x: number;
+  y: number;
+}
+const NOWHERE: Readonly<Place> = Object.freeze({ x: 0, y: 0 });
+
 // A page can send an event of these names with no value: it is ignored. Each check asks only for what
 // its listener reads.
 function hasPosition(e: Event): e is MouseEvent {
@@ -53,6 +60,10 @@ export class MouseDevice implements InputDevice {
   private _wheel = 0;
   private _wheelAccumulator = 0;
 
+  /** Where each button was last pressed, and released, in the game. Made at its first press. */
+  private readonly _pressed = new Map<number, Place>();
+  private readonly _released = new Map<number, Place>();
+
   private toGame = pagePointReader(undefined, undefined);
   private readonly _point: PointInGame = { x: 0, y: 0, scaleX: 1, scaleY: 1 };
 
@@ -69,12 +80,29 @@ export class MouseDevice implements InputDevice {
   };
 
   private onMouseDown = (e: Event): void => {
-    if (hasButton(e) && !isForPage(e)) this.buttons.press(e.button);
+    if (!hasButton(e) || isForPage(e)) return;
+    this._keepPlace(this._pressed, e);
+    this.buttons.press(e.button);
   };
 
   private onMouseUp = (e: Event): void => {
-    if (hasButton(e)) this.buttons.release(e.button);
+    if (!hasButton(e)) return;
+    // Heard twice, and for the page too: only the end of a press of the game has a place.
+    if (this.buttons.down.has(e.button)) this._keepPlace(this._released, e);
+    this.buttons.release(e.button);
   };
+
+  private _keepPlace(places: Map<number, Place>, e: MouseEvent): void {
+    if (!hasPosition(e)) return;
+    this.toGame(e.clientX, e.clientY, this._point);
+    const { x, y } = this._point;
+    const place = places.get(e.button);
+    if (place === undefined) places.set(e.button, { x, y });
+    else {
+      place.x = x;
+      place.y = y;
+    }
+  }
 
   private onWheel = (e: Event): void => {
     if (hasWheel(e) && !isForPage(e)) this._wheelAccumulator += Math.sign(e.deltaY);
@@ -145,6 +173,23 @@ export class MouseDevice implements InputDevice {
    */
   get position(): Readonly<MousePosition> {
     return this._position;
+  }
+
+  /**
+   * Where the button was last pressed, in pixels of the game: `0, 0` before its first press. It stays
+   * until the next press, so a drag reads where it began.
+   * @param btn `MouseButton.*`, or its number (0 = left, 1 = middle, 2 = right)
+   */
+  getPressPosition(btn: number | MouseButtonSource): Readonly<{ x: number; y: number }> {
+    return this._pressed.get(mouseButtonIndex(btn)) ?? NOWHERE;
+  }
+
+  /**
+   * Where the button was last released, in pixels of the game: `0, 0` before its first release.
+   * @param btn `MouseButton.*`, or its number
+   */
+  getReleasePosition(btn: number | MouseButtonSource): Readonly<{ x: number; y: number }> {
+    return this._released.get(mouseButtonIndex(btn)) ?? NOWHERE;
   }
 
   /**

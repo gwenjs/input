@@ -1,4 +1,4 @@
-import type { MouseDeltaSource, MouseWheelSource } from "./binding.js";
+import type { MouseDeltaSource, MousePositionSource, MouseWheelSource } from "./binding.js";
 
 /**
  * The mouse buttons, as binding sources. `useMouse()` takes them too, or the number of the DOM
@@ -48,6 +48,25 @@ export const mouseButtonName = (source: MouseButtonSource): string | undefined =
  */
 export function MouseDelta(): MouseDeltaSource {
   return { _type: "mouse:delta" };
+}
+
+/**
+ * Creates a source that gives where a button was last pressed → `axis2d`, in pixels of the game.
+ * A recording keeps it.
+ *
+ * @example
+ * ```typescript
+ * bind(Order, MouseButton.Right)
+ * bind(OrderAt, MousePressPosition(MouseButton.Right))
+ * ```
+ */
+export function MousePressPosition(button: MouseButtonSource): MousePositionSource {
+  return { _type: "mouse:press-position", button: mouseButtonIndex(button) };
+}
+
+/** The same as `MousePressPosition()`, for where the button was last released. */
+export function MouseReleasePosition(button: MouseButtonSource): MousePositionSource {
+  return { _type: "mouse:release-position", button: mouseButtonIndex(button) };
 }
 
 /**

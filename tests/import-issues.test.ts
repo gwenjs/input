@@ -152,6 +152,17 @@ describe("#120 what importBindings() leaves out", () => {
     },
   );
 
+  it.each([{}, { button: null }, { button: "2" }])(
+    "refuses a place of a click with a damaged button, and the other actions go on: %j",
+    async (button) => {
+      const player = await start();
+      const newBinding = { _type: "mouse:press-position", ...button };
+      const issues = player.importBindings(file({ ...at, newBinding }));
+      expect(issues.map(({ reason }) => reason)).toEqual(["unreadable-source"]);
+      expect(player.exportBindings().overrides).toEqual([]);
+    },
+  );
+
   it("is not a snapshot for `undefined`, what the guide passes for a text that is no JSON", async () => {
     const player = await start();
     expect(player.importBindings(JSON.parse("{}").file)).toEqual([{ reason: "not-a-snapshot" }]);

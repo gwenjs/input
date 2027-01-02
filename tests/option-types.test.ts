@@ -111,6 +111,7 @@ const cases: Case[] = [
     "object",
   ],
   ["gyro.smoothing", { gyro: { smoothing: 5n } }, "a number", "bigint"],
+  ["mouse.contextMenu", { mouse: { contextMenu: "no" } }, "true or false", "string"],
   ["gyro.deadZone", { gyro: { deadZone: bare } }, "a number", "object"],
   ["devOverlay.position", { devOverlay: { position: bare } }, corner, "{}"],
   ["devOverlay.position", { devOverlay: { position: "middle" } }, corner, '"middle"'],

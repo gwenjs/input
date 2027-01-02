@@ -203,6 +203,8 @@ describe("the menu of the browser (#177)", () => {
     await frame(w);
     player.rebind(Order, 0, (await chosen) ?? Keys.Space);
     seen.push(stopped(w));
+    fire(w, "mouseup", 10, 10, 2);
+    await frame(w);
     player.rebind(Order, 0, Left);
     seen.push(stopped(w));
     expect(seen).toEqual([false, true, true, false]);

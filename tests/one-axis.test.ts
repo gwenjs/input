@@ -16,6 +16,8 @@ import {
   Keys,
   MouseButton,
   MouseDelta,
+  MousePressPosition,
+  MouseReleasePosition,
   MouseWheel,
   MotionGesture,
   Scale,
@@ -173,6 +175,8 @@ describe("a source of two axes on a one-axis action, types bypassed (#57)", () =
       [VirtualJoystick("s"), 'VirtualJoystick("s")', '("s", { axis: "x" }) or { axis: "y" }'],
       [Composite2D(wasd), "Composite2D", "Composite({ negative, positive })"],
       [MouseDelta(), "MouseDelta()", 'an "axis2d" action'],
+      [MousePressPosition("mouse:button:0"), "MousePressPosition()", 'an "axis2d" action'],
+      [MouseReleasePosition("mouse:button:0"), "MouseReleasePosition()", 'an "axis2d" action'],
       [GyroAxis.RotationRate, "GyroAxis.RotationRate", 'an "axis2d" action'],
     ];
     const seen = await Promise.all(

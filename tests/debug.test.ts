@@ -12,7 +12,11 @@ import { InputRecorder } from "../src/recording/recorder.js";
 import { InputPlayback } from "../src/recording/playback.js";
 import { defineAction } from "../src/actions/define-action.js";
 import { bind, type BindingSource } from "../src/contexts/binding.js";
-import { MouseButton } from "../src/contexts/mouse-sources.js";
+import {
+  MouseButton,
+  MousePressPosition,
+  MouseReleasePosition,
+} from "../src/contexts/mouse-sources.js";
 import { defineInputContext } from "../src/contexts/define-input-context.js";
 
 function makeDevices() {
@@ -561,6 +565,22 @@ describe("getBindingMap - formatSource coverage", () => {
     const entries = debug.getBindingMap();
     const e = entries.find((x) => x.actionName === "tap");
     expect(e?.source).toContain("VirtualButton");
+  });
+
+  it("names the place of a click with its button (#177)", () => {
+    const { debug, player, context } = makeDebugAPI();
+    const at = defineAction("at", { type: "axis2d" });
+    const drop = defineAction("drop", { type: "axis2d" });
+    const bindings = [
+      bind(at, MousePressPosition(MouseButton.Right)),
+      bind(drop, MouseReleasePosition(MouseButton.Left)),
+    ];
+    context.register(defineInputContext("gameplay", { priority: 10, bindings }));
+    player.activateContext("gameplay");
+    expect(debug.getBindingMap().map(({ source }) => source)).toEqual([
+      "MousePressPosition(2)",
+      "MouseReleasePosition(0)",
+    ]);
   });
 
   it("formats mouse:delta object source", () => {

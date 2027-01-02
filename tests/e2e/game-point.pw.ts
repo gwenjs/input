@@ -6,8 +6,12 @@ import { expect, test, type Page } from "@playwright/test";
 
 declare global {
   interface Window {
-    openGame?: (id: string, size?: readonly [number, number]) => Promise<void>;
-    games?: Record<string, { type: string; point: number[]; moved: number[] }>;
+    openGame?: (
+      id: string,
+      size?: readonly [number, number],
+      options?: { right?: boolean; contextMenu?: boolean },
+    ) => Promise<void>;
+    games?: Record<string, { type: string; point: number[]; moved: number[]; pressed: number[] }>;
   }
 }
 

@@ -164,6 +164,8 @@ const source = await player.captureNextInput({ timeout: 5000 })
 if (source !== null) player.rebind(Jump, 0, source)
 ```
 
+Un clic sur un bouton d'un menu est pour le menu, et `captureNextInput()` ne le voit pas. Dans un menu, donnez-lui une zone avec `data-gwen-input="on"` où cliquer : voir [Un menu sur le jeu](../guide/devices.md#un-menu-sur-le-jeu).
+
 Certains claviers virtuels envoient un appui sans nommer la touche. Une telle touche ne peut pas être liée à une action : `captureNextInput()` l'écarte et continue d'attendre. Pour « appuyez sur une touche », lisez `input.keyboard.getJustPressedKeys()` à chaque frame, avec `input = useInput()` : il voit aussi une touche sans nom, sous la forme `""`.
 
 ## Import/export des bindings

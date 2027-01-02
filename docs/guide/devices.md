@@ -53,6 +53,36 @@ The keyboard device registers a `blur` listener on `window` and resets all state
 - The option `canvas` of `InputPlugin()` is for a canvas of your own, such as a map beside the game: the positions then start from its corner, in pixels of the page. The canvas of a GWEN renderer is ignored there.
 - With no screen service in the engine, or with one of yours that has no `toGamePoint`, the positions are in pixels of the page: from the corner of `canvas`, or of the window.
 
+## A menu over the game
+
+A click or a finger on a button of a menu made in HTML is for the menu: the game does not see it. So is the wheel. There is no option to set.
+
+- This holds for a `<button>`, a link, `<input>`, `<select>`, `<textarea>`, `<label>`, `<summary>`, `<dialog>`, a `contenteditable` element, and the roles `button`, `menu` and `dialog`.
+- Anything else, such as a score written over the game, lets the click through. So does a `<div>` with an `onclick`, and a finger then gives it no `click`: use a `<button>`.
+- To keep the clicks of a whole panel, its background and its texts too, write `data-gwen-input="off"` on it:
+
+```html
+<div class="pause" data-gwen-input="off">
+  <h2>Paused</h2>
+  <button>Resume</button>
+</div>
+```
+
+- To give a button to the game, such as a card that the game plays itself, write `data-gwen-input="on"` on it, or on an element around it:
+
+```html
+<div class="hand" data-gwen-input="on">
+  <button>Knight</button>
+  <button>Dragon</button>
+</div>
+```
+
+The nearest mark wins. Only the start counts: a press in the game that ends on a menu is released, and a finger stays where it began until it is up. The position of the mouse keeps moving over a menu: read a press, not the position alone.
+
+A browser can give no `click` to a second finger, when the first one holds a virtual stick for example. For a button used during the action, listen to `pointerdown`, and call `event.preventDefault()` in it: without this, a button that hides its menu lets the click fall in the game.
+
+When the game itself is shown in a dialog (`<dialog>` or `role="dialog"`), write `data-gwen-input="on"` on the element around the game and its texts, and `"off"` on each menu in it.
+
 ## MouseDevice
 
 Tracks button states, cursor position, frame delta, and mouse wheel.
@@ -142,7 +172,7 @@ for (const point of touch.points.values()) {
 
 In a system, `deltaPosition` reads `{ x: 0, y: 0 }` and `phase` reads `stationary` after a move: each frame turns `began` and `moved` into `stationary` before the game reads it. For the move of a finger in a frame, read `usePointer().delta`: the sum of the moves of the finger since the last frame.
 
-A finger is seen in the frame that follows it. `usePointer()` reads the oldest finger down: `isJustPressed` is `true` for one frame, then `isPressed`, then `isJustReleased` for one frame. A finger that comes and goes between two frames gives `isJustPressed` and `isJustReleased` together, with `isPressed` `false`. A finger cancelled by the system is a release.
+A finger is seen in the frame that follows it. `usePointer()` reads the oldest finger down: `isJustPressed` is `true` for one frame, then `isPressed`, then `isJustReleased` for one frame. A finger that comes and goes between two frames gives `isJustPressed` and `isJustReleased` together, with `isPressed` `false`. A finger cancelled by the system is a release. A finger that begins on a virtual control is not read by `usePointer()`.
 
 A lost focus (`blur`) or `reset()` drops every finger: no press follows. A scene change drops a finger that came and went with no frame to see it, as it does for a key, in both `lockHeldOnSceneChange` modes. A finger still down is kept.
 

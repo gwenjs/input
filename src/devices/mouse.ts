@@ -12,6 +12,7 @@
 
 import type { InputDevice } from "./index.js";
 import { ButtonStateMachine } from "./button-state-machine.js";
+import { isForPage } from "./page-element.js";
 import { pagePointReader, type PointInGame, type ScreenReader } from "./page-point.js";
 import { mouseButtonIndex, type MouseButtonSource } from "../contexts/mouse-sources.js";
 
@@ -68,7 +69,7 @@ export class MouseDevice implements InputDevice {
   };
 
   private onMouseDown = (e: Event): void => {
-    if (hasButton(e)) this.buttons.press(e.button);
+    if (hasButton(e) && !isForPage(e)) this.buttons.press(e.button);
   };
 
   private onMouseUp = (e: Event): void => {
@@ -76,7 +77,7 @@ export class MouseDevice implements InputDevice {
   };
 
   private onWheel = (e: Event): void => {
-    if (hasWheel(e)) this._wheelAccumulator += Math.sign(e.deltaY);
+    if (hasWheel(e) && !isForPage(e)) this._wheelAccumulator += Math.sign(e.deltaY);
   };
 
   private onBlur = (): void => {
@@ -97,6 +98,8 @@ export class MouseDevice implements InputDevice {
     target.addEventListener("wheel", this.onWheel, { passive: true });
     if (typeof window !== "undefined") {
       window.addEventListener("blur", this.onBlur);
+      // A press of the game can end anywhere: beside `target`, or on a menu that stops the event.
+      window.addEventListener("mouseup", this.onMouseUp, true);
     }
   }
 
@@ -108,6 +111,7 @@ export class MouseDevice implements InputDevice {
     target.removeEventListener("wheel", this.onWheel);
     if (typeof window !== "undefined") {
       window.removeEventListener("blur", this.onBlur);
+      window.removeEventListener("mouseup", this.onMouseUp, true);
     }
   }
 

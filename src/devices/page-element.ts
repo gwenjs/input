@@ -1,0 +1,23 @@
+/** `"off"`: what the player does there is for the page. `"on"`: it is for the game. The nearest wins. */
+const MARK = "data-gwen-input";
+/** With no mark, the elements that keep what the player does on them. */
+const OF_PAGE =
+  'button, a[href], input, select, textarea, label, summary, dialog, [role="button"], ' +
+  '[role="menu"], [role="dialog"], [contenteditable]:not([contenteditable="false"])';
+
+/**
+ * `true` when the press, the wheel or the finger of `event` is for a menu of the page, and not for
+ * the game. The path of the event also goes through an open shadow root, where the target stops.
+ */
+export function isForPage(event: Event): boolean {
+  let forPage: boolean | undefined;
+  for (const node of event.composedPath()) {
+    if (!(node instanceof Element)) continue;
+    const mark = node.getAttribute(MARK);
+    if (mark === "on" || mark === "off") return mark === "off";
+    // A layer of the game, or what the plugin listens to: a dialog around it is not a menu over it.
+    if (node === event.currentTarget || node.hasAttribute("data-gwen-layer")) forPage ??= false;
+    else if (node.matches(OF_PAGE)) forPage ??= true;
+  }
+  return forPage ?? false;
+}

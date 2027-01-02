@@ -84,7 +84,7 @@ gameplay (0)         repos    repos     lit        lit
 - Les touches choisies avec `rebind()` comptent, pas celles qu'elles remplacent.
 - L'action qui perd une touche tenue se termine comme si le joueur la lâchait, mais un `Tap` ou un `Release` ne démarre pas, et un `DoubleTap` ne compte pas cet appui. Quand le menu se ferme, la touche compte de nouveau après son relâchement, et une action qu'une autre touche tient continue. Quand une scène ferme le menu avec `lockHeldOnSceneChange: false`, la touche compte tout de suite. Ce qu'un `Toggle` a allumé reste allumé.
 - Quand le joueur tient deux touches opposées d'un composite, comme A et D, et qu'un menu prend A, D n'est pas un appui d'une action bouton avant d'être relâchée une fois, sauf si une scène ouvre le menu avec `lockHeldOnSceneChange: false`. Avec un `ChordedWith` sur une action de ce menu, D attend même alors : écrivez `AllOf` avec la touche de cette action. Les autres touches agissent. Une action axe lit D tout de suite.
-- Un contexte couvert par une modale ou endormi ne prend rien. Les lectures brutes (`usePointer()`, `useKeyboard()`) voient toujours toutes les entrées.
+- Un contexte couvert par une modale ou endormi ne prend rien. Les lectures brutes (`usePointer()`, `useKeyboard()`) voient toujours toutes les entrées du jeu.
 
 Un menu qui doit arrêter tout le jeu coupe aussi le contexte de jeu, avec `deactivateContext()`, ou s'ouvre dans une scène modale.
 

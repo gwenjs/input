@@ -2,6 +2,7 @@ import type { InputDevice } from "./index.js";
 import type { GestureSource } from "../contexts/binding.js";
 import { ButtonStateMachine } from "./button-state-machine.js";
 import { OVERLAY_ID } from "./overlay-id.js";
+import { isForPage } from "./page-element.js";
 import { pagePointReader, type PointInGame, type ScreenReader } from "./page-point.js";
 import { forgetUnseen, updateSparse } from "./sparse-machine.js";
 
@@ -45,7 +46,9 @@ interface InternalTouchPoint extends TouchPoint {
   pendDy: number;
   frameDx: number;
   frameDy: number;
-  /** The finger began on a virtual control: it makes no gesture. */
+  /** The element where the finger began. */
+  origin: EventTarget | undefined;
+  /** The finger began on a virtual control: it makes no gesture, and it is not the pointer. */
   control: boolean;
   /** The finger was down at a scene change: its end is no tap and no swipe. */
   carried: boolean;
@@ -74,6 +77,9 @@ export class TouchDevice implements InputDevice {
   readonly machine = new ButtonStateMachine<number>();
   // The fingers that ended since the last frame: this frame still reads them.
   private readonly _ended = new Map<number, InternalTouchPoint>();
+  /** The elements where the fingers down began: each has listeners for the rest of them. */
+  private readonly _origins = new Set<EventTarget>();
+  private _lastMove: Event | undefined;
   private _order = 0;
   // What the events gave since the last frame waits here; `update()` makes it the frame.
   private _pendingGestures: Gesture[] = [];
@@ -168,6 +174,7 @@ export class TouchDevice implements InputDevice {
     target.removeEventListener("touchend", this._onTouchEnd);
     target.removeEventListener("touchcancel", this._onTouchCancel);
     if (typeof window !== "undefined") window.removeEventListener("blur", this._onBlur);
+    this._leaveOrigins(true);
     this._toGame = pagePointReader(undefined, undefined);
   }
 
@@ -221,6 +228,7 @@ export class TouchDevice implements InputDevice {
    */
   reset(): void {
     this._points.clear();
+    this._leaveOrigins();
     this._ended.clear();
     this._firedGestures.length = 0;
     this._pendingGestures.length = 0;
@@ -241,7 +249,7 @@ export class TouchDevice implements InputDevice {
   dropUnseen(): void {
     for (const [id, point] of this._points) {
       if (point.phase !== "ended" && point.phase !== "cancelled") point.carried = true;
-      else if (forgetUnseen(this.machine, id)) this._points.delete(id);
+      else if (forgetUnseen(this.machine, point.id)) this._points.delete(id);
     }
     this._pendingGestures.length = 0;
     this._pinchPending = 0;
@@ -264,11 +272,13 @@ export class TouchDevice implements InputDevice {
     | undefined {
     let live: InternalTouchPoint | undefined;
     for (const p of this._points.values()) {
-      if (p.phase === "ended" || p.phase === "cancelled") continue;
+      if (isGone(p) || p.control) continue;
       if (live === undefined || p.order < live.order) live = p;
     }
     let gone: InternalTouchPoint | undefined;
-    for (const p of this._ended.values()) if (gone === undefined || p.order < gone.order) gone = p;
+    for (const p of this._ended.values()) {
+      if (!p.control && (gone === undefined || p.order < gone.order)) gone = p;
+    }
     const machine = this.machine;
     if (live !== undefined) {
       const justPressed = machine.wasPressed(live.id);
@@ -337,13 +347,26 @@ export class TouchDevice implements InputDevice {
 
   private _handleTouchStart(e: Event): void {
     if (!isTouchEvent(e)) return;
+    if (isForPage(e)) {
+      // The id of a finger of the game whose end was lost: the game must not read this one.
+      this._cancel(e);
+      return;
+    }
     e.preventDefault();
+    // When the game removes the element where a finger began, only this element gets what follows.
+    const origin = e.composedPath()[0];
+    if (origin && origin !== e.currentTarget) {
+      this._origins.add(origin);
+      origin.addEventListener("touchmove", this._onTouchMove, { passive: false });
+      origin.addEventListener("touchend", this._onTouchEnd, { passive: false });
+      origin.addEventListener("touchcancel", this._onTouchCancel);
+    }
     const control = e.target instanceof Element && e.target.closest(`#${OVERLAY_ID}`) !== null;
-    // A finger that holds a control makes no gesture: it is not one of the fingers of a tap.
+    // A finger that holds a control, or that is for the page, is not one of the fingers of a tap.
     let fingerCount = e.touches.length;
     for (let i = 0; i < e.touches.length; i++) {
       const id = e.touches[i].identifier;
-      if (this._points.get(id)?.control !== true) continue;
+      if (this._live(e.touches[i])?.control === false) continue;
       let isNew = false;
       for (let j = 0; j < e.changedTouches.length; j++) {
         if (e.changedTouches[j].identifier === id) isNew = true;
@@ -371,6 +394,7 @@ export class TouchDevice implements InputDevice {
         pendDy: 0,
         frameDx: 0,
         frameDy: 0,
+        origin,
         control,
         carried: false,
       };
@@ -378,22 +402,31 @@ export class TouchDevice implements InputDevice {
       // A finger under an id still in use: the old one ended (a lost touchend, a release not yet
       // seen), so this is a release and a press.
       this.machine.release(touch.identifier);
+      const old = this._points.get(touch.identifier);
       this._points.delete(touch.identifier);
+      if (control && old?.control === false) {
+        // The pointer still reads the end of the old one, under a key that no finger has.
+        old.phase = "ended";
+        this._points.set(~touch.identifier, old);
+      }
       this._points.set(touch.identifier, point);
-      this.machine.press(touch.identifier);
+      // The machine is for the pointer, and a control is not one.
+      if (!control) this.machine.press(touch.identifier);
     }
 
     this._measure(true);
   }
 
   private _handleTouchMove(e: Event): void {
-    if (!isTouchEvent(e)) return;
-    e.preventDefault();
+    // Heard on the element where the finger began, then again on the target.
+    if (!isTouchEvent(e) || e === this._lastMove) return;
+    this._lastMove = e;
 
     for (let i = 0; i < e.changedTouches.length; i++) {
       const touch = e.changedTouches[i];
-      const point = this._points.get(touch.identifier);
+      const point = this._live(touch);
       if (!point) continue;
+      e.preventDefault();
 
       const pos = this._getPos(touch);
       point.position = { ...pos };
@@ -415,12 +448,12 @@ export class TouchDevice implements InputDevice {
 
   private _handleTouchEnd(e: Event): void {
     if (!isTouchEvent(e)) return;
-    e.preventDefault();
 
     for (let i = 0; i < e.changedTouches.length; i++) {
       const touch = e.changedTouches[i];
-      const point = this._points.get(touch.identifier);
+      const point = this._live(touch);
       if (!point) continue;
+      e.preventDefault();
 
       point.phase = "ended";
       point.timestamp = e.timeStamp;
@@ -461,22 +494,44 @@ export class TouchDevice implements InputDevice {
         });
       }
     }
+    this._leaveOrigins();
     this._measure(true);
   }
 
   private _handleTouchCancel(e: Event): void {
-    if (!isTouchEvent(e)) return;
-    e.preventDefault();
+    if (isTouchEvent(e)) this._cancel(e);
+  }
 
+  /** The finger of the game with the id of `touch`, when it is down. */
+  private _live(touch: Touch): InternalTouchPoint | undefined {
+    const point = this._points.get(touch.identifier);
+    return point === undefined || isGone(point) ? undefined : point;
+  }
+
+  /** Stops listening to the elements where no finger down began, or to `all`. */
+  private _leaveOrigins(all = false): void {
+    const used = new Set<EventTarget | undefined>();
+    for (const point of this._points.values()) if (!isGone(point)) used.add(point.origin);
+    for (const origin of this._origins) {
+      if (!all && used.has(origin)) continue;
+      origin.removeEventListener("touchmove", this._onTouchMove);
+      origin.removeEventListener("touchend", this._onTouchEnd);
+      origin.removeEventListener("touchcancel", this._onTouchCancel);
+      this._origins.delete(origin);
+    }
+  }
+
+  private _cancel(e: TouchEvent): void {
     for (let i = 0; i < e.changedTouches.length; i++) {
       const touch = e.changedTouches[i];
-      const point = this._points.get(touch.identifier);
+      const point = this._live(touch);
       if (!point) continue;
 
       point.phase = "cancelled";
       point.timestamp = e.timeStamp;
       this.machine.release(touch.identifier);
     }
+    this._leaveOrigins();
     this._measure(true);
   }
 
@@ -517,6 +572,8 @@ export class TouchDevice implements InputDevice {
     this._rotatePrevAngle = angle;
   }
 }
+
+const isGone = ({ phase }: TouchPoint): boolean => phase === "ended" || phase === "cancelled";
 
 function hasGesture(
   list: readonly Gesture[],

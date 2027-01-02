@@ -84,7 +84,7 @@ gameplay (0)         rest     rest      reads      reads
 - The keys chosen with `rebind()` count, not those that they replace.
 - The action that loses a held key ends as if the player let it go, but a `Tap` or a `Release` does not start, and a `DoubleTap` does not count this press. When the menu closes, the key counts again once it is released, and an action that another key holds goes on. When a scene closes the menu with `lockHeldOnSceneChange: false`, the key counts at once. What a `Toggle` turned on stays on.
 - When the player holds two opposite keys of a composite, such as A and D, and a menu takes A, D is no press of a button action until it is released once, unless a scene opens the menu with `lockHeldOnSceneChange: false`. With `ChordedWith` on an action of that menu, D waits even then: write `AllOf` with the key of that action. The other keys act. An axis action reads D at once.
-- A context that is covered by a modal or asleep takes nothing. Raw reads (`usePointer()`, `useKeyboard()`) always see every input.
+- A context that is covered by a modal or asleep takes nothing. Raw reads (`usePointer()`, `useKeyboard()`) always see every input of the game.
 
 A menu that must stop the whole game also turns the gameplay context off, with `deactivateContext()`, or opens as a modal scene.
 
